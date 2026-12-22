@@ -1,0 +1,202 @@
+"use client";
+
+import { useMemo } from "react";
+
+import { PROFILE_25A115, type Profile25A115Spec } from "@/lib/turbine";
+
+export type AirfoilCode = "20A115" | "25A115" | "32A115";
+
+const AIRFOIL_MAP: Partial<Record<AirfoilCode, Profile25A115Spec>> = {
+  "25A115": PROFILE_25A115,
+};
+
+/**
+ * Calcula os flags (largeArc, sweep) de um arco SVG indo de P1 -> P2
+ * ao redor do centro C, no sistema de coordenadas do SVG (Y invertido).
+ */
+function computeSvgArcFlags(
+  p1x: number,
+  p1y: number,
+  p2x: number,
+  p2y: number,
+  cx: number,
+  cy: number
+): { largeArc: 0 | 1; sweep: 0 | 1 } {
+  const v1x = p1x - cx;
+  const v1y = p1y - cy;
+  const v2x = p2x - cx;
+  const v2y = p2y - cy;
+
+  const cross = v1x * v2y - v1y * v2x;
+  const dot = v1x * v2x + v1y * v2y;
+
+  const sweep: 0 | 1 = cross >= 0 ? 1 : 0;
+  const largeArc: 0 | 1 =
+    dot < 0 && Math.abs(Math.atan2(Math.abs(cross), dot)) > Math.PI ? 1 : 0;
+
+  return { largeArc, sweep };
+}
+
+export function AirfoilCrossSection({
+  code,
+  showPoints = true,
+  showR16Guide = false,
+}: {
+  code: AirfoilCode;
+  showPoints?: boolean;
+  showR16Guide?: boolean;
+}) {
+  const airfoil = AIRFOIL_MAP[code];
+
+  const geom = useMemo(() => {
+    if (!airfoil) return null;
+
+    const xs = airfoil.points.map((p) => p.x);
+    const ys = airfoil.points.map((p) => -p.y);
+
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+
+    const pad = 2.5;
+    const viewBox = `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`;
+
+    const first = airfoil.points[0];
+    const last = airfoil.points[airfoil.points.length - 1];
+    const arcR16 = airfoil.arcs.find((a) => a.id === "R16");
+
+    let pathD = airfoil.points
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${-p.y}`)
+      .join(" ");
+
+    if (arcR16 && first && last) {
+      const { largeArc, sweep } = computeSvgArcFlags(
+        last.x,
+        -last.y,
+        first.x,
+        -first.y,
+        arcR16.cx,
+        -arcR16.cy
+      );
+      pathD += ` A ${arcR16.radius} ${arcR16.radius} 0 ${largeArc} ${sweep} ${first.x} ${-first.y} Z`;
+    }
+
+    return {
+      viewBox,
+      pathD,
+      r16: arcR16,
+      ptA: first,
+      ptQ: last,
+      minX,
+      maxX,
+      minY,
+      maxY,
+    };
+  }, [airfoil]);
+
+  if (!airfoil || !geom) return null;
+
+  return (
+    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
+      <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between text-[11px]">
+        <span className="font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+          Seção do Perfil {airfoil.code}
+        </span>
+        <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
+          Área: {airfoil.areaMm2} mm² · Peso: {airfoil.weightKgPerM} kg/m
+        </span>
+      </div>
+
+      <div className="p-2">
+        <svg
+          viewBox={geom.viewBox}
+          className="h-56 w-full rounded-xs border border-gray-200 dark:border-[#303842] bg-[#fafbfc] dark:bg-[#14181d]"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <line
+            x1={geom.minX - 2}
+            y1={0}
+            x2={geom.maxX + 2}
+            y2={0}
+            stroke="#cbd5e1"
+            strokeWidth={0.12}
+            strokeDasharray="0.5 0.5"
+          />
+          <line
+            x1={0}
+            y1={geom.minY - 2}
+            x2={0}
+            y2={geom.maxY + 2}
+            stroke="#cbd5e1"
+            strokeWidth={0.12}
+            strokeDasharray="0.5 0.5"
+          />
+
+          {showR16Guide && geom.r16 && geom.ptA && geom.ptQ && (
+            <g opacity={0.55}>
+              <circle
+                cx={geom.r16.cx}
+                cy={-geom.r16.cy}
+                r={geom.r16.radius}
+                fill="none"
+                stroke="#0284c7"
+                strokeWidth={0.1}
+                strokeDasharray="0.4 0.4"
+              />
+              <line
+                x1={geom.r16.cx}
+                y1={-geom.r16.cy}
+                x2={geom.ptA.x}
+                y2={-geom.ptA.y}
+                stroke="#0284c7"
+                strokeWidth={0.1}
+                strokeDasharray="0.3 0.3"
+              />
+              <line
+                x1={geom.r16.cx}
+                y1={-geom.r16.cy}
+                x2={geom.ptQ.x}
+                y2={-geom.ptQ.y}
+                stroke="#0284c7"
+                strokeWidth={0.1}
+                strokeDasharray="0.3 0.3"
+              />
+            </g>
+          )}
+
+          <path
+            d={geom.pathD}
+            fill="#e0f2fe"
+            fillOpacity={0.7}
+            stroke="#0f172a"
+            strokeWidth={0.35}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+
+          {showPoints &&
+            airfoil.points.map((p) => (
+              <g key={p.id}>
+                <circle cx={p.x} cy={-p.y} r={0.26} fill="#0284c7" />
+                <text
+                  x={p.x + 0.4}
+                  y={-p.y + 0.25}
+                  fontSize={0.95}
+                  fill="#64748b"
+                  fontFamily="monospace"
+                >
+                  {p.id}
+                </text>
+              </g>
+            ))}
+        </svg>
+
+        <div className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+          Seção fechada (mm): extradorso pelos pontos A–Q e intradorso pelo arco R16
+          {geom.r16 ? ` (R = ${geom.r16.radius} mm)` : ""}.
+        </div>
+      </div>
+    </div>
+  );
+}

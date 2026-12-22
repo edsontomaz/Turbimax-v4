@@ -1,0 +1,230 @@
+import { StageLosses } from "./losses";
+import { SteamProperties, SteamState } from "./steamProps";
+
+export interface StageInput {
+  inlet_state: SteamState;
+  P_out: number;
+  mass_flow: number;
+  rpm: number;
+  d_mean: number;
+  c0?: number;
+  reaction?: number;
+  alpha1_deg?: number;
+  beta2_deg?: number;
+  phi?: number;
+  psi?: number;
+  mu1?: number;
+  mu2?: number;
+  e_partial?: number;
+  kappa_exit?: number;
+  delta_tip?: number;
+  d_shaft_seal?: number;
+  delta_diaphragm?: number;
+  n_teeth_diaphragm?: number;
+}
+
+export interface StageOutput {
+  u: number;
+  u_over_c0: number;
+  c1: number;
+  mach1: number;
+  w1: number;
+  beta1_deg: number;
+  w2: number;
+  c2: number;
+  alpha2_deg: number;
+  l1_mm: number;
+  l2_mm: number;
+  euler_work_j_kg: number;
+  eta_blading: number;
+  eta_oi: number;
+  power_kw: number;
+  outlet_state: SteamState;
+  P1_pa: number;
+  alpha1_deg: number;
+  alerts: string[];
+}
+
+export class Stage1DSolver {
+  static solve(inp: StageInput): StageOutput {
+    const c0 = inp.c0 ?? 50.0;
+    const reaction = inp.reaction ?? 0.1;
+    const alpha1_deg = inp.alpha1_deg ?? 14.0;
+    const beta2_deg = inp.beta2_deg ?? 20.0;
+    const phi = inp.phi ?? 0.96;
+    const psi = inp.psi ?? 0.92;
+    const mu1 = inp.mu1 ?? 0.97;
+    const mu2 = inp.mu2 ?? 0.95;
+    const e_partial = inp.e_partial ?? 1.0;
+    const kappa_exit = inp.kappa_exit ?? 0.85;
+    const delta_tip = inp.delta_tip ?? 0.0006;
+    const d_shaft_seal = inp.d_shaft_seal ?? 0.0;
+    const delta_diaphragm = inp.delta_diaphragm ?? 0.0;
+    const n_teeth_diaphragm = inp.n_teeth_diaphragm ?? 8;
+
+    if (inp.d_mean <= 0.0) throw new Error("d_mean deve ser maior que zero.");
+    if (e_partial <= 0.0) throw new Error("e_partial deve ser maior que zero.");
+
+    const u = (Math.PI * inp.d_mean * inp.rpm) / 60.0;
+
+    // 1. Entalpia de estagnação e queda isentrópica disponível
+    const h0_stag = inp.inlet_state.h + 0.5 * c0 * c0;
+    const state_2t = SteamProperties.from_ps(inp.P_out, inp.inlet_state.s);
+    const H0_bar = Math.max(h0_stag - state_2t.h, 1.0);
+    const c_f = Math.sqrt(2.0 * H0_bar);
+
+    // 2. Divisão entre Estator e Rotor
+    const H0_nozzle = (1.0 - reaction) * H0_bar;
+    const H0_rotor = reaction * H0_bar;
+
+    // 3. Estator (Bocal)
+    const h1t = h0_stag - H0_nozzle;
+    const c1t = Math.sqrt(Math.max(2.0 * H0_nozzle, 0.0));
+    const c1 = phi * c1t;
+    const dH_nozzle = (1.0 - phi * phi) * H0_nozzle;
+    const h1 = h1t + dH_nozzle;
+
+    const state_1t = SteamProperties.from_hs(h1t, inp.inlet_state.s);
+    const state_1 = SteamProperties.from_ph(state_1t.P, h1);
+    const mach1 = c1 / state_1.a;
+
+    // 4. Triângulo de velocidades na entrada do rotor
+    const alpha1 = (alpha1_deg * Math.PI) / 180.0;
+    const c1u = c1 * Math.cos(alpha1);
+    const c1a = c1 * Math.sin(alpha1);
+    const w1u = c1u - u;
+    const w1 = Math.hypot(w1u, c1a);
+    const beta1_deg = (Math.atan2(c1a, w1u) * 180.0) / Math.PI;
+
+    // 5. Rotor
+    const w2t = Math.sqrt(Math.max(2.0 * H0_rotor + w1 * w1, 0.0));
+    const w2 = psi * w2t;
+    const dH_rotor = (1.0 - psi * psi) * (H0_rotor + 0.5 * w1 * w1);
+    const h2_blade = state_2t.h + dH_rotor;
+    const state_2_blade = SteamProperties.from_ph(inp.P_out, h2_blade);
+
+    // 6. Triângulo de velocidades na saída do rotor
+    const beta2 = (beta2_deg * Math.PI) / 180.0;
+    const w2u = w2 * Math.cos(beta2);
+    const w2a = w2 * Math.sin(beta2);
+    const c2u = w2u - u;
+    const c2 = Math.hypot(c2u, w2a);
+    const alpha2_deg = (Math.atan2(w2a, c2u) * 180.0) / Math.PI;
+
+    // 7. Trabalho de Euler e eficiência de palhetamento
+    const L_u = u * (c1u + c2u);
+    const E0 = Math.max(H0_bar - kappa_exit * 0.5 * c2 * c2, 1.0);
+    const eta_blading = L_u / E0;
+
+    // 8. Continuidade e geometria das palhetas
+    const F1 = (inp.mass_flow * state_1.v) / (mu1 * Math.max(c1 * Math.sin(alpha1), 1e-4));
+    const l1 = F1 / (Math.PI * inp.d_mean * e_partial);
+
+    const F2 =
+      (inp.mass_flow * state_2_blade.v) / (mu2 * Math.max(w2 * Math.sin(beta2), 1e-4));
+    const l2 = F2 / (Math.PI * inp.d_mean * e_partial);
+
+    // 9. Perdas adicionais internas
+    const zeta_tip = StageLosses.tip_leakage_loss(
+      inp.d_mean,
+      l2,
+      delta_tip,
+      F1,
+      reaction,
+      eta_blading
+    );
+    const zeta_diaph =
+      reaction < 0.35 && delta_diaphragm > 0.0 && d_shaft_seal > 0.0
+        ? StageLosses.diaphragm_leakage_loss(
+            d_shaft_seal,
+            delta_diaphragm,
+            n_teeth_diaphragm,
+            F1,
+            eta_blading,
+            0.7,
+            mu1
+          )
+        : 0.0;
+    const zeta_part = StageLosses.partial_admission_loss(
+      e_partial,
+      inp.d_mean,
+      l2,
+      u,
+      state_2_blade.v,
+      inp.mass_flow,
+      E0
+    );
+    const zeta_disk = StageLosses.disk_friction_loss(
+      inp.d_mean,
+      u,
+      state_2_blade.v,
+      inp.mass_flow,
+      E0
+    );
+    const zeta_wet = StageLosses.wetness_loss(inp.inlet_state.x, state_2_blade.x);
+
+    const eta_oi = Math.max(
+      eta_blading - zeta_tip - zeta_diaph - zeta_part - zeta_disk - zeta_wet,
+      0.0
+    );
+    const H_i = E0 * eta_oi;
+    const power_kw = (inp.mass_flow * H_i) / 1e3;
+
+    const h2_real = h0_stag - H_i - kappa_exit * 0.5 * c2 * c2;
+    const outlet_state = SteamProperties.from_ph(inp.P_out, h2_real);
+
+    // 10. Alertas de Engenharia
+    const alerts: string[] = [];
+    const ratio_l_d = l2 / inp.d_mean;
+    if (ratio_l_d >= 1.0) {
+      alerts.push(
+        `CRÍTICO: l2/Dm = ${ratio_l_d.toFixed(3)} >= 1.00 (cubo negativo: r_hub < 0). Aumentar Dm, reduzir vazão ou elevar pressão de exaustão.`
+      );
+    } else if (ratio_l_d > 0.75) {
+      alerts.push(
+        `CRÍTICO: l2/Dm = ${ratio_l_d.toFixed(3)} > 0.75 (cubo extremamente estreito). Revisar diâmetro médio do estágio.`
+      );
+    } else if (ratio_l_d > 0.25) {
+      alerts.push(
+        `l2/Dm = ${ratio_l_d.toFixed(3)} > 0.25: exige palheta torcida (perfilamento radial).`
+      );
+    }
+    if (l1 * 1000 < 12.0 || l2 * 1000 < 12.0) {
+      alerts.push(
+        `Altura de palheta baixa (l1=${(l1 * 1000).toFixed(1)} mm, l2=${(l2 * 1000).toFixed(1)} mm < 12 mm): perdas secundárias elevadas.`
+      );
+    }
+    if (outlet_state.x !== null && outlet_state.x < 0.88) {
+      alerts.push(
+        `Título final x = ${outlet_state.x.toFixed(3)} < 0.88: risco elevado de erosão por umidade.`
+      );
+    }
+    if (mach1 > 1.0) {
+      alerts.push(
+        `Mach na saída do bocal = ${mach1.toFixed(2)} > 1.0: regime supersônico (avaliar bocal convergente-divergente).`
+      );
+    }
+
+    return {
+      u,
+      u_over_c0: u / c_f,
+      c1,
+      mach1,
+      w1,
+      beta1_deg,
+      w2,
+      c2,
+      alpha2_deg,
+      l1_mm: l1 * 1000.0,
+      l2_mm: l2 * 1000.0,
+      euler_work_j_kg: L_u,
+      eta_blading,
+      eta_oi,
+      power_kw,
+      outlet_state,
+      P1_pa: state_1.P,
+      alpha1_deg,
+      alerts,
+    };
+  }
+}

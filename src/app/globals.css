@@ -1,0 +1,15 @@
+@import "@weg-react-ui/config/css/tailwind";
+
+body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.ag-body {
+    @apply transition delay-75;
+}
+
+.ag-root:has(.loading-data-grid) .ag-body {
+    @apply blur-sm;
+}

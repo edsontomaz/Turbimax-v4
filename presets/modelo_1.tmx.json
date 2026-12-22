@@ -1,0 +1,68 @@
+{
+  "P_in_pa": 6900000,
+  "T_in_k": 758.15,
+  "P_ex_pa": 7200,
+  "m_dot_in_kg_s": 16.6667,
+  "rpm": 10880,
+  "extractions": [
+    { "pressure_pa": 2401000, "mass_flow_kg_s": 7.7778 },
+    { "pressure_pa": 700000, "mass_flow_kg_s": 6.3889 }
+  ],
+  "sections_geometry": [
+    {
+      "d_mean_m": [0.402, 0.2724, 0.2743, 0.2763, 0.2782],
+      "reaction": [0.05, 0.48, 0.50, 0.50, 0.50],
+      "delta_tip_m": [0.0004, 0.0003, 0.0003, 0.0003, 0.0003]
+    },
+    {
+      "d_mean_m": [0.270, 0.2739, 0.2778, 0.2817, 0.2856, 0.2895, 0.2934, 0.2973],
+      "reaction": [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50],
+      "delta_tip_m": [0.0003, 0.0003, 0.0003, 0.0003, 0.0003, 0.0003, 0.0003, 0.0003]
+    },
+    {
+      "d_mean_m": [0.3222, 0.330, 0.3378, 0.3457, 0.3535, 0.3613, 0.3691, 0.4711, 0.5294],
+      "reaction": [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50],
+      "delta_tip_m": [0.00035, 0.00035, 0.00035, 0.00035, 0.00035, 0.00035, 0.00035, 0.0004, 0.0004]
+    }
+  ],
+  "e_partial_first_stage": 0.80,
+  "P_chamber_pa": 6330000,
+  "deduct_piston_leakage": true,
+  "power_train": {
+    "bearing_loss_kw": 80.0,
+    "auxiliary_loss_kw": 19.0,
+    "gearbox_efficiency": 0.98389,
+    "generator_efficiency": 0.97,
+    "safety_margin_pct": 0.0,
+    "shaft_limit_kw": 14516.0
+  },
+  "balance_pistons": [
+    {
+      "name": "AK1",
+      "d_piston_m": 0.276,
+      "d_shaft_m": 0.200,
+      "n_teeth": 51,
+      "radial_clearance_m": 0.000305,
+      "P_high_pa": 6330000,
+      "P_low_pa": 700000
+    },
+    {
+      "name": "AK2",
+      "d_piston_m": 0.366,
+      "d_shaft_m": 0.200,
+      "n_teeth": 19,
+      "radial_clearance_m": 0.0004,
+      "P_high_pa": 700000,
+      "P_low_pa": 12000
+    }
+  ],
+  "drum_steps": [
+    {
+      "name": "Degrau Ø200->Ø250",
+      "d_from_m": 0.200,
+      "d_to_m": 0.250,
+      "P_step_pa": 6330000,
+      "P_ref_pa": 7200
+    }
+  ]
+}

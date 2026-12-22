@@ -1,0 +1,13 @@
+include:
+  - project: $TEMPLATES_PATH/ci-cd
+    ref: $TAG_VERSION
+    file: ci/javascript/express.yml
+    
+variables:
+  NODE_VERSION: "24"
+
+deploy:qa:
+  environment: qas
+
+deploy:prd:
+  environment: prd

@@ -1,0 +1,345 @@
+"use client";
+
+import { FIXATIONS_TB, PROFILES_20R60 } from "@/lib/turbine";
+import type { FullTurbineRequest, StageProfileRef } from "@/types/turbine";
+
+import { PlusIcon, TrashIcon } from "./Icons";
+
+const SERIE_A_HG20_OPTIONS = [
+  { value: "20A115:20:HG20", label: "20A115 / HG-20" },
+  { value: "25A115:25:HG20", label: "25A115 / HG-20" },
+  { value: "32A115:32:HG20", label: "32A115 / HG-20" },
+] as const;
+
+const mToMm = (valM: number) => Number((valM * 1000).toFixed(2));
+const mmToM = (valMm: number) => (Number.isFinite(valMm) ? valMm / 1000 : 0);
+
+interface Props {
+  req: FullTurbineRequest;
+  onChange: (next: FullTurbineRequest) => void;
+}
+
+export function GeometryEditor({ req, onChange }: Props) {
+  function addExtraction() {
+    const midP = (req.P_in_pa + req.P_ex_pa) / 2;
+    const nextExtractions = [
+      ...req.extractions,
+      { pressure_pa: midP, mass_flow_kg_s: Math.max(1, req.m_dot_in_kg_s * 0.1) },
+    ];
+    const lastSec = req.sections_geometry[req.sections_geometry.length - 1];
+    const nextSections = [
+      ...req.sections_geometry,
+      { d_mean_m: [...lastSec.d_mean_m], reaction: [...lastSec.reaction] },
+    ];
+    onChange({
+      ...req,
+      extractions: nextExtractions,
+      sections_geometry: nextSections,
+    });
+  }
+
+  function removeExtraction(idx: number) {
+    const nextExtractions = req.extractions.filter((_, i) => i !== idx);
+    const nextSections = req.sections_geometry.filter((_, i) => i !== idx + 1);
+    onChange({
+      ...req,
+      extractions: nextExtractions,
+      sections_geometry: nextSections,
+    });
+  }
+
+  function updateExtraction(idx: number, field: "pressure_pa" | "mass_flow_kg_s", val: number) {
+    const next = req.extractions.map((ext, i) => (i === idx ? { ...ext, [field]: val } : ext));
+    onChange({ ...req, extractions: next });
+  }
+
+  function addStage(secIdx: number) {
+    const next = req.sections_geometry.map((sec, i) => {
+      if (i !== secIdx) return sec;
+      const lastD = sec.d_mean_m[sec.d_mean_m.length - 1] ?? 0.8;
+      const lastR = sec.reaction[sec.reaction.length - 1] ?? 0.1;
+      return {
+        d_mean_m: [...sec.d_mean_m, Number((lastD + 0.03).toFixed(3))],
+        reaction: [...sec.reaction, Number(Math.min(0.5, lastR + 0.02).toFixed(2))],
+      };
+    });
+    onChange({ ...req, sections_geometry: next });
+  }
+
+  function removeStage(secIdx: number, stIdx: number) {
+    const next = req.sections_geometry.map((sec, i) => {
+      if (i !== secIdx || sec.d_mean_m.length <= 1) return sec;
+      return {
+        d_mean_m: sec.d_mean_m.filter((_, j) => j !== stIdx),
+        reaction: sec.reaction.filter((_, j) => j !== stIdx),
+      };
+    });
+    onChange({ ...req, sections_geometry: next });
+  }
+
+  function updateStage(
+    secIdx: number,
+    stIdx: number,
+    field: "d_mean_m" | "reaction",
+    val: number
+  ) {
+    const next = req.sections_geometry.map((sec, i) => {
+      if (i !== secIdx) return sec;
+      return {
+        ...sec,
+        [field]: sec[field].map((v, j) => (j === stIdx ? val : v)),
+      };
+    });
+    onChange({ ...req, sections_geometry: next });
+  }
+
+  const toSelectValue = (ref?: StageProfileRef | null): string => {
+    if (!ref) return "";
+    if ("fixationHG" in ref) {
+      return `${ref.type}:${ref.size}:HG${ref.fixationHG}`;
+    }
+    return `${ref.type}:${ref.size}`;
+  };
+
+  const fromSelectValue = (value: string): StageProfileRef | null => {
+    if (!value) return null;
+    const [type, sizeStr, hgTag] = value.split(":");
+    const size = Number(sizeStr);
+    if (hgTag === "HG20" && (type === "20A115" || type === "25A115" || type === "32A115")) {
+      return { type, size, fixationHG: 20 };
+    }
+    if (type === "TB" || type === "20R60") {
+      return { type, size };
+    }
+    return null;
+  };
+
+  function handleProfileChange(secIdx: number, stIdx: number, value: string) {
+    const next = req.sections_geometry.map((sec, i) => {
+      if (i !== secIdx) return sec;
+      const nextRefs: (StageProfileRef | null)[] = Array.from(
+        { length: sec.d_mean_m.length },
+        (_, j) => sec.profile_ref?.[j] ?? null
+      );
+      nextRefs[stIdx] = fromSelectValue(value);
+      return {
+        ...sec,
+        profile_ref: nextRefs,
+      };
+    });
+    onChange({ ...req, sections_geometry: next });
+  }
+
+  function handleRootAxialWidthChange(secIdx: number, stIdx: number, raw: string) {
+    const next = req.sections_geometry.map((sec, i) => {
+      if (i !== secIdx) return sec;
+      const nextWidths: (number | null)[] = Array.from(
+        { length: sec.d_mean_m.length },
+        (_, j) => sec.root_axial_width_mm?.[j] ?? null
+      );
+      nextWidths[stIdx] = raw === "" ? null : Number(raw);
+      return {
+        ...sec,
+        root_axial_width_mm: nextWidths,
+      };
+    });
+    onChange({ ...req, sections_geometry: next });
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
+        <div className="px-2.5 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+            Extrações ({req.extractions.length})
+          </h3>
+          <button
+            type="button"
+            onClick={addExtraction}
+            className="inline-flex items-center gap-1 text-[10px] font-semibold bg-white dark:bg-[#14181d] hover:bg-gray-100 dark:hover:bg-[#2a323c] border border-gray-300 dark:border-[#3a4452] text-[#0f4c81] dark:text-blue-400 px-2 py-0.5 rounded-xs cursor-pointer"
+          >
+            <PlusIcon className="w-3 h-3" /> Add
+          </button>
+        </div>
+
+        <div className="p-2 space-y-1.5">
+          {req.extractions.length === 0 && (
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              Nenhuma extração (seção única).
+            </p>
+          )}
+
+          {req.extractions.map((ext, i) => (
+            <div key={i} className="flex items-center gap-1.5 text-[11px]">
+              <span className="text-gray-500 dark:text-gray-400 tabular-nums w-8 shrink-0">
+                E{i + 1}
+              </span>
+              <input
+                type="number"
+                step="0.5"
+                value={Number((ext.pressure_pa / 1e5).toFixed(2))}
+                onChange={(e) => updateExtraction(i, "pressure_pa", Number(e.target.value) * 1e5)}
+                className="w-16 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1.5 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                title="Pressão (bar)"
+              />
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">bar</span>
+              <input
+                type="number"
+                step="0.5"
+                value={ext.mass_flow_kg_s}
+                onChange={(e) => updateExtraction(i, "mass_flow_kg_s", Number(e.target.value))}
+                className="w-20 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1.5 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                title="Vazão (kg/s)"
+              />
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">kg/s</span>
+              <button
+                type="button"
+                onClick={() => removeExtraction(i)}
+                className="ml-auto text-gray-400 hover:text-red-500 cursor-pointer"
+                title="Remover extração"
+              >
+                <TrashIcon className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
+        <div className="px-2.5 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842]">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+            Geometria do Canal (<span className="normal-case">Dm / ρ</span>)
+          </h3>
+        </div>
+
+        <div className="p-2 space-y-2">
+          {req.sections_geometry.map((sec, sIdx) => {
+            const stageOffset = req.sections_geometry
+              .slice(0, sIdx)
+              .reduce((acc, s) => acc + s.d_mean_m.length, 0);
+
+            return (
+              <div
+                key={sIdx}
+                className="border border-gray-200 dark:border-[#303842] rounded-xs bg-[#fafbfc] dark:bg-[#161a20]"
+              >
+                <div className="px-2 py-1 bg-[#f1f3f5] dark:bg-[#222830] border-b border-gray-200 dark:border-[#303842] flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#0f4c81] dark:text-blue-400">
+                    Seção {sIdx + 1} ({sec.d_mean_m.length} est.)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => addStage(sIdx)}
+                    className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0f4c81] dark:text-blue-400 hover:underline cursor-pointer"
+                  >
+                    <PlusIcon className="w-3 h-3" /> Estágio
+                  </button>
+                </div>
+                <div className="p-1.5 space-y-1.5">
+                  {sec.d_mean_m.map((d, stIdx) => {
+                    const globalStageNumber = stageOffset + stIdx + 1;
+                    const stageRef = sec.profile_ref?.[stIdx];
+                    const hasHG20 = Boolean(stageRef && "fixationHG" in stageRef);
+                    return (
+                      <div key={stIdx} className="space-y-1">
+                        <div className="flex items-center gap-1 text-[11px]">
+                          <span className="text-gray-500 dark:text-gray-400 tabular-nums w-6 shrink-0">
+                            E{globalStageNumber}
+                          </span>
+                          <input
+                            type="number"
+                            step={0.5}
+                            min={0}
+                            value={mToMm(d)}
+                            onChange={(e) =>
+                              updateStage(sIdx, stIdx, "d_mean_m", mmToM(Number(e.target.value)))
+                            }
+                            className="w-14 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                            title="Diâmetro médio Dm (mm)"
+                          />
+                          <span className="text-[10px] text-gray-500 dark:text-gray-400">mm</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="0.5"
+                            value={sec.reaction[stIdx]}
+                            onChange={(e) =>
+                              updateStage(sIdx, stIdx, "reaction", Number(e.target.value))
+                            }
+                            className="w-11 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                            title="Grau de reação ρ"
+                          />
+                          <span className="text-[10px] text-gray-500 dark:text-gray-400">ρ</span>
+                          <select
+                            value={toSelectValue(stageRef)}
+                            onChange={(e) => handleProfileChange(sIdx, stIdx, e.target.value)}
+                            className="flex-1 min-w-0 text-[10px] bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-gray-800 dark:text-gray-200"
+                            title="Perfil / Fixação"
+                          >
+                            <option value="">Perfil —</option>
+                            <optgroup label="Fixação TB">
+                              {FIXATIONS_TB.map((f) => (
+                                <option key={`TB-${f.size}`} value={`TB:${f.size}`}>
+                                  TB{f.size}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="Perfil 20R60">
+                              {PROFILES_20R60.map((p) => (
+                                <option key={`20R60-${p.size}`} value={`20R60:${p.size}`}>
+                                  20R60 — {p.size}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="Perfis Série A / HG-20">
+                              {SERIE_A_HG20_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </optgroup>
+                          </select>
+                          {sec.d_mean_m.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeStage(sIdx, stIdx)}
+                              className="text-gray-400 hover:text-red-500 cursor-pointer shrink-0"
+                              title="Remover estágio"
+                            >
+                              <TrashIcon className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                        {hasHG20 && (
+                          <div className="flex items-center gap-1.5 pl-7 text-[10px]">
+                            <label className="text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                              Larg. axial raiz:
+                            </label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="1"
+                              placeholder="20"
+                              value={sec.root_axial_width_mm?.[stIdx] ?? ""}
+                              onChange={(e) =>
+                                handleRootAxialWidthChange(sIdx, stIdx, e.target.value)
+                              }
+                              className="w-16 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1.5 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                              title="Largura axial da raiz no disco (mm)"
+                            />
+                            <span className="text-gray-500 dark:text-gray-400">mm</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

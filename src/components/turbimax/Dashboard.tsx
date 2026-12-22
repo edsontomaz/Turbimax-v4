@@ -1,0 +1,629 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import {
+  fetchSaturationDome,
+  listPresets,
+  loadPreset,
+  type SaturationDome,
+  solveFullTurbine,
+} from "@/services/turbineApi";
+import type {
+  FullTurbineRequest,
+  FullTurbineResponse,
+  RevampBaseline,
+} from "@/types/turbine";
+import {
+  downloadProjectJson,
+  exportStagesCsv,
+  readProjectJson,
+} from "@/utils/exportProject";
+
+import { AirfoilCrossSection } from "./charts/AirfoilCrossSection";
+import { MeridionalProfile } from "./charts/MeridionalProfile";
+import { MollierChart } from "./charts/MollierChart";
+import { NozzleGoverningChart } from "./charts/NozzleGoverningChart";
+import { OffDesignChart } from "./charts/OffDesignChart";
+import { VelocityTriangles } from "./charts/VelocityTriangles";
+import { CurtisPanel } from "./CurtisPanel";
+import { GeometryEditor } from "./GeometryEditor";
+import {
+  AlertIcon,
+  DownloadIcon,
+  LockIcon,
+  PlayIcon,
+  PrinterIcon,
+  UploadIcon,
+} from "./Icons";
+import { NumericField } from "./NumericField";
+import { RevampComparator } from "./RevampComparator";
+import { ValveSizingPanel } from "./ValveSizingPanel";
+
+type ActiveTab = "analysis" | "table" | "offdesign" | "revamp" | "curtis";
+
+const EMPTY_REQ: FullTurbineRequest = {
+  P_in_pa: 0,
+  T_in_k: 273.15,
+  P_ex_pa: 0,
+  m_dot_in_kg_s: 0,
+  rpm: 0,
+  extractions: [],
+  sections_geometry: [{ d_mean_m: [0], reaction: [0.1] }],
+  e_partial_first_stage: 1.0,
+};
+
+function presetDisplayName(filename: string): string {
+  if (filename === "modelo_1.tmx.json") return "Modelo 1 (Extração + Condensação)";
+  if (filename === "modelo_2.tmx.json") return "Modelo 2 (Contrapressão)";
+  return filename.replace(".tmx.json", "");
+}
+
+export function TurbimaxDashboard() {
+  const [req, setReq] = useState<FullTurbineRequest>(EMPTY_REQ);
+  const [projectName, setProjectName] = useState("Novo Projeto");
+  const [presets, setPresets] = useState<string[]>([]);
+  const [selectedPreset, setSelectedPreset] = useState("");
+  const [data, setData] = useState<FullTurbineResponse | null>(null);
+  const [dome, setDome] = useState<SaturationDome | null>(null);
+  const [selectedStage, setSelectedStage] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("analysis");
+  const [baseline, setBaseline] = useState<RevampBaseline | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    listPresets().then(setPresets).catch(() => {});
+    fetchSaturationDome().then(setDome).catch(() => {});
+  }, []);
+
+  async function handleSelectPreset(filename: string) {
+    setSelectedPreset(filename);
+    setError(null);
+    setData(null);
+    setSelectedStage(null);
+    if (!filename) {
+      setReq(EMPTY_REQ);
+      setProjectName("Novo Projeto");
+      return;
+    }
+    try {
+      const loaded = await loadPreset(filename);
+      setReq(loaded);
+      setProjectName(presetDisplayName(filename));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao carregar preset.");
+    }
+  }
+
+  async function handleRunSolver() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await solveFullTurbine(req);
+      setData(res);
+      if (res.stages.length > 0) {
+        setSelectedStage(res.stages[0].stage_global);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao executar solver.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleFreezeBaseline() {
+    if (!data) return;
+    setBaseline({
+      label: projectName,
+      capturedAt: new Date().toLocaleTimeString("pt-BR"),
+      req: JSON.parse(JSON.stringify(req)) as FullTurbineRequest,
+      data: JSON.parse(JSON.stringify(data)) as FullTurbineResponse,
+    });
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = await readProjectJson(file);
+      setReq(parsed);
+      setProjectName(file.name.replace(/\.json$/i, ""));
+      setData(null);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao abrir arquivo.");
+    } finally {
+      e.target.value = "";
+    }
+  }
+
+  const currentStageObj =
+    data?.stages.find((s) => s.stage_global === selectedStage) ?? data?.stages[0] ?? null;
+
+  return (
+    <div className="flex flex-col gap-3 p-3 text-gray-900 dark:text-gray-100">
+      {/* Toolbar CAE */}
+      <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#0f4c81] dark:text-blue-400">
+            Turbimax v4 CAE
+          </span>
+          <span className="text-gray-300 dark:text-gray-600">|</span>
+          <select
+            value={selectedPreset}
+            onChange={(e) => handleSelectPreset(e.target.value)}
+            className="text-xs bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-[3px] px-2 py-1"
+          >
+            <option value="">Novo Projeto (do zero)</option>
+            {presets.map((p) => (
+              <option key={p} value={p}>
+                {presetDisplayName(p)}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={handleRunSolver}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 bg-[#0f4c81] hover:bg-[#145e9e] disabled:opacity-50 text-white font-semibold px-3 py-1 rounded-[3px] text-xs cursor-pointer"
+          >
+            <PlayIcon className="w-3 h-3" />
+            {loading ? "Calculando..." : "Executar Solver"}
+          </button>
+
+          <button
+            onClick={handleFreezeBaseline}
+            disabled={!data}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] disabled:opacity-40 cursor-pointer"
+          >
+            <LockIcon className="w-3 h-3" /> Congelar Base
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] cursor-pointer"
+          >
+            <UploadIcon className="w-3 h-3" /> Abrir JSON
+          </button>
+          <button
+            onClick={() =>
+              downloadProjectJson(
+                req,
+                `${projectName.toLowerCase().replace(/\s+/g, "_")}.tmx.json`
+              )
+            }
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] cursor-pointer"
+          >
+            <DownloadIcon className="w-3 h-3" /> Salvar JSON
+          </button>
+          <button
+            onClick={() => data && exportStagesCsv(data)}
+            disabled={!data}
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] disabled:opacity-40 cursor-pointer"
+          >
+            <DownloadIcon className="w-3 h-3" /> Excel (CSV)
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] cursor-pointer"
+          >
+            <PrinterIcon className="w-3 h-3" /> PDF
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 text-red-800 dark:text-red-200 px-3 py-2 rounded-[3px] text-xs font-medium">
+          {error}
+        </div>
+      )}
+
+      {/* Layout principal: Inspector à esquerda + Bancada à direita */}
+      <div className="grid grid-cols-1 lg:grid-cols-[310px_1fr] gap-3 items-start">
+        {/* Inspector lateral */}
+        <aside className="space-y-3 print:hidden">
+          <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
+            <div className="px-2.5 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842]">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                Condições de Contorno
+              </h3>
+            </div>
+            <div className="px-2.5 py-1.5 divide-y divide-gray-100 dark:divide-[#2a323c]">
+              <NumericField
+                label="Pressão Admissão (P₀)"
+                value={Number((req.P_in_pa / 1e5).toFixed(2))}
+                unit="bar"
+                step={0.5}
+                onChange={(v) => setReq({ ...req, P_in_pa: v * 1e5 })}
+              />
+              <NumericField
+                label="Temp. Admissão (T₀)"
+                value={Number((req.T_in_k - 273.15).toFixed(1))}
+                unit="°C"
+                step={1}
+                onChange={(v) => setReq({ ...req, T_in_k: v + 273.15 })}
+              />
+              <NumericField
+                label="Pressão Exaustão (P_k)"
+                value={Number((req.P_ex_pa / 1e5).toFixed(3))}
+                unit="bar"
+                step={0.01}
+                onChange={(v) => setReq({ ...req, P_ex_pa: v * 1e5 })}
+              />
+              <NumericField
+                label="Vazão Mássica (G₀)"
+                value={Number(req.m_dot_in_kg_s.toFixed(3))}
+                unit="kg/s"
+                step={0.5}
+                onChange={(v) => setReq({ ...req, m_dot_in_kg_s: v })}
+              />
+              <NumericField
+                label="Rotação (n)"
+                value={req.rpm}
+                unit="rpm"
+                step={100}
+                onChange={(v) => setReq({ ...req, rpm: v })}
+              />
+              <NumericField
+                label="Parcialidade 1º Est. (e)"
+                value={req.e_partial_first_stage}
+                step={0.05}
+                min={0.1}
+                max={1}
+                onChange={(v) => setReq({ ...req, e_partial_first_stage: v })}
+              />
+            </div>
+          </div>
+
+          <GeometryEditor req={req} onChange={setReq} />
+        </aside>
+
+        {/* Área de resultados */}
+        <main className="space-y-3 min-w-0">
+          {/* KPI Strip */}
+          {data && (
+            <div className="bg-gray-200 dark:bg-[#303842] border border-gray-300 dark:border-[#303842] rounded-[3px] grid grid-cols-2 md:grid-cols-5 gap-px overflow-hidden">
+              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
+                  Potência Interna 1D
+                </div>
+                <div className="text-base font-bold tabular-nums text-[#0f4c81] dark:text-blue-400">
+                  {data.total_power_mw.toFixed(2)} MW
+                </div>
+                {data.power_train && (
+                  <div className="text-[10px] text-gray-500 tabular-nums">
+                    Bornes: {(data.power_train.guaranteed_terminals_kw / 1000).toFixed(2)} MW
+                  </div>
+                )}
+              </div>
+              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
+                  Exaustão (T / x)
+                </div>
+                <div className="text-base font-bold tabular-nums">
+                  {data.exhaust_T_c.toFixed(1)} °C
+                </div>
+                <div className="text-[10px] text-gray-500 tabular-nums">
+                  x = {data.exhaust_x !== null ? data.exhaust_x.toFixed(3) : "Superaq."}
+                </div>
+              </div>
+              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
+                  Empuxo Axial
+                </div>
+                <div className="text-base font-bold tabular-nums">
+                  {(data.residual_axial_thrust_kn ?? data.total_axial_thrust_kn).toFixed(1)} kN
+                </div>
+                <div className="text-[10px] text-gray-500 tabular-nums">
+                  Bruto: {data.total_axial_thrust_kn.toFixed(1)} kN
+                </div>
+              </div>
+              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
+                  Tensão Máx. Raiz
+                </div>
+                <div
+                  className={`text-base font-bold tabular-nums ${
+                    data.max_centrifugal_stress_mpa > 450 ? "text-red-600" : ""
+                  }`}
+                >
+                  {data.max_centrifugal_stress_mpa.toFixed(1)} MPa
+                </div>
+                <div className="text-[10px] text-gray-500">Limite: 450 MPa</div>
+              </div>
+              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
+                  Balanço de Energia
+                </div>
+                <div className="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {data.max_energy_balance_error_pct.toFixed(4)}%
+                </div>
+                <div className="text-[10px] text-gray-500">{data.stages.length} estágios</div>
+              </div>
+            </div>
+          )}
+
+          {/* Abas */}
+          <div className="flex flex-wrap gap-1 border-b border-gray-300 dark:border-[#303842] print:hidden">
+            {(
+              [
+                ["analysis", "Análise 1D & Diagramas"],
+                ["table", "Planilha de Estágios"],
+                ["offdesign", "Off-Design (Stodola)"],
+                ["revamp", "Repotenciamento"],
+                ["curtis", "Roda Curtis"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`px-3 py-1.5 text-xs font-semibold border-b-2 -mb-px cursor-pointer ${
+                  activeTab === id
+                    ? "border-[#0f4c81] text-[#0f4c81] dark:text-blue-400 dark:border-blue-400"
+                    : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Conteúdo das Abas */}
+          {activeTab === "analysis" && (
+            <div className="space-y-3">
+              {!data ? (
+                <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] p-8 text-center text-xs text-gray-500">
+                  Selecione um preset na barra superior (ex.: <strong>Modelo 1</strong> ou{" "}
+                  <strong>Modelo 2</strong>) ou preencha os parâmetros à esquerda e clique em{" "}
+                  <strong>Executar Solver</strong>.
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-stretch">
+                    <MollierChart points={data.mollier_points} dome={dome} />
+                    <div className="space-y-3">
+                      <MeridionalProfile
+                        stages={data.stages}
+                        selectedStage={selectedStage}
+                        onSelectStage={setSelectedStage}
+                      />
+                      <VelocityTriangles stage={currentStageObj} />
+                      {currentStageObj?.bladeStress?.usedCatalog && (
+                        <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden text-xs">
+                          <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                              Tensão na Raiz (Catálogo) — Estágio {currentStageObj.stage_global}
+                            </span>
+                            <span className="font-mono text-[11px] text-[#0f4c81] dark:text-blue-400 font-semibold">
+                              {currentStageObj.bladeStress.airfoilCode} /{" "}
+                              {currentStageObj.bladeStress.fixationCode}
+                            </span>
+                          </div>
+
+                          <div className="p-3 grid grid-cols-2 md:grid-cols-4 gap-3 text-gray-600 dark:text-gray-300">
+                            <div>
+                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                Massa da palheta
+                              </div>
+                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                {(currentStageObj.bladeStress.bladeMassKg * 1000).toFixed(1)} g
+                              </div>
+                            </div>
+
+                            <div>
+                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                Força centrífuga
+                              </div>
+                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                {(currentStageObj.bladeStress.centrifugalForceN / 1000).toFixed(2)}{" "}
+                                kN
+                              </div>
+                            </div>
+
+                            <div>
+                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                Tensão raiz aerofólio
+                              </div>
+                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                {currentStageObj.bladeStress.airfoilRootStressMPa?.toFixed(1)} MPa
+                              </div>
+                            </div>
+
+                            <div>
+                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                Tensão pescoço HG-20
+                              </div>
+                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                {currentStageObj.bladeStress.neckStressMPa?.toFixed(1)} MPa
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      {(currentStageObj?.bladeStress?.airfoilCode === "20A115" ||
+                        currentStageObj?.bladeStress?.airfoilCode === "25A115" ||
+                        currentStageObj?.bladeStress?.airfoilCode === "32A115") && (
+                        <AirfoilCrossSection
+                          code={currentStageObj.bladeStress.airfoilCode}
+                          showR16Guide={true}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  {data.alerts.length > 0 && (
+                    <div className="bg-[#fffbeb] dark:bg-[#451a03]/40 border border-[#f59e0b] border-l-4 rounded-[3px] p-3 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[#92400e] dark:text-[#fcd34d] font-bold text-xs uppercase tracking-wide">
+                        <AlertIcon className="w-4 h-4 text-[#d97706] dark:text-[#fbbf24] shrink-0" />{" "}
+                        Alertas de Engenharia ({data.alerts.length})
+                      </div>
+                      <ul className="space-y-1 text-[11px] text-[#78350f] dark:text-[#fde68a]">
+                        {data.alerts.map((a, i) => {
+                          const isCritical = a.includes("CRÍTICO") || a.includes("excede") || a.includes("negativo");
+                          return (
+                            <li
+                              key={i}
+                              className={
+                                isCritical
+                                  ? "font-semibold text-[#b91c1c] dark:text-[#fca5a5]"
+                                  : ""
+                              }
+                            >
+                              • {a}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === "table" && (
+            <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-x-auto">
+              {!data ? (
+                <div className="p-6 text-center text-xs text-gray-500">
+                  Execute o solver para visualizar a planilha de estágios.
+                </div>
+              ) : (
+                <table className="w-full text-[11px] tabular-nums">
+                  <thead className="bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842]">
+                    <tr>
+                      <th className="py-1.5 px-2 text-left">Est.</th>
+                      <th className="py-1.5 px-2 text-center">Seç.</th>
+                      <th className="py-1.5 px-2 text-right">Dm (mm)</th>
+                      <th className="py-1.5 px-2 text-right">l₁ (mm)</th>
+                      <th className="py-1.5 px-2 text-right">l₂ (mm)</th>
+                      <th className="py-1.5 px-2 text-right">u/C₀</th>
+                      <th className="py-1.5 px-2 text-right">M₁</th>
+                      <th className="py-1.5 px-2 text-right">η_oi (%)</th>
+                      <th className="py-1.5 px-2 text-right">Pot. (kW)</th>
+                      <th className="py-1.5 px-2 text-right">P_out (bar)</th>
+                      <th className="py-1.5 px-2 text-right">T_out (°C)</th>
+                      <th className="py-1.5 px-2 text-right">Ra (kN)</th>
+                      <th className="py-1.5 px-2 text-right">σ_raiz (MPa)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 dark:divide-[#303842]">
+                    {data.stages.map((st) => (
+                      <tr
+                        key={st.stage_global}
+                        onClick={() => setSelectedStage(st.stage_global)}
+                        className="hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer"
+                      >
+                        <td className="py-1 px-2 font-semibold">E{st.stage_global}</td>
+                        <td className="py-1 px-2 text-center">{st.section}</td>
+                        <td className="py-1 px-2 text-right">{(st.d_mean_m * 1000).toFixed(1)}</td>
+                        <td className="py-1 px-2 text-right">{st.l1_mm.toFixed(1)}</td>
+                        <td className="py-1 px-2 text-right">{st.l2_mm.toFixed(1)}</td>
+                        <td className="py-1 px-2 text-right">{st.u_over_c0.toFixed(3)}</td>
+                        <td className="py-1 px-2 text-right">{st.mach1.toFixed(2)}</td>
+                        <td className="py-1 px-2 text-right">{(st.eta_oi * 100).toFixed(1)}</td>
+                        <td className="py-1 px-2 text-right font-semibold">
+                          {st.power_kw.toFixed(1)}
+                        </td>
+                        <td className="py-1 px-2 text-right">{st.P_out_bar.toFixed(3)}</td>
+                        <td className="py-1 px-2 text-right">{st.T_out_c.toFixed(1)}</td>
+                        <td className="py-1 px-2 text-right">{st.axial_thrust_kn.toFixed(2)}</td>
+                        <td className="py-1 px-2 text-right">
+                          {st.centrifugal_stress_mpa.toFixed(1)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {activeTab === "offdesign" && (() => {
+            const hasExtraction = req.extractions && req.extractions.length > 0;
+            const firstExt = hasExtraction ? req.extractions[0] : null;
+            const totalExtFlowKgS = hasExtraction
+              ? req.extractions.reduce((acc, e) => acc + (e.mass_flow_kg_s || 0), 0)
+              : 0;
+            const bpFlowKgS = Math.max(0, (req.m_dot_in_kg_s || 0) - totalExtFlowKgS);
+            const sec1Stages = data?.stages.filter((s) => s.section === 1) ?? [];
+            const bpTinC =
+              hasExtraction && sec1Stages.length > 0
+                ? Number(sec1Stages[sec1Stages.length - 1].T_out_c.toFixed(1))
+                : undefined;
+
+            return (
+              <div className="space-y-4">
+                <OffDesignChart req={req} />
+                <NozzleGoverningChart req={req} projectName={projectName} />
+                <ValveSizingPanel
+                  key="valve-sizing-hp"
+                  req={req}
+                  projectName={projectName}
+                  title="Válvulas de Alta Pressão (AP) — Admissão"
+                  stageType="HP"
+                  defaultPinBar={
+                    req.P_in_pa > 0 ? Number((req.P_in_pa / 1e5).toFixed(2)) : undefined
+                  }
+                  defaultTinC={
+                    req.T_in_k > 273.15 ? Number((req.T_in_k - 273.15).toFixed(1)) : undefined
+                  }
+                  defaultFlowTH={
+                    req.m_dot_in_kg_s > 0
+                      ? Number((req.m_dot_in_kg_s * 3.6).toFixed(2))
+                      : undefined
+                  }
+                />
+                {hasExtraction && firstExt && (
+                  <ValveSizingPanel
+                    key="valve-sizing-lp"
+                    req={req}
+                    projectName={projectName}
+                    title={`Válvulas de Baixa Pressão (BP) — Após Extração (${(firstExt.pressure_pa / 1e5).toFixed(2)} bar)`}
+                    stageType="LP"
+                    defaultPinBar={
+                      firstExt.pressure_pa > 0
+                        ? Number((firstExt.pressure_pa / 1e5).toFixed(2))
+                        : undefined
+                    }
+                    defaultTinC={bpTinC}
+                    defaultFlowTH={
+                      bpFlowKgS > 0 ? Number((bpFlowKgS * 3.6).toFixed(2)) : undefined
+                    }
+                  />
+                )}
+              </div>
+            );
+          })()}
+
+          {activeTab === "revamp" && (
+            <RevampComparator
+              baseline={baseline}
+              currentReq={req}
+              currentData={data}
+              onFreezeBaseline={handleFreezeBaseline}
+              onClearBaseline={() => setBaseline(null)}
+              onRestoreBaseline={() => {
+                if (!baseline) return;
+                setReq(baseline.req);
+                setData(baseline.data);
+              }}
+            />
+          )}
+
+          {activeTab === "curtis" && <CurtisPanel />}
+        </main>
+      </div>
+    </div>
+  );
+}
