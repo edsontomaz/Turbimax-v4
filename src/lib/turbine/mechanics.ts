@@ -251,3 +251,179 @@ export class StageMechanics {
     return (area * (P_step_pa - P_ref_pa)) / 1e3;
   }
 }
+
+export interface StageAeroForcesInput {
+  /** Vazão mássica no estágio [kg/s] */
+  massFlowKgS: number;
+  /** Velocidade absoluta na saída do bocal [m/s] e ângulo alpha1 [deg] */
+  c1MS: number;
+  alpha1Deg: number;
+  /** Velocidade absoluta na saída da palheta móvel [m/s] e ângulo alpha2 [deg] */
+  c2MS: number;
+  alpha2Deg: number;
+  /** Pressões estáticas na entrada e saída do rotor [Pa] */
+  p1StaticPa: number;
+  p2StaticPa: number;
+  /** Área anular média do canal do rotor [m²] */
+  annulusAreaM2: number;
+  /** Número de palhetas móveis do estágio */
+  bladeCount?: number;
+}
+
+export interface StageAeroForcesResult {
+  tangentialTotalN: number;
+  axialMomentumN: number;
+  axialPressureN: number;
+  axialTotalN: number;
+  tangentialPerBladeN?: number;
+  axialPerBladeN?: number;
+}
+
+export function computeStageAeroForces(
+  input: StageAeroForcesInput
+): StageAeroForcesResult {
+  const a1 = (input.alpha1Deg * Math.PI) / 180;
+  const a2 = (input.alpha2Deg * Math.PI) / 180;
+
+  const tangentialTotalN =
+    input.massFlowKgS * (input.c1MS * Math.cos(a1) + input.c2MS * Math.cos(a2));
+
+  const axialMomentumN =
+    input.massFlowKgS * (input.c1MS * Math.sin(a1) - input.c2MS * Math.sin(a2));
+  const axialPressureN = (input.p1StaticPa - input.p2StaticPa) * input.annulusAreaM2;
+  const axialTotalN = axialMomentumN + axialPressureN;
+
+  return {
+    tangentialTotalN,
+    axialMomentumN,
+    axialPressureN,
+    axialTotalN,
+    ...(input.bladeCount && input.bladeCount > 0
+      ? {
+          tangentialPerBladeN: tangentialTotalN / input.bladeCount,
+          axialPerBladeN: axialTotalN / input.bladeCount,
+        }
+      : {}),
+  };
+}
+
+export interface BalancePistonInput {
+  /** Diâmetro do pistão de equilíbrio [m] */
+  diameterM: number;
+  /** Pressão a montante do pistão [Pa] */
+  pHighPa: number;
+  /** Pressão a jusante / descarga do pistão [Pa] */
+  pLowPa: number;
+  /** Diâmetro do eixo no mesmo lado [m] (padrão: 0 se já considerar área líquida) */
+  shaftDiameterM?: number;
+}
+
+export interface AxialThrustResult {
+  stagesAxialThrustN: number;
+  balancePistonForceN: number;
+  netThrustN: number;
+  utilizationPct?: number;
+  status?: "ok" | "warning" | "fail";
+}
+
+export function computeNetAxialThrust(params: {
+  stageAxialForcesN: number[];
+  balancePiston?: BalancePistonInput;
+  /** Capacidade máxima do mancal axial [N] */
+  bearingMaxThrustN?: number;
+}): AxialThrustResult {
+  const stagesAxialThrustN = params.stageAxialForcesN.reduce((a, b) => a + b, 0);
+
+  let balancePistonForceN = 0;
+  if (params.balancePiston) {
+    const { diameterM, pHighPa, pLowPa, shaftDiameterM = 0 } = params.balancePiston;
+    const areaM2 = (Math.PI / 4) * (diameterM ** 2 - shaftDiameterM ** 2);
+    balancePistonForceN = -(pHighPa - pLowPa) * areaM2;
+  }
+
+  const netThrustN = stagesAxialThrustN + balancePistonForceN;
+
+  if (!params.bearingMaxThrustN || params.bearingMaxThrustN <= 0) {
+    return { stagesAxialThrustN, balancePistonForceN, netThrustN };
+  }
+
+  const utilizationPct = (Math.abs(netThrustN) / params.bearingMaxThrustN) * 100;
+  const status =
+    utilizationPct <= 80 ? "ok" : utilizationPct <= 100 ? "warning" : "fail";
+
+  return {
+    stagesAxialThrustN,
+    balancePistonForceN,
+    netThrustN,
+    utilizationPct,
+    status,
+  };
+}
+
+export interface ShaftTorsionResult {
+  torqueNm: number;
+  nominalShearMPa: number;
+  peakShearMPa: number;
+}
+
+export function computeShaftTorsion(params: {
+  powerWatts: number;
+  rpm: number;
+  shaftDiameterMm: number;
+  /** Fator de concentração de tensão no filete/chaveta (padrão: 1.0) */
+  kt?: number;
+}): ShaftTorsionResult {
+  const omega = (2 * Math.PI * params.rpm) / 60;
+  const torqueNm = params.powerWatts / Math.max(omega, 1e-9);
+  const torqueNmm = torqueNm * 1000;
+  const wpMm3 = (Math.PI * params.shaftDiameterMm ** 3) / 16;
+  const nominalShearMPa = torqueNmm / wpMm3;
+  const peakShearMPa = nominalShearMPa * (params.kt ?? 1.0);
+
+  return { torqueNm, nominalShearMPa, peakShearMPa };
+}
+
+export interface RootBearingShearResult {
+  fixationCode: string;
+  neckStressMPa: number;
+  bearingStressMPa: number;
+  shearStressMPa: number;
+}
+
+export function evaluateHG20RootDetails(params: {
+  centrifugalForceN: number;
+  hg: FixationHGSpec;
+  rootAxialWidthMm?: number;
+}): RootBearingShearResult {
+  const axialMm = params.rootAxialWidthMm ?? params.hg.baseWidth;
+  const neckAreaMm2 = params.hg.neckWidth * axialMm;
+  const singleShoulderWidthMm = (params.hg.baseWidth - params.hg.neckWidth) / 2;
+  const totalBearingAreaMm2 = 2 * singleShoulderWidthMm * axialMm;
+  const shearHeightMm = Math.max(params.hg.lowerHeight - params.hg.chamferHeight, 1);
+  const totalShearAreaMm2 = 2 * shearHeightMm * axialMm;
+
+  return {
+    fixationCode: `HG-${params.hg.size}`,
+    neckStressMPa: params.centrifugalForceN / neckAreaMm2,
+    bearingStressMPa: params.centrifugalForceN / totalBearingAreaMm2,
+    shearStressMPa: params.centrifugalForceN / totalShearAreaMm2,
+  };
+}
+
+export function evaluateTBRootDetails(params: {
+  centrifugalForceN: number;
+  tb: FixationTBSpec;
+  rootAxialWidthMm?: number;
+}): RootBearingShearResult {
+  const axialMm = params.rootAxialWidthMm ?? params.tb.L1;
+  const neckAreaMm2 = params.tb.B1 * axialMm;
+  const totalBearingAreaMm2 = Math.max(params.tb.B2 - params.tb.B1, 0.5) * axialMm;
+  const totalShearAreaMm2 = 2 * params.tb.L2 * axialMm;
+
+  return {
+    fixationCode: `TB${params.tb.size}`,
+    neckStressMPa: params.centrifugalForceN / neckAreaMm2,
+    bearingStressMPa: params.centrifugalForceN / totalBearingAreaMm2,
+    shearStressMPa: params.centrifugalForceN / totalShearAreaMm2,
+  };
+}

@@ -1,6 +1,6 @@
 # Andamento.md — Turbimax-v4
 
-Documento de acompanhamento de modificações, andamento atual e pendências do projeto **Turbimax-v4** (modelagem termodinâmica e cálculo 1D de estágios de turbinas a vapor em arquitetura unificada **Next.js 16 + Node.js + React 19**).
+Documento de acompanhamento de modificações, andamento atual e pendências do projeto **Turbimax-v4** (modelagem termodinâmica e cálculo 1D/mecânico de estágios de turbinas a vapor em arquitetura unificada **Next.js 16 + Node.js + React 19**).
 
 ---
 
@@ -9,48 +9,45 @@ Documento de acompanhamento de modificações, andamento atual e pendências do 
 Toda a aplicação foi unificada em um único projeto Next.js (sem separação entre frontend e backend):
 
 - **Núcleo Termodinâmico e Mecânico em TypeScript (`src/lib/turbine/`)**:
-  - `iapwsIf97.ts` e `steamProps.ts`: implementação pura em TypeScript das equações oficiais **IAPWS-IF97** (Regiões 1, 2 e 4 — líquido comprimido, vapor superaquecido e saturação/zona bifásica), inversões `(P, h)`, `(P, s)`, `(h, s)` e curva de saturação (`x = 1,00` e `x = 0,88`) em cache.
-  - `losses.ts`: `StageLosses` (coeficiente de velocidade em cascata, vazamento de ponta ativo e reação em tambor, vazamento em diafragma Eq. 3.33, admissão parcial, atrito de disco e regra de Baumann).
-  - `cycleBalance.ts`: `CycleBalance` (balanço 0D por seções com extrações ordenadas e `reheat_factor`).
-  - `stage1d.ts`: `Stage1DSolver` (triângulos de velocidades, trabalho de Euler, perdas internas e alertas de engenharia).
-  - `mechanics.ts`: `StageMechanics` (empuxo axial Eq. 2.39, tensão centrífuga na raiz Eq. 5.6, pistões de equilíbrio e degraus do tambor).
-  - `powerTrain.ts`: `PowerTrainEvaluator` (cadeia de potência interna, acoplamento, redutor, bornes e limite do eixo).
-  - `solver.ts`: `MultiStageSolver`, `TurbineSolver` e `StodolaOffDesign`.
-  - `curtisStage.ts`: `CurtisStageSolver` (Roda Curtis de 2 coroas de velocidade, Eqs. 2.60–2.67).
-  - `offdesignStage.ts`: `StageOffDesignSolver` (propagação reversa de pressões Eq. 6.14 e reação na raiz Eq. 6.1).
-  - `valveSizing.ts`: `ValveSizing` (dimensionamento e verificação hidráulica de válvulas sede simples/dupla com 1–3 cones sequenciais e bocais de tubulação).
-  - `nozzleGoverning.ts`: `NozzleGoverningSolver` (regulação sequencial por grupos de bocais V1–V4, Eqs. 2.98 e 6.29).
+  - `iapwsIf97.ts` e `steamProps.ts`: equações oficiais **IAPWS-IF97** (Regiões 1, 2 e 4), inversões `(P, h)`, `(P, s)`, `(h, s)` e curva de saturação (`x = 1,00` e `x = 0,88`) em cache.
+  - `losses.ts`, `cycleBalance.ts`, `stage1d.ts`, `solver.ts`, `curtisStage.ts`, `offdesignStage.ts`, `nozzleGoverning.ts`, `valveSizing.ts`, `powerTrain.ts`: solvers 0D/1D, multiestágio, Roda Curtis, off-design, regulação V1–V4 e válvulas (1–3 cones).
+  - **Catálogos de Perfis e Fixações**:
+    - `fixations.ts`: catálogo tipado `FIXATIONS_TB` (22 tamanhos `16..140`) e `getFixationTB`.
+    - `fixationsHG.ts`: catálogo tipado `FIXATIONS_HG` (`HG-20`) e `getFixationHG`.
+    - `profiles20R60.ts`: catálogo tipado `PROFILES_20R60` (12 tamanhos `16..100`) e `getProfile20R60`.
+    - `profiles25A115.ts`: perfil `25A115/78°R` com 16 pontos (`A–Q`) e 16 arcos (`R1–R16`).
+  - **Mecânica Avançada e Materiais**:
+    - `materials.ts`: catálogo de materiais (`X20CrMo13`, `X22CrMoV12-1`, `GENERIC_STEEL`), interpolação por temperatura e semáforo de fator de segurança (`ok | warning | fail`).
+    - `sectionProperties.ts`: integração geométrica pelo Teorema de Green (`I_min`, `I_max`, `W_min`, `W_max` com arco `R16` discretizado) e tensão combinada na raiz (`computeCombinedRootStressMPa`).
+    - `mechanics.ts`: `resolveStageCatalog`, `evaluateBladeRootStressFromCatalog`, `computeStageAeroForces` ($R_u$, $R_a$), `computeNetAxialThrust`, `computeShaftTorsion`, `evaluateHG20RootDetails` e `evaluateTBRootDetails`.
 - **Route Handlers da API Next.js (`src/app/api/`)**:
-  - `GET /api/health`
-  - `GET /api/v1/presets` e `GET /api/v1/presets/[filename]`
-  - `GET /api/v1/steam/saturation-dome`
-  - `POST /api/v1/turbine/solve`
-  - `POST /api/v1/curtis/solve`
-  - `POST /api/v1/offdesign/stodola`
-  - `POST /api/v1/offdesign/stages`
-  - `POST /api/v1/offdesign/nozzle-governing`
-  - `POST /api/v1/valves/size`
-- **Presets (`presets/`)**:
-  - `modelo_1.tmx.json` e `modelo_2.tmx.json` migrados do projeto original.
-- **Interface CAE (`src/components/turbimax/`, `src/types/turbine.ts`, `src/services/turbineApi.ts`, `src/utils/exportProject.ts`)**:
-  - `Dashboard.tsx` conectado em `src/app/(content)/page.tsx` com toolbar CAE, seletor de presets, Congelar Base, Abrir/Salvar JSON, Excel (CSV) e PDF.
-  - `NumericField.tsx`, `GeometryEditor.tsx`, `CurtisPanel.tsx`, `RevampComparator.tsx` e ícones SVG em `Icons.tsx`.
-  - Gráficos SVG interativos sem dependências externas em `src/components/turbimax/charts/`: `MollierChart.tsx`, `MeridionalProfile.tsx`, `VelocityTriangles.tsx` e `OffDesignChart.tsx`.
+  - 10 rotas ativas (`/api/health`, `/api/v1/presets`, `/api/v1/presets/[filename]`, `/api/v1/steam/saturation-dome`, `/api/v1/turbine/solve` com `bladeStress`, `/api/v1/curtis/solve`, `/api/v1/offdesign/stodola`, `/api/v1/offdesign/stages`, `/api/v1/offdesign/nozzle-governing`, `/api/v1/valves/size`).
+- **Interface CAE (`src/components/turbimax/`)**:
+  - `Dashboard.tsx`: bancada CAE com Inspector lateral, KPIs alinhados, 5 abas, card **Tensão na Raiz (Catálogo)** e gráfico **Seção do Perfil (SVG)** com fechamento pelo arco `R16`.
+  - `GeometryEditor.tsx`: numeração sequencial global (`E1..En`), seletor único `<optgroup>` na mesma linha (`Fixação TB`, `Perfil 20R60`, `Perfis Série A / HG-20`) e campo `Larg. axial raiz (mm)` condicional para `HG-20`.
+  - `MollierChart.tsx`: `<clipPath>`, linha isentrópica (`s = const`) e legenda inferior completa.
+  - `OffDesignChart.tsx`, `NozzleGoverningChart.tsx` (Vazão por Válvula `t/h` + Ponto Inspecionado) e `ValveSizingPanel.tsx` (duplo painel automático **AP + BP** quando há extração regulada).
+  - `RevampComparator.tsx`: comparativo Nominal vs. Repotenciamento incluindo `BladeStressComparisonTable` (`σ raiz` e `σ HG-20`).
+  - `AirfoilCrossSection.tsx`: seção fechada do aerofólio em SVG (`A–Q` + arco `R16` + guia de tangência opcional).
 
 ---
 
 ## 2. Andamento Atual
 
-- [x] Mapeamento completo do núcleo Python (`D:\VSCode\Turbimax\apps\api`) e interface (`apps/web` / `frontend`).
-- [x] Portabilidade do núcleo termodinâmico (IAPWS-IF97) e solvers 0D/1D/mecânico/off-design/válvulas para TypeScript em `src/lib/turbine/`.
-- [x] Criação dos 10 Route Handlers Next.js em `src/app/api/` e cópia dos presets reais (`modelo_1.tmx.json`, `modelo_2.tmx.json`).
-- [x] Migração da interface CAE (Dashboard, Inspector, Planilha de Estágios, Off-Design, Repotenciamento, Roda Curtis e gráficos SVG interativos).
-- [x] Remoção de dependência de rede em `src/app/layout.tsx` (`next/font/google`) e validação completa do build de produção (`npm run build` — 0 erros).
-- [x] Criação e integração dos painéis `NozzleGoverningChart.tsx` (V1–V4) e `ValveSizingPanel.tsx` na aba **Off-Design (Stodola)**.
-- [x] Criação da suíte de testes automatizados (`src/lib/turbine/turbine.test.ts` + script `npm test`) — **9/9 testes passando** (IAPWS-IF97, `modelo_1.tmx.json`, `modelo_2.tmx.json`, Roda Curtis, Nozzle Governing e Valve Sizing).
+- [x] Recriação full-stack unificada Next.js 16 + Node.js + React 19 (sem separação frontend/backend).
+- [x] Núcleo termodinâmico IAPWS-IF97 e solvers 0D/1D/Curtis/Off-Design/Válvulas em `src/lib/turbine/`.
+- [x] 10 Route Handlers em `src/app/api/` e presets reais (`modelo_1.tmx.json`, `modelo_2.tmx.json`).
+- [x] Paridade visual completa (Mollier com legenda/isentrópica, Off-Design sincronizado, Nozzle Governing V1–V4, Válvulas AP + BP, destaque de alertas).
+- [x] Catálogos `TB`, `20R60`, `25A115` e `HG-20` integrados ao `GeometryEditor`, API e `Dashboard` (card de tensão na raiz + seção SVG fechada `R16` + comparativo no `RevampComparator`).
+- [x] Módulos de materiais (`materials.ts`), propriedades de seção (`sectionProperties.ts`) e verificações mecânicas avançadas (`mechanics.ts`) integrados ao `/api/v1/turbine/solve`, card **Tensão na Raiz (Catálogo)** e barra `MechanicalSummaryBar.tsx` (Empuxo Axial Líquido + Torção do Eixo) no `Dashboard.tsx`.
+- [x] Suíte de testes automatizados (`npm test` — **13/13 passed**) e validação de tipos (`npx tsc --noEmit` — **0 erros**).
+- [x] Repositório publicado no GitHub (`https://github.com/edsontomaz/Turbimax-v4.git`, branch `main`).
 
 ---
 
 ## 3. Pendências
 
+- [ ] Criar `profiles20A115.ts` e `profiles32A115.ts` no workspace (se ainda quiser incluí-los ao lado do `profiles25A115.ts`) e plugá-los em `SERIE_A_MAP`, `sectionProperties.ts` e `AirfoilCrossSection.tsx`.
+- [ ] Expor seletor de material da palheta (`X20CrMo13` / `X22CrMoV12-1`) no Inspector.
 - [ ] Remover rotas de exemplo herdadas do template (`products`, `todos`, `simple-form`) caso não sejam mais necessárias.
+- [ ] Fazer commit e push das alterações mais recentes para `origin/main`.

@@ -1,0 +1,160 @@
+import {
+  PROFILE_25A115,
+  type Profile25A115Spec,
+  type ProfileArc,
+  type ProfilePoint,
+} from "./profiles25A115";
+
+export type SerieACode = "20A115" | "25A115" | "32A115";
+
+export interface SectionProperties {
+  areaMm2: number;
+  cxMm: number;
+  cyMm: number;
+  ixxMm4: number;
+  iyyMm4: number;
+  ixyMm4: number;
+  iMaxMm4: number;
+  iMinMm4: number;
+  principalAngleDeg: number;
+  wMinMm3: number;
+  wMaxMm3: number;
+}
+
+const SERIE_A: Partial<Record<SerieACode, Profile25A115Spec>> = {
+  "25A115": PROFILE_25A115,
+};
+
+function discretizeArc(
+  start: ProfilePoint,
+  end: ProfilePoint,
+  arc: ProfileArc,
+  segments = 32
+): { x: number; y: number }[] {
+  const a0 = Math.atan2(start.y - arc.cy, start.x - arc.cx);
+  const a1 = Math.atan2(end.y - arc.cy, end.x - arc.cx);
+  let delta = a1 - a0;
+
+  while (delta > Math.PI) delta -= 2 * Math.PI;
+  while (delta < -Math.PI) delta += 2 * Math.PI;
+
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 1; i < segments; i++) {
+    const a = a0 + (delta * i) / segments;
+    pts.push({
+      x: arc.cx + arc.radius * Math.cos(a),
+      y: arc.cy + arc.radius * Math.sin(a),
+    });
+  }
+  return pts;
+}
+
+export function computePolygonSectionProperties(
+  vertices: { x: number; y: number }[]
+): SectionProperties {
+  const n = vertices.length;
+  let signedA = 0;
+  let cxAcc = 0;
+  let cyAcc = 0;
+  let ixx0 = 0;
+  let iyy0 = 0;
+  let ixy0 = 0;
+
+  for (let i = 0; i < n; i++) {
+    const p0 = vertices[i];
+    const p1 = vertices[(i + 1) % n];
+    const cross = p0.x * p1.y - p1.x * p0.y;
+    signedA += cross;
+    cxAcc += (p0.x + p1.x) * cross;
+    cyAcc += (p0.y + p1.y) * cross;
+    ixx0 += (p0.y * p0.y + p0.y * p1.y + p1.y * p1.y) * cross;
+    iyy0 += (p0.x * p0.x + p0.x * p1.x + p1.x * p1.x) * cross;
+    ixy0 +=
+      (p0.x * p1.y + 2 * p0.x * p0.y + 2 * p1.x * p1.y + p1.x * p0.y) * cross;
+  }
+
+  const areaSigned = signedA / 2;
+  const cx = cxAcc / (6 * areaSigned);
+  const cy = cyAcc / (6 * areaSigned);
+  const area = Math.abs(areaSigned);
+  const sign = areaSigned >= 0 ? 1 : -1;
+
+  const ixx = sign * (ixx0 / 12) - area * cy * cy;
+  const iyy = sign * (iyy0 / 12) - area * cx * cx;
+  const ixy = sign * (ixy0 / 24) - area * cx * cy;
+
+  const avg = (ixx + iyy) / 2;
+  const rad = Math.hypot((ixx - iyy) / 2, ixy);
+  const iMax = avg + rad;
+  const iMin = Math.max(avg - rad, 1e-9);
+  const theta = 0.5 * Math.atan2(-2 * ixy, ixx - iyy);
+
+  const cosT = Math.cos(theta);
+  const sinT = Math.sin(theta);
+  let maxDistMajor = 0;
+  let maxDistMinor = 0;
+
+  for (const v of vertices) {
+    const dx = v.x - cx;
+    const dy = v.y - cy;
+    const u = dx * cosT + dy * sinT;
+    const w = -dx * sinT + dy * cosT;
+    maxDistMinor = Math.max(maxDistMinor, Math.abs(u));
+    maxDistMajor = Math.max(maxDistMajor, Math.abs(w));
+  }
+
+  return {
+    areaMm2: area,
+    cxMm: cx,
+    cyMm: cy,
+    ixxMm4: ixx,
+    iyyMm4: iyy,
+    ixyMm4: ixy,
+    iMaxMm4: iMax,
+    iMinMm4: iMin,
+    principalAngleDeg: (theta * 180) / Math.PI,
+    wMinMm3: iMin / Math.max(maxDistMinor, 1e-9),
+    wMaxMm3: iMax / Math.max(maxDistMajor, 1e-9),
+  };
+}
+
+export function getSerieASectionProperties(code: SerieACode): SectionProperties {
+  const profile = SERIE_A[code];
+  if (!profile) {
+    throw new Error(`Perfil Série A ainda não cadastrado para propriedades de seção: ${code}`);
+  }
+  const r16 = profile.arcs.find((a) => a.id === "R16");
+  const basePts = profile.points.map((p) => ({ x: p.x, y: p.y }));
+  if (r16 && profile.points.length >= 2) {
+    const q = profile.points[profile.points.length - 1];
+    const a = profile.points[0];
+    basePts.push(...discretizeArc(q, a, r16, 36));
+  }
+  return computePolygonSectionProperties(basePts);
+}
+
+/** Tensão combinada conservadora (tração centrífuga + flexão aerodinâmica) [MPa] */
+export function computeCombinedRootStressMPa(params: {
+  centrifugalStressMPa: number;
+  tangentialForcePerBladeN: number;
+  axialForcePerBladeN: number;
+  bladeHeightM: number;
+  section: SectionProperties;
+  stressConcentrationFactor?: number;
+}): {
+  bendingMomentNmm: number;
+  bendingStressMPa: number;
+  combinedStressMPa: number;
+} {
+  const kt = params.stressConcentrationFactor ?? 1.0;
+  const fResN = Math.hypot(
+    params.tangentialForcePerBladeN,
+    params.axialForcePerBladeN
+  );
+  const bendingMomentNmm = fResN * ((params.bladeHeightM * 1000) / 2);
+  const bendingStressMPa = bendingMomentNmm / params.section.wMinMm3;
+  const combinedStressMPa =
+    (params.centrifugalStressMPa + bendingStressMPa) * kt;
+
+  return { bendingMomentNmm, bendingStressMPa, combinedStressMPa };
+}

@@ -8,10 +8,23 @@ import { CycleBalance } from "./cycleBalance";
 import { FIXATIONS_TB, getFixationTB } from "./fixations";
 import { FIXATIONS_HG, getFixationHG } from "./fixationsHG";
 import { pSat, tSat } from "./iapwsIf97";
-import { evaluateBladeRootStressFromCatalog, resolveStageCatalog } from "./mechanics";
+import { evaluateSafetyFactor, interpolateMaterialAtTemp } from "./materials";
+import {
+  computeNetAxialThrust,
+  computeShaftTorsion,
+  computeStageAeroForces,
+  evaluateBladeRootStressFromCatalog,
+  evaluateHG20RootDetails,
+  evaluateTBRootDetails,
+  resolveStageCatalog,
+} from "./mechanics";
 import { NozzleGoverningSolver } from "./nozzleGoverning";
 import { getProfile20R60, PROFILES_20R60 } from "./profiles20R60";
 import { PROFILE_25A115 } from "./profiles25A115";
+import {
+  computeCombinedRootStressMPa,
+  getSerieASectionProperties,
+} from "./sectionProperties";
 import { TurbineSolver } from "./solver";
 import { SteamProperties } from "./steamProps";
 import { ValveSizing } from "./valveSizing";
@@ -205,5 +218,81 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.ok(res.centrifugalForceN > 0);
     assert.ok((res.airfoilRootStressMPa ?? 0) > 0);
     assert.ok((res.neckStressMPa ?? 0) > 0);
+  });
+
+  it("avalia materiais, propriedades de seção 25A115, forças aero, empuxo, torção e pés HG-20/TB", () => {
+    const mat = interpolateMaterialAtTemp("X20CrMo13", 300);
+    assert.ok(mat.yieldMPa > 450 && mat.yieldMPa < 530);
+
+    const sf = evaluateSafetyFactor({
+      materialId: "X20CrMo13",
+      tempC: 400,
+      stressMPa: 200,
+    });
+    assert.equal(sf.status, "ok");
+    assert.ok(sf.safetyFactor > 2.0);
+
+    const sec = getSerieASectionProperties("25A115");
+    assert.ok(sec.areaMm2 > 140 && sec.areaMm2 < 200);
+    assert.ok(sec.iMaxMm4 > sec.iMinMm4);
+    assert.ok(sec.wMinMm3 > 0);
+
+    const aero = computeStageAeroForces({
+      massFlowKgS: 50,
+      c1MS: 380,
+      alpha1Deg: 15,
+      c2MS: 120,
+      alpha2Deg: 80,
+      p1StaticPa: 3.0e6,
+      p2StaticPa: 2.8e6,
+      annulusAreaM2: 0.12,
+      bladeCount: 80,
+    });
+    assert.ok(aero.tangentialTotalN > 0);
+    assert.ok((aero.tangentialPerBladeN ?? 0) > 0);
+
+    const combined = computeCombinedRootStressMPa({
+      centrifugalStressMPa: 120,
+      tangentialForcePerBladeN: aero.tangentialPerBladeN ?? 0,
+      axialForcePerBladeN: aero.axialPerBladeN ?? 0,
+      bladeHeightM: 0.055,
+      section: sec,
+    });
+    assert.ok(combined.combinedStressMPa > 120);
+
+    const thrust = computeNetAxialThrust({
+      stageAxialForcesN: [80000, 50000],
+      balancePiston: {
+        diameterM: 0.336,
+        shaftDiameterM: 0.207,
+        pHighPa: 2.258e6,
+        pLowPa: 0.25e6,
+      },
+      bearingMaxThrustN: 120000,
+    });
+    assert.equal(thrust.status, "ok");
+
+    const torsion = computeShaftTorsion({
+      powerWatts: 15e6,
+      rpm: 6000,
+      shaftDiameterMm: 200,
+    });
+    assert.ok(torsion.torqueNm > 20000);
+    assert.ok(torsion.nominalShearMPa > 0);
+
+    const hgRoot = evaluateHG20RootDetails({
+      centrifugalForceN: 25000,
+      hg: getFixationHG(20),
+      rootAxialWidthMm: 22,
+    });
+    assert.equal(hgRoot.fixationCode, "HG-20");
+    assert.ok(hgRoot.bearingStressMPa > 0 && hgRoot.shearStressMPa > 0);
+
+    const tbRoot = evaluateTBRootDetails({
+      centrifugalForceN: 25000,
+      tb: getFixationTB(25),
+    });
+    assert.equal(tbRoot.fixationCode, "TB25");
+    assert.ok(tbRoot.bearingStressMPa > 0 && tbRoot.shearStressMPa > 0);
   });
 });

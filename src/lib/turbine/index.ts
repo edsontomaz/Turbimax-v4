@@ -13,3 +13,5 @@ export * from "./fixations";
 export * from "./fixationsHG";
 export * from "./profiles20R60";
 export * from "./profiles25A115";
+export * from "./materials";
+export * from "./sectionProperties";

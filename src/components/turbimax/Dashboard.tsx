@@ -36,6 +36,7 @@ import {
   PrinterIcon,
   UploadIcon,
 } from "./Icons";
+import { MechanicalSummaryBar } from "./MechanicalSummaryBar";
 import { NumericField } from "./NumericField";
 import { RevampComparator } from "./RevampComparator";
 import { ValveSizingPanel } from "./ValveSizingPanel";
@@ -355,6 +356,15 @@ export function TurbimaxDashboard() {
             </div>
           )}
 
+          {data?.mechanicalSummary && (
+            <MechanicalSummaryBar
+              axialThrust={data.mechanicalSummary.axialThrust}
+              shaftTorsion={data.mechanicalSummary.shaftTorsion}
+              shaftSafety={data.mechanicalSummary.shaftSafety}
+              bearingMaxThrustN={data.mechanicalSummary.bearingMaxThrustN}
+            />
+          )}
+
           {/* Abas */}
           <div className="flex flex-wrap gap-1 border-b border-gray-300 dark:border-[#303842] print:hidden">
             {(
@@ -402,14 +412,29 @@ export function TurbimaxDashboard() {
                       <VelocityTriangles stage={currentStageObj} />
                       {currentStageObj?.bladeStress?.usedCatalog && (
                         <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden text-xs">
-                          <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between">
+                          <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between gap-2">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
                               Tensão na Raiz (Catálogo) — Estágio {currentStageObj.stage_global}
                             </span>
-                            <span className="font-mono text-[11px] text-[#0f4c81] dark:text-blue-400 font-semibold">
-                              {currentStageObj.bladeStress.airfoilCode} /{" "}
-                              {currentStageObj.bladeStress.fixationCode}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              {currentStageObj.bladeStress.safety && (
+                                <span
+                                  className={`rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                                    currentStageObj.bladeStress.safety.status === "ok"
+                                      ? "bg-[#d1fae5] text-[#065f46]"
+                                      : currentStageObj.bladeStress.safety.status === "warning"
+                                        ? "bg-[#fef3c7] text-[#92400e]"
+                                        : "bg-[#ffe4e6] text-[#9f1239]"
+                                  }`}
+                                >
+                                  n = {currentStageObj.bladeStress.safety.safetyFactor.toFixed(2)}
+                                </span>
+                              )}
+                              <span className="font-mono text-[11px] text-[#0f4c81] dark:text-blue-400 font-semibold">
+                                {currentStageObj.bladeStress.airfoilCode} /{" "}
+                                {currentStageObj.bladeStress.fixationCode}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="p-3 grid grid-cols-2 md:grid-cols-4 gap-3 text-gray-600 dark:text-gray-300">
@@ -449,6 +474,50 @@ export function TurbimaxDashboard() {
                                 {currentStageObj.bladeStress.neckStressMPa?.toFixed(1)} MPa
                               </div>
                             </div>
+
+                            {currentStageObj.bladeStress.combinedStressMPa !== undefined && (
+                              <div>
+                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                  Combinada (Centr.+Flex.)
+                                </div>
+                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                  {currentStageObj.bladeStress.combinedStressMPa.toFixed(1)} MPa
+                                </div>
+                              </div>
+                            )}
+
+                            {currentStageObj.bladeStress.bearingStressMPa !== undefined && (
+                              <div>
+                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                  Esmagamento HG-20
+                                </div>
+                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                  {currentStageObj.bladeStress.bearingStressMPa.toFixed(1)} MPa
+                                </div>
+                              </div>
+                            )}
+
+                            {currentStageObj.bladeStress.shearStressMPa !== undefined && (
+                              <div>
+                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                  Cisalhamento HG-20
+                                </div>
+                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                  {currentStageObj.bladeStress.shearStressMPa.toFixed(1)} MPa
+                                </div>
+                              </div>
+                            )}
+
+                            {currentStageObj.bladeStress.safety && (
+                              <div>
+                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                  Admissível ({currentStageObj.bladeStress.safety.materialId})
+                                </div>
+                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                  {currentStageObj.bladeStress.safety.allowableMPa.toFixed(1)} MPa
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       )}

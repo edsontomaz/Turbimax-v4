@@ -1,3 +1,6 @@
+import type { MaterialId, SafetyEvaluation } from "@/lib/turbine/materials";
+import type { AxialThrustResult, ShaftTorsionResult } from "@/lib/turbine/mechanics";
+
 export interface ExtractionIn {
   pressure_pa: number;
   mass_flow_kg_s: number;
@@ -68,6 +71,7 @@ export interface FullTurbineRequest {
   power_train?: PowerTrainIn | null;
   balance_pistons?: BalancePistonIn[];
   drum_steps?: DrumStepIn[];
+  blade_material_id?: MaterialId;
 }
 
 export interface StageBladeStress {
@@ -78,6 +82,11 @@ export interface StageBladeStress {
   centrifugalForceN: number;
   airfoilRootStressMPa?: number;
   neckStressMPa?: number;
+  bearingStressMPa?: number;
+  shearStressMPa?: number;
+  bendingStressMPa?: number;
+  combinedStressMPa?: number;
+  safety?: SafetyEvaluation;
 }
 
 export interface StageSummaryOut {
@@ -115,6 +124,13 @@ export interface MollierPoint {
   x: number | null;
 }
 
+export interface MechanicalSummaryOut {
+  axialThrust?: AxialThrustResult;
+  shaftTorsion?: ShaftTorsionResult;
+  shaftSafety?: SafetyEvaluation;
+  bearingMaxThrustN?: number;
+}
+
 export interface FullTurbineResponse {
   total_power_mw: number;
   macro_power_mw: number;
@@ -127,6 +143,7 @@ export interface FullTurbineResponse {
   piston_relief_kn?: number;
   residual_axial_thrust_kn?: number;
   total_piston_leakage_kg_s?: number;
+  mechanicalSummary?: MechanicalSummaryOut;
   stages: StageSummaryOut[];
   mollier_points: MollierPoint[];
   alerts: string[];

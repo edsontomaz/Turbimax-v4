@@ -1,15 +1,27 @@
 import { NextResponse } from "next/server";
 
 import {
+  computeCombinedRootStressMPa,
+  computeShaftTorsion,
+  computeStageAeroForces,
   CycleBalance,
   evaluateBladeRootStressFromCatalog,
+  evaluateHG20RootDetails,
+  evaluateSafetyFactor,
   Extraction,
+  getFixationHG,
+  getSerieASectionProperties,
   PowerTrainEvaluator,
   StageMechanics,
   SteamProperties,
   TurbineSolver,
 } from "@/lib/turbine";
-import type { FullTurbineRequest, FullTurbineResponse, StageSummaryOut } from "@/types/turbine";
+import type {
+  FullTurbineRequest,
+  FullTurbineResponse,
+  StageBladeStress,
+  StageSummaryOut,
+} from "@/types/turbine";
 
 export async function POST(request: Request) {
   try {
@@ -124,14 +136,80 @@ export async function POST(request: Request) {
           combined_alerts.push(`[Seção ${sec_idx + 1} | Estágio ${st_idx + 1}] ${a}`);
         }
 
-        const bladeStress = evaluateBladeRootStressFromCatalog({
+        const rootAxialWidthMm =
+          req.sections_geometry[sec_idx].root_axial_width_mm?.[st_idx] ?? undefined;
+        const baseStress = evaluateBladeRootStressFromCatalog({
           dMeanM: d_list[st_idx],
           bladeHeightM: st.l2_mm / 1000.0,
           rpm: req.rpm,
           profileRef: req.sections_geometry[sec_idx].profile_ref?.[st_idx] ?? null,
-          rootAxialWidthMm:
-            req.sections_geometry[sec_idx].root_axial_width_mm?.[st_idx] ?? undefined,
+          rootAxialWidthMm,
         });
+
+        let bladeStress: StageBladeStress | undefined;
+        if (baseStress?.usedCatalog && baseStress.airfoilCode) {
+          const hg = getFixationHG(20);
+          const rootDetails = evaluateHG20RootDetails({
+            centrifugalForceN: baseStress.centrifugalForceN,
+            hg,
+            rootAxialWidthMm,
+          });
+
+          const estimatedBladeCount = Math.max(
+            Math.round((Math.PI * d_list[st_idx]) / 0.025),
+            24
+          );
+          const aero = computeStageAeroForces({
+            massFlowKgS: sec_mass_flow,
+            c1MS: st.c1,
+            alpha1Deg: st.alpha1_deg,
+            c2MS: st.c2,
+            alpha2Deg: st.alpha2_deg,
+            p1StaticPa: st.P1_pa,
+            p2StaticPa: st.outlet_state.P,
+            annulusAreaM2: mech.annular_area_m2,
+            bladeCount: estimatedBladeCount,
+          });
+
+          let combined:
+            | { bendingStressMPa: number; combinedStressMPa: number }
+            | undefined;
+          try {
+            const section = getSerieASectionProperties(
+              baseStress.airfoilCode as "20A115" | "25A115" | "32A115"
+            );
+            combined = computeCombinedRootStressMPa({
+              centrifugalStressMPa: baseStress.airfoilRootStressMPa ?? 0,
+              tangentialForcePerBladeN: aero.tangentialPerBladeN ?? 0,
+              axialForcePerBladeN: aero.axialPerBladeN ?? 0,
+              bladeHeightM: st.l2_mm / 1000.0,
+              section,
+            });
+          } catch {
+            // Perfil ainda sem tabela de pontos cadastrada
+          }
+
+          const criticalStressMPa = Math.max(
+            combined?.combinedStressMPa ?? baseStress.airfoilRootStressMPa ?? 0,
+            rootDetails.neckStressMPa
+          );
+
+          const safety = evaluateSafetyFactor({
+            materialId: req.blade_material_id ?? "X20CrMo13",
+            tempC: st.outlet_state.T - 273.15,
+            stressMPa: criticalStressMPa,
+            mode: "tension",
+          });
+
+          bladeStress = {
+            ...baseStress,
+            bearingStressMPa: rootDetails.bearingStressMPa,
+            shearStressMPa: rootDetails.shearStressMPa,
+            bendingStressMPa: combined?.bendingStressMPa,
+            combinedStressMPa: combined?.combinedStressMPa,
+            safety,
+          };
+        }
 
         stages_out.push({
           section: sec_idx + 1,
@@ -224,6 +302,36 @@ export async function POST(request: Request) {
       };
     }
 
+    const bearingMaxThrustN = 120_000;
+    const netThrustN = residual_axial_thrust_kn * 1000;
+    const thrustUtilPct = (Math.abs(netThrustN) / bearingMaxThrustN) * 100;
+    const axialThrust = {
+      stagesAxialThrustN: total_axial_thrust_kn * 1000,
+      balancePistonForceN: -piston_relief_kn * 1000,
+      netThrustN,
+      utilizationPct: thrustUtilPct,
+      status:
+        thrustUtilPct <= 80
+          ? ("ok" as const)
+          : thrustUtilPct <= 100
+            ? ("warning" as const)
+            : ("fail" as const),
+    };
+
+    const shaftDiameterMm = (req.balance_pistons?.[0]?.d_shaft_m ?? 0.2) * 1000;
+    const shaftTorsion = computeShaftTorsion({
+      powerWatts: res.total_power_mw * 1e6,
+      rpm: req.rpm,
+      shaftDiameterMm,
+      kt: 1.5,
+    });
+    const shaftSafety = evaluateSafetyFactor({
+      materialId: req.blade_material_id ?? "X20CrMo13",
+      tempC: Math.max(last_state.T - 273.15, 100),
+      stressMPa: shaftTorsion.peakShearMPa,
+      mode: "shear",
+    });
+
     const response: FullTurbineResponse = {
       total_power_mw: res.total_power_mw,
       macro_power_mw: res.macro_balance.total_internal_power_mw,
@@ -236,6 +344,12 @@ export async function POST(request: Request) {
       piston_relief_kn,
       residual_axial_thrust_kn,
       total_piston_leakage_kg_s,
+      mechanicalSummary: {
+        axialThrust,
+        shaftTorsion,
+        shaftSafety,
+        bearingMaxThrustN,
+      },
       stages: stages_out,
       mollier_points: res.mollier_points,
       alerts: combined_alerts,

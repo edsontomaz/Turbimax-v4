@@ -3,6 +3,12 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-23 — Criação de `src/components/turbimax/MechanicalSummaryBar.tsx` (Empuxo Axial Líquido + Torção do Eixo com barra de utilização do mancal e semáforo `n_s`), exposição de `mechanicalSummary` em `FullTurbineResponse` (`src/types/turbine.ts`) e `/api/v1/turbine/solve` (`route.ts`), e renderização abaixo da faixa de KPIs no `Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Integração de tensão combinada (`computeCombinedRootStressMPa`), esmagamento/cisalhamento `HG-20` (`evaluateHG20RootDetails`) e semáforo de fator de segurança (`evaluateSafetyFactor`) em `StageBladeStress` (`src/types/turbine.ts`), `/api/v1/turbine/solve` (`route.ts`) e card do `Dashboard.tsx`, além de remoção de linha duplicada no `AGENTS.md` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação de `src/lib/turbine/materials.ts` (catálogo de materiais + interpolação térmica + semáforo de fator de segurança), `src/lib/turbine/sectionProperties.ts` (propriedades de seção via Teorema de Green + tensão combinada), e adição de `computeStageAeroForces`, `computeNetAxialThrust`, `computeShaftTorsion`, `evaluateHG20RootDetails` e `evaluateTBRootDetails` em `mechanics.ts`, exportação em `index.ts` e testes em `turbine.test.ts` — workspace local — `npm test` (13/13 passed) e `npx tsc --noEmit` (0 erros)
+
 - 2026-12-22 — Adição de `root_axial_width_mm` em `SectionGeometryIn`/`GeometryEditor.tsx`/`solve/route.ts`, tabela `BladeStressComparisonTable` em `RevampComparator.tsx` e componente SVG `AirfoilCrossSection.tsx` integrado ao `Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
 
 - 2026-12-22 — Integração de `bladeStress` (`StageBladeStress`) em `src/types/turbine.ts`, no Route Handler `src/app/api/v1/turbine/solve/route.ts` via `evaluateBladeRootStressFromCatalog` e exibição do card **Tensão na Raiz (Catálogo)** no `Dashboard.tsx` — workspace local — `npm test` (12/12 passed) e `npx tsc --noEmit` (0 erros)
@@ -20,8 +26,6 @@ REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma 
 - 2026-12-22 — Integração dos catálogos TB e 20R60 em `src/types/turbine.ts` (`StageMechanicalRef` e campos opcionais em `SectionGeometryIn`), `src/lib/turbine/mechanics.ts` (`resolveStageCatalog`), `src/components/turbimax/GeometryEditor.tsx` (seletores por estágio) e testes em `src/lib/turbine/turbine.test.ts` — workspace local — `npm test` (11/11 passed) e `npx tsc --noEmit` (0 erros)
 
 - 2026-12-22 — Criação do catálogo tipado de perfil 20R60 (`src/lib/turbine/profiles20R60.ts` com 12 tamanhos `16..100` e `getProfile20R60`), exportação em `src/lib/turbine/index.ts` e testes unitários em `src/lib/turbine/turbine.test.ts` — workspace local — `npm test` (11/11 passed) e `npx tsc --noEmit` (0 erros)
-
-- 2026-12-22 — Criação do catálogo tipado de fixação TB (`src/lib/turbine/fixations.ts` com 22 tamanhos `16..140` e `getFixationTB`), exportação em `src/lib/turbine/index.ts` e testes unitários em `src/lib/turbine/turbine.test.ts` — workspace local — `npm test` (10/10 passed) e `npx tsc --noEmit` (0 erros)
 
 - 2026-12-22 — Criação do catálogo tipado de fixação TB (`src/lib/turbine/fixations.ts` com 22 tamanhos `16..140` e `getFixationTB`), exportação em `src/lib/turbine/index.ts` e testes unitários em `src/lib/turbine/turbine.test.ts` — workspace local — `npm test` (10/10 passed) e `npx tsc --noEmit` (0 erros)
 
