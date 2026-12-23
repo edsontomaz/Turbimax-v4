@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
+  BLADE_MATERIALS,
+  ROTOR_MATERIALS,
+  type MaterialId,
+} from "@/lib/turbine/materials";
+import {
   fetchSaturationDome,
   listPresets,
   loadPreset,
@@ -285,6 +290,42 @@ export function TurbimaxDashboard() {
                 max={1}
                 onChange={(v) => setReq({ ...req, e_partial_first_stage: v })}
               />
+              <div className="flex items-center justify-between gap-2 py-1.5">
+                <label className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate">
+                  Material da palheta
+                </label>
+                <select
+                  value={req.blade_material_id ?? "X20CrMo13"}
+                  onChange={(e) =>
+                    setReq({ ...req, blade_material_id: e.target.value as MaterialId })
+                  }
+                  className="w-32 shrink-0 border border-gray-300 dark:border-[#36404d] bg-white dark:bg-[#14181d] rounded-[3px] px-1.5 py-1 text-[11px] text-gray-900 dark:text-gray-100 outline-none"
+                >
+                  {BLADE_MATERIALS.map((mat) => (
+                    <option key={mat.id} value={mat.id}>
+                      {mat.id}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center justify-between gap-2 py-1.5">
+                <label className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate">
+                  Material do eixo / rotor
+                </label>
+                <select
+                  value={req.shaft_material_id ?? "28CrMoNiV4-9"}
+                  onChange={(e) =>
+                    setReq({ ...req, shaft_material_id: e.target.value as MaterialId })
+                  }
+                  className="w-32 shrink-0 border border-gray-300 dark:border-[#36404d] bg-white dark:bg-[#14181d] rounded-[3px] px-1.5 py-1 text-[11px] text-gray-900 dark:text-gray-100 outline-none"
+                >
+                  {ROTOR_MATERIALS.map((mat) => (
+                    <option key={mat.id} value={mat.id}>
+                      {mat.id}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 

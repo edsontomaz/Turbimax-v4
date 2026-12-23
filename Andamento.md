@@ -40,6 +40,7 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] Paridade visual completa (Mollier com legenda/isentrópica, Off-Design sincronizado, Nozzle Governing V1–V4, Válvulas AP + BP, destaque de alertas).
 - [x] Catálogos `TB`, `20R60`, `25A115` e `HG-20` integrados ao `GeometryEditor`, API e `Dashboard` (card de tensão na raiz + seção SVG fechada `R16` + comparativo no `RevampComparator`).
 - [x] Módulos de materiais (`materials.ts`), propriedades de seção (`sectionProperties.ts`) e verificações mecânicas avançadas (`mechanics.ts`) integrados ao `/api/v1/turbine/solve`, card **Tensão na Raiz (Catálogo)** e barra `MechanicalSummaryBar.tsx` (Empuxo Axial Líquido + Torção do Eixo) no `Dashboard.tsx`.
+- [x] Seletores separados **Material da palheta** (`BLADE_MATERIALS`) e **Material do eixo / rotor** (`ROTOR_MATERIALS`: `28CrMoNiV4-9`, `30CrMoNiV5-11`, `21CrMoV5-7`, `26NiCrMoV14-5`) no Inspector do `Dashboard.tsx` e rotas de exemplo herdadas (`products`, `todos`, `simple-form`) removidas junto com seus links na `Sidebar.tsx`.
 - [x] Suíte de testes automatizados (`npm test` — **13/13 passed**) e validação de tipos (`npx tsc --noEmit` — **0 erros**).
 - [x] Repositório publicado no GitHub (`https://github.com/edsontomaz/Turbimax-v4.git`, branch `main`).
 
@@ -47,7 +48,5 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 
 ## 3. Pendências
 
-- [ ] Criar `profiles20A115.ts` e `profiles32A115.ts` no workspace (se ainda quiser incluí-los ao lado do `profiles25A115.ts`) e plugá-los em `SERIE_A_MAP`, `sectionProperties.ts` e `AirfoilCrossSection.tsx`.
-- [ ] Expor seletor de material da palheta (`X20CrMo13` / `X22CrMoV12-1`) no Inspector.
-- [ ] Remover rotas de exemplo herdadas do template (`products`, `todos`, `simple-form`) caso não sejam mais necessárias.
-- [ ] Fazer commit e push das alterações mais recentes para `origin/main`.
+- [ ] Criar `profiles20A115.ts` e `profiles32A115.ts` (assim que os códigos/tabelas de pontos forem fornecidos) e plugá-los em `index.ts`, `mechanics.ts`, `sectionProperties.ts` e `AirfoilCrossSection.tsx`.
+- [ ] Fazer commit e push da última limpeza (`Dashboard.tsx`, `Sidebar.tsx`, remoção das rotas de exemplo) para `origin/main`.

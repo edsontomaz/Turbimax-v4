@@ -25,41 +25,9 @@ export const Sidebar: FC<
     const sidebarItems: SidebarMenuItemObject[] = useMemo(
         () => [
             {
-                title: "Simple Form",
+                title: "Turbimax CAE",
                 icon: ClipboardPenIcon,
-                onClick: () => router.push("/simple-form"),
-            },
-            {
-                title: "Products",
-                icon: ShoppingBagIcon,
-                subMenu: [
-                    {
-                        title: "List and Search All Products",
-                        icon: ListIndentIncreaseIcon,
-                        onClick: () => router.push("/products"),
-                    },
-                    {
-                        title: "Create an Product",
-                        icon: PlusCircleIcon,
-                        onClick: () => router.push("/products/create"),
-                    },
-                ],
-            },
-            {
-                title: "Todos",
-                icon: ListCheckIcon,
-                subMenu: [
-                    {
-                        title: "List and Search All Todos",
-                        icon: ListIndentIncreaseIcon,
-                        onClick: () => router.push("/todos"),
-                    },
-                    {
-                        title: "Create a Todo",
-                        icon: PlusCircleIcon,
-                        onClick: () => router.push("/todos/create"),
-                    },
-                ],
+                onClick: () => router.push("/"),
             },
         ],
         [router],

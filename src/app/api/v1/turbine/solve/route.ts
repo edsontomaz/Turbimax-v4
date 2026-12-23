@@ -326,7 +326,7 @@ export async function POST(request: Request) {
       kt: 1.5,
     });
     const shaftSafety = evaluateSafetyFactor({
-      materialId: req.blade_material_id ?? "X20CrMo13",
+      materialId: req.shaft_material_id ?? "28CrMoNiV4-9",
       tempC: Math.max(last_state.T - 273.15, 100),
       stressMPa: shaftTorsion.peakShearMPa,
       mode: "shear",

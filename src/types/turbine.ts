@@ -72,6 +72,7 @@ export interface FullTurbineRequest {
   balance_pistons?: BalancePistonIn[];
   drum_steps?: DrumStepIn[];
   blade_material_id?: MaterialId;
+  shaft_material_id?: MaterialId;
 }
 
 export interface StageBladeStress {

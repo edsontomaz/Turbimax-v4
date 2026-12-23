@@ -1,4 +1,13 @@
-export type MaterialId = "X20CrMo13" | "X22CrMoV12-1" | "GENERIC_STEEL";
+export type MaterialCategory = "blade" | "rotor" | "general";
+
+export type MaterialId =
+  | "X20CrMo13"
+  | "X22CrMoV12-1"
+  | "28CrMoNiV4-9"
+  | "30CrMoNiV5-11"
+  | "21CrMoV5-7"
+  | "26NiCrMoV14-5"
+  | "GENERIC_STEEL";
 
 export interface MaterialTempPoint {
   tempC: number;
@@ -13,6 +22,7 @@ export interface MaterialTempPoint {
 export interface MaterialSpec {
   id: MaterialId;
   name: string;
+  category: MaterialCategory;
   densityKgM3: number;
   /** Tensão limite de escoamento na torção / cisalhamento (fração de Rp0,2; padrão ~0.58) */
   shearYieldFactor: number;
@@ -36,9 +46,11 @@ export interface SafetyEvaluation {
  * Substituir pelos valores exatos do certificado/norma adotada pela engenharia.
  */
 export const MATERIALS: Record<MaterialId, MaterialSpec> = {
+  // --- Palhetas ---
   X20CrMo13: {
     id: "X20CrMo13",
     name: "X20CrMo13 (referência — validar certificado)",
+    category: "blade",
     densityKgM3: 7750,
     shearYieldFactor: 0.58,
     curve: [
@@ -51,6 +63,7 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   "X22CrMoV12-1": {
     id: "X22CrMoV12-1",
     name: "X22CrMoV12-1 (referência — validar certificado)",
+    category: "blade",
     densityKgM3: 7800,
     shearYieldFactor: 0.58,
     curve: [
@@ -60,9 +73,66 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
       { tempC: 550, yieldMPa: 390, ultimateMPa: 560, youngModulusMPa: 172000 },
     ],
   },
+
+  // --- Rotores / Eixos forjados ---
+  "28CrMoNiV4-9": {
+    id: "28CrMoNiV4-9",
+    name: "28CrMoNiV4-9 (rotor — validar certificado)",
+    category: "rotor",
+    densityKgM3: 7850,
+    shearYieldFactor: 0.58,
+    curve: [
+      { tempC: 20, yieldMPa: 600, ultimateMPa: 780, youngModulusMPa: 212000 },
+      { tempC: 200, yieldMPa: 530, ultimateMPa: 710, youngModulusMPa: 200000 },
+      { tempC: 400, yieldMPa: 440, ultimateMPa: 620, youngModulusMPa: 185000 },
+      { tempC: 500, yieldMPa: 370, ultimateMPa: 540, youngModulusMPa: 175000 },
+    ],
+  },
+  "30CrMoNiV5-11": {
+    id: "30CrMoNiV5-11",
+    name: "30CrMoNiV5-11 (rotor — validar certificado)",
+    category: "rotor",
+    densityKgM3: 7850,
+    shearYieldFactor: 0.58,
+    curve: [
+      { tempC: 20, yieldMPa: 600, ultimateMPa: 780, youngModulusMPa: 212000 },
+      { tempC: 200, yieldMPa: 535, ultimateMPa: 715, youngModulusMPa: 200000 },
+      { tempC: 400, yieldMPa: 455, ultimateMPa: 635, youngModulusMPa: 185000 },
+      { tempC: 500, yieldMPa: 385, ultimateMPa: 555, youngModulusMPa: 175000 },
+    ],
+  },
+  "21CrMoV5-7": {
+    id: "21CrMoV5-7",
+    name: "21CrMoV5-7 (rotor/prisioneiros — validar certificado)",
+    category: "rotor",
+    densityKgM3: 7850,
+    shearYieldFactor: 0.58,
+    curve: [
+      { tempC: 20, yieldMPa: 550, ultimateMPa: 730, youngModulusMPa: 211000 },
+      { tempC: 200, yieldMPa: 485, ultimateMPa: 660, youngModulusMPa: 199000 },
+      { tempC: 400, yieldMPa: 410, ultimateMPa: 585, youngModulusMPa: 184000 },
+      { tempC: 500, yieldMPa: 345, ultimateMPa: 510, youngModulusMPa: 174000 },
+    ],
+  },
+  "26NiCrMoV14-5": {
+    id: "26NiCrMoV14-5",
+    name: "26NiCrMoV14-5 (rotor BP — validar certificado)",
+    category: "rotor",
+    densityKgM3: 7860,
+    shearYieldFactor: 0.58,
+    curve: [
+      { tempC: 20, yieldMPa: 680, ultimateMPa: 820, youngModulusMPa: 210000 },
+      { tempC: 200, yieldMPa: 615, ultimateMPa: 755, youngModulusMPa: 198000 },
+      { tempC: 350, yieldMPa: 560, ultimateMPa: 700, youngModulusMPa: 188000 },
+      { tempC: 450, yieldMPa: 490, ultimateMPa: 630, youngModulusMPa: 178000 },
+    ],
+  },
+
+  // --- Fallback ---
   GENERIC_STEEL: {
     id: "GENERIC_STEEL",
     name: "Aço estrutural genérico (fallback)",
+    category: "general",
     densityKgM3: 7850,
     shearYieldFactor: 0.58,
     curve: [
@@ -71,6 +141,14 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     ],
   },
 };
+
+export const BLADE_MATERIALS = Object.values(MATERIALS).filter(
+  (m) => m.category === "blade" || m.category === "general"
+);
+
+export const ROTOR_MATERIALS = Object.values(MATERIALS).filter(
+  (m) => m.category === "rotor" || m.category === "general"
+);
 
 function lerp(x: number, x0: number, y0: number, x1: number, y1: number): number {
   if (x1 === x0) return y0;

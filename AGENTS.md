@@ -3,6 +3,10 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-23 — Adição dos 4 aços de rotor/eixo forjado (`28CrMoNiV4-9`, `30CrMoNiV5-11`, `21CrMoV5-7`, `26NiCrMoV14-5`) e listas `BLADE_MATERIALS`/`ROTOR_MATERIALS` em `materials.ts`, separação de `shaft_material_id` em `turbine.ts`/`solve/route.ts` e segundo seletor **Material do eixo / rotor** no Inspector do `Dashboard.tsx` — workspace local — `npm test` (13/13 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Adição do seletor **Material da palheta** (`X20CrMo13` / `X22CrMoV12-1` / `GENERIC_STEEL`) no Inspector do `Dashboard.tsx`, remoção das rotas de exemplo herdadas (`products`, `todos`, `simple-form`) e limpeza do menu em `Sidebar.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
 - 2026-12-23 — Criação de `src/components/turbimax/MechanicalSummaryBar.tsx` (Empuxo Axial Líquido + Torção do Eixo com barra de utilização do mancal e semáforo `n_s`), exposição de `mechanicalSummary` em `FullTurbineResponse` (`src/types/turbine.ts`) e `/api/v1/turbine/solve` (`route.ts`), e renderização abaixo da faixa de KPIs no `Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
 
 - 2026-12-23 — Integração de tensão combinada (`computeCombinedRootStressMPa`), esmagamento/cisalhamento `HG-20` (`evaluateHG20RootDetails`) e semáforo de fator de segurança (`evaluateSafetyFactor`) em `StageBladeStress` (`src/types/turbine.ts`), `/api/v1/turbine/solve` (`route.ts`) e card do `Dashboard.tsx`, além de remoção de linha duplicada no `AGENTS.md` — workspace local — `npx tsc --noEmit` (0 erros)
