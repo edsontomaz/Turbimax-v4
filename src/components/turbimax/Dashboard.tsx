@@ -702,6 +702,12 @@ export function TurbimaxDashboard() {
                       <th className="py-1.5 px-2 text-center">Ref.</th>
                       <th className="py-1.5 px-2 text-right">Dc (mm)</th>
                       <th className="py-1.5 px-2 text-right">Dm (mm)</th>
+                      <th
+                        className="py-1.5 px-2 text-right"
+                        title="Altura útil da palheta calculada pelo solver 1D (Dm - Dc)"
+                      >
+                        Hd (mm)
+                      </th>
                       <th className="py-1.5 px-2 text-right">l₁ (mm)</th>
                       <th className="py-1.5 px-2 text-right">l₂ (mm)</th>
                       <th className="py-1.5 px-2 text-right">u/C₀</th>
@@ -752,6 +758,9 @@ export function TurbimaxDashboard() {
                             }`}
                           >
                             {dmMm.toFixed(1)}
+                          </td>
+                          <td className="py-1 px-2 text-right font-mono font-medium text-[#0f4c81] dark:text-blue-400">
+                            {st.l2_mm.toFixed(1)}
                           </td>
                           <td className="py-1 px-2 text-right">{st.l1_mm.toFixed(1)}</td>
                           <td className="py-1 px-2 text-right">{st.l2_mm.toFixed(1)}</td>

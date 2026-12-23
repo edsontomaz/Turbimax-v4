@@ -24,7 +24,7 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - **Route Handlers da API Next.js (`src/app/api/`)**:
   - 10 rotas ativas (`/api/health`, `/api/v1/presets`, `/api/v1/presets/[filename]`, `/api/v1/steam/saturation-dome`, `/api/v1/turbine/solve` com `bladeStress`, `/api/v1/curtis/solve`, `/api/v1/offdesign/stodola`, `/api/v1/offdesign/stages`, `/api/v1/offdesign/nozzle-governing`, `/api/v1/valves/size`).
 - **Interface CAE (`src/components/turbimax/`)**:
-  - `Dashboard.tsx`: bancada CAE com Inspector lateral, KPIs alinhados, 5 abas, card **Tensão na Raiz (Catálogo)** e gráfico **Seção do Perfil (SVG)** com fechamento pelo arco `R16`.
+  - `Dashboard.tsx`: bancada CAE com Inspector lateral, KPIs alinhados, 5 abas (planilha de estágios com `Ref.`, `Dc`, `Dm`, `Hd`), card **Tensão na Raiz (Catálogo)** e gráfico **Seção do Perfil (SVG)** com fechamento dinâmico (`R16`/`R18`).
   - `GeometryEditor.tsx`: numeração sequencial global (`E1..En`), seletor segmentado `Ø médio | Ø colar` por seção (`DiameterRefMode`), seletor único `<optgroup>` na mesma linha (`Fixação TB`, `Perfil 20R60`, `Perfis Série A / HG` e `Perfis Série A / TB`) e campo `Larg. axial raiz (mm)` condicional com placeholder dinâmico (`16`/`20`/`25`/`32`/`40`).
   - `MollierChart.tsx`: `<clipPath>`, linha isentrópica (`s = const`) e legenda inferior completa.
   - `OffDesignChart.tsx`, `NozzleGoverningChart.tsx` (Vazão por Válvula `t/h` + Ponto Inspecionado) e `ValveSizingPanel.tsx` (duplo painel automático **AP + BP** quando há extração regulada).

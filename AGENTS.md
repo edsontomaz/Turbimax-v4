@@ -3,6 +3,10 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-23 — Ajuste do rótulo de unidade no campo de diâmetro para `Dc mm` / `Dm mm` em `src/components/turbimax/GeometryEditor.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Adição da coluna `Hd (mm)` (altura útil da palheta `Dm - Dc`) na planilha de estágios em `src/components/turbimax/Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
 - 2026-12-23 — Suporte a referência de diâmetro `Ø médio` (`Dm`) e `Ø colar` (`Dc`) por seção: `DiameterRefMode` em `turbine.ts`, `resolveAnnulusFromArea` e convergência `Dm = Dc + h` em `stage1d.ts`/`solver.ts`/`solve/route.ts`, seletor segmentado em `GeometryEditor.tsx`, colunas `Ref.`/`Dc (mm)`/`Dm (mm)` na planilha de estágios do `Dashboard.tsx` e teste em `turbine.test.ts` — workspace local — `npm test` (18/18 passed) e `npx tsc --noEmit` (0 erros)
 
 - 2026-12-23 — Criação do catálogo `src/lib/turbine/profiles32A115.ts` (`PROFILE_32A115`, 16 pontos, 16 arcos, área `275,4 mm²`, peso `2,16 kg/m`) e integração em `index.ts`, `mechanics.ts`, `sectionProperties.ts`, `AirfoilCrossSection.tsx` e `turbine.test.ts` — workspace local — `npm test` (17/17 passed) e `npx tsc --noEmit` (0 erros)
