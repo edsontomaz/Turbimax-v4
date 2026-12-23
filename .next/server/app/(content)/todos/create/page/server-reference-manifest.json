@@ -1,0 +1,53 @@
+{
+  "node": {
+    "40512141e08f4321dba2c769cf5f6e8d960955e52a": {
+      "workers": {
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        }
+      },
+      "exportedName": "default",
+      "filename": "src/app/ApplicationThemeConfig.tsx"
+    },
+    "40a1b6605197198cd22ba55143d8c723a1cd34957b": {
+      "workers": {
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        }
+      },
+      "exportedName": "default",
+      "filename": "src/app/(content)/layout.tsx"
+    },
+    "409ac1aa7e07610cdc3d3a241a6265a8446990164a": {
+      "workers": {
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "getUser",
+          "filename": "src/services/users/users.ts"
+        }
+      },
+      "exportedName": "getUser",
+      "filename": "src/services/users/users.ts"
+    },
+    "40d21ce70a700a5c8e8f6553b78c005517c09e3dd3": {
+      "workers": {
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "createTodo",
+          "filename": "src/services/todos/todos.ts"
+        }
+      },
+      "exportedName": "createTodo",
+      "filename": "src/services/todos/todos.ts"
+    }
+  },
+  "edge": {}
+}

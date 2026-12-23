@@ -1,0 +1,248 @@
+{
+  "version": 3,
+  "pages404": true,
+  "appType": "app",
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "onMatchHeaders": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/api/v1/presets/[filename]",
+      "regex": "^/api/v1/presets/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPfilename": "nxtPfilename"
+      },
+      "namedRegex": "^/api/v1/presets/(?<nxtPfilename>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/products/[productId]/details",
+      "regex": "^/products/([^/]+?)/details(?:/)?$",
+      "routeKeys": {
+        "nxtPproductId": "nxtPproductId"
+      },
+      "namedRegex": "^/products/(?<nxtPproductId>[^/]+?)/details(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/products/[productId]/details.segments/!KGNvbnRlbnQp/products/$d$productId/details$segment",
+          "source": "^/products/(?<nxtPproductId>[^/]+?)/details\\.segments/!KGNvbnRlbnQp/products/\\$d\\$productId/details(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPproductId": "nxtPproductId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/products/[productId]/edit",
+      "regex": "^/products/([^/]+?)/edit(?:/)?$",
+      "routeKeys": {
+        "nxtPproductId": "nxtPproductId"
+      },
+      "namedRegex": "^/products/(?<nxtPproductId>[^/]+?)/edit(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/products/[productId]/edit.segments/!KGNvbnRlbnQp/products/$d$productId/edit$segment",
+          "source": "^/products/(?<nxtPproductId>[^/]+?)/edit\\.segments/!KGNvbnRlbnQp/products/\\$d\\$productId/edit(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPproductId": "nxtPproductId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/todos/[todoId]/details",
+      "regex": "^/todos/([^/]+?)/details(?:/)?$",
+      "routeKeys": {
+        "nxtPtodoId": "nxtPtodoId"
+      },
+      "namedRegex": "^/todos/(?<nxtPtodoId>[^/]+?)/details(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/todos/[todoId]/details.segments/!KGNvbnRlbnQp/todos/$d$todoId/details$segment",
+          "source": "^/todos/(?<nxtPtodoId>[^/]+?)/details\\.segments/!KGNvbnRlbnQp/todos/\\$d\\$todoId/details(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPtodoId": "nxtPtodoId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/todos/[todoId]/edit",
+      "regex": "^/todos/([^/]+?)/edit(?:/)?$",
+      "routeKeys": {
+        "nxtPtodoId": "nxtPtodoId"
+      },
+      "namedRegex": "^/todos/(?<nxtPtodoId>[^/]+?)/edit(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/todos/[todoId]/edit.segments/!KGNvbnRlbnQp/todos/$d$todoId/edit$segment",
+          "source": "^/todos/(?<nxtPtodoId>[^/]+?)/edit\\.segments/!KGNvbnRlbnQp/todos/\\$d\\$todoId/edit(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPtodoId": "nxtPtodoId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/[...not-found]",
+      "regex": "^/(.+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPnotfound": "nxtPnot-found"
+      },
+      "namedRegex": "^/(?<nxtPnotfound>.+?)(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/[...not-found].segments/!KGNvbnRlbnQp/$c$not-found$segment",
+          "source": "^/(?<nxtPnotfound>.+?)\\.segments/!KGNvbnRlbnQp/\\$c\\$not\\-found(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPnotfound": "nxtPnot-found"
+          }
+        }
+      ]
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_global-error",
+      "regex": "^/_global\\-error(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_global\\-error(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/api/health",
+      "regex": "^/api/health(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/health(?:/)?$"
+    },
+    {
+      "page": "/api/v1/curtis/solve",
+      "regex": "^/api/v1/curtis/solve(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/curtis/solve(?:/)?$"
+    },
+    {
+      "page": "/api/v1/offdesign/nozzle-governing",
+      "regex": "^/api/v1/offdesign/nozzle\\-governing(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/offdesign/nozzle\\-governing(?:/)?$"
+    },
+    {
+      "page": "/api/v1/offdesign/stages",
+      "regex": "^/api/v1/offdesign/stages(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/offdesign/stages(?:/)?$"
+    },
+    {
+      "page": "/api/v1/offdesign/stodola",
+      "regex": "^/api/v1/offdesign/stodola(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/offdesign/stodola(?:/)?$"
+    },
+    {
+      "page": "/api/v1/presets",
+      "regex": "^/api/v1/presets(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/presets(?:/)?$"
+    },
+    {
+      "page": "/api/v1/steam/saturation-dome",
+      "regex": "^/api/v1/steam/saturation\\-dome(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/steam/saturation\\-dome(?:/)?$"
+    },
+    {
+      "page": "/api/v1/turbine/solve",
+      "regex": "^/api/v1/turbine/solve(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/turbine/solve(?:/)?$"
+    },
+    {
+      "page": "/api/v1/valves/size",
+      "regex": "^/api/v1/valves/size(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/v1/valves/size(?:/)?$"
+    },
+    {
+      "page": "/products",
+      "regex": "^/products(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/products(?:/)?$"
+    },
+    {
+      "page": "/products/create",
+      "regex": "^/products/create(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/products/create(?:/)?$"
+    },
+    {
+      "page": "/simple-form",
+      "regex": "^/simple\\-form(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/simple\\-form(?:/)?$"
+    },
+    {
+      "page": "/todos",
+      "regex": "^/todos(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/todos(?:/)?$"
+    },
+    {
+      "page": "/todos/create",
+      "regex": "^/todos/create(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/todos/create(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments",
+    "clientParamParsing": true,
+    "dynamicRSCPrerender": true
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  },
+  "ppr": {
+    "chain": {
+      "headers": {
+        "next-resume": "1"
+      }
+    }
+  }
+}

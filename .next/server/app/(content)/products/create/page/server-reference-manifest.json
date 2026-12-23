@@ -1,0 +1,41 @@
+{
+  "node": {
+    "40512141e08f4321dba2c769cf5f6e8d960955e52a": {
+      "workers": {
+        "app/(content)/products/create/page": {
+          "moduleId": 5253,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        }
+      },
+      "exportedName": "default",
+      "filename": "src/app/ApplicationThemeConfig.tsx"
+    },
+    "40a1b6605197198cd22ba55143d8c723a1cd34957b": {
+      "workers": {
+        "app/(content)/products/create/page": {
+          "moduleId": 5253,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        }
+      },
+      "exportedName": "default",
+      "filename": "src/app/(content)/layout.tsx"
+    },
+    "40e6250a492bacab8e36c764e7653419b5eae49d5a": {
+      "workers": {
+        "app/(content)/products/create/page": {
+          "moduleId": 5253,
+          "async": false,
+          "exportedName": "createProduct",
+          "filename": "src/services/products/products.ts"
+        }
+      },
+      "exportedName": "createProduct",
+      "filename": "src/services/products/products.ts"
+    }
+  },
+  "edge": {}
+}

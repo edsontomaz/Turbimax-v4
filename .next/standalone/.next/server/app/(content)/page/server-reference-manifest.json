@@ -1,0 +1,29 @@
+{
+  "node": {
+    "40512141e08f4321dba2c769cf5f6e8d960955e52a": {
+      "workers": {
+        "app/(content)/page": {
+          "moduleId": 18809,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        }
+      },
+      "exportedName": "default",
+      "filename": "src/app/ApplicationThemeConfig.tsx"
+    },
+    "40a1b6605197198cd22ba55143d8c723a1cd34957b": {
+      "workers": {
+        "app/(content)/page": {
+          "moduleId": 18809,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        }
+      },
+      "exportedName": "default",
+      "filename": "src/app/(content)/layout.tsx"
+    }
+  },
+  "edge": {}
+}

@@ -1,0 +1,3 @@
+{
+  "/(content)/[...not-found]/page": "app/(content)/[...not-found]/page.js"
+}

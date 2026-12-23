@@ -1,0 +1,414 @@
+{
+  "node": {
+    "40512141e08f4321dba2c769cf5f6e8d960955e52a": {
+      "workers": {
+        "app/(content)/[...not-found]/page": {
+          "moduleId": 65582,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/page": {
+          "moduleId": 18809,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/products/[productId]/details/page": {
+          "moduleId": 7073,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/products/[productId]/edit/page": {
+          "moduleId": 7239,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/products/create/page": {
+          "moduleId": 5253,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/products/page": {
+          "moduleId": 80092,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/simple-form/page": {
+          "moduleId": 33911,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/(content)/todos/page": {
+          "moduleId": 93951,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        },
+        "app/_not-found/page": {
+          "moduleId": 90051,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/ApplicationThemeConfig.tsx"
+        }
+      },
+      "filename": "src/app/ApplicationThemeConfig.tsx",
+      "exportedName": "default"
+    },
+    "40a1b6605197198cd22ba55143d8c723a1cd34957b": {
+      "workers": {
+        "app/(content)/[...not-found]/page": {
+          "moduleId": 65582,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/page": {
+          "moduleId": 18809,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/products/[productId]/details/page": {
+          "moduleId": 7073,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/products/[productId]/edit/page": {
+          "moduleId": 7239,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/products/create/page": {
+          "moduleId": 5253,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/products/page": {
+          "moduleId": 80092,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/simple-form/page": {
+          "moduleId": 33911,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        },
+        "app/(content)/todos/page": {
+          "moduleId": 93951,
+          "async": false,
+          "exportedName": "default",
+          "filename": "src/app/(content)/layout.tsx"
+        }
+      },
+      "filename": "src/app/(content)/layout.tsx",
+      "exportedName": "default"
+    },
+    "404b769ac5c28bdca58ecaf574e842c33ef3a5551f": {
+      "workers": {
+        "app/(content)/products/[productId]/details/page": {
+          "moduleId": 7073,
+          "async": false,
+          "exportedName": "deleteProduct",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/[productId]/edit/page": {
+          "moduleId": 7239,
+          "async": false,
+          "exportedName": "deleteProduct",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/page": {
+          "moduleId": 80092,
+          "async": false,
+          "exportedName": "deleteProduct",
+          "filename": "src/services/products/products.ts"
+        }
+      },
+      "filename": "src/services/products/products.ts",
+      "exportedName": "deleteProduct"
+    },
+    "4024ad8fe73aafd590c13f3c53b64f119f0a9ee2f1": {
+      "workers": {
+        "app/(content)/products/[productId]/details/page": {
+          "moduleId": 7073,
+          "async": false,
+          "exportedName": "getProducts",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/[productId]/edit/page": {
+          "moduleId": 7239,
+          "async": false,
+          "exportedName": "getProducts",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/page": {
+          "moduleId": 80092,
+          "async": false,
+          "exportedName": "getProducts",
+          "filename": "src/services/products/products.ts"
+        }
+      },
+      "filename": "src/services/products/products.ts",
+      "exportedName": "getProducts"
+    },
+    "403fd06c9499edaf2dad150eecf7cbc06429bf5ed2": {
+      "workers": {
+        "app/(content)/products/[productId]/details/page": {
+          "moduleId": 7073,
+          "async": false,
+          "exportedName": "getProductById",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/[productId]/edit/page": {
+          "moduleId": 7239,
+          "async": false,
+          "exportedName": "getProductById",
+          "filename": "src/services/products/products.ts"
+        }
+      },
+      "filename": "src/services/products/products.ts",
+      "exportedName": "getProductById"
+    },
+    "4085fb4e9a7569aff0099541e86ba4aecd148de2de": {
+      "workers": {
+        "app/(content)/products/[productId]/details/page": {
+          "moduleId": 7073,
+          "async": false,
+          "exportedName": "updateProduct",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/[productId]/edit/page": {
+          "moduleId": 7239,
+          "async": false,
+          "exportedName": "updateProduct",
+          "filename": "src/services/products/products.ts"
+        }
+      },
+      "filename": "src/services/products/products.ts",
+      "exportedName": "updateProduct"
+    },
+    "40e6250a492bacab8e36c764e7653419b5eae49d5a": {
+      "workers": {
+        "app/(content)/products/[productId]/details/page": {
+          "moduleId": 7073,
+          "async": false,
+          "exportedName": "createProduct",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/[productId]/edit/page": {
+          "moduleId": 7239,
+          "async": false,
+          "exportedName": "createProduct",
+          "filename": "src/services/products/products.ts"
+        },
+        "app/(content)/products/create/page": {
+          "moduleId": 5253,
+          "async": false,
+          "exportedName": "createProduct",
+          "filename": "src/services/products/products.ts"
+        }
+      },
+      "filename": "src/services/products/products.ts",
+      "exportedName": "createProduct"
+    },
+    "408c0b7e0174723e4f0b8072853eff0097c3cb101b": {
+      "workers": {
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "deleteTodo",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "deleteTodo",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/page": {
+          "moduleId": 93951,
+          "async": false,
+          "exportedName": "deleteTodo",
+          "filename": "src/services/todos/todos.ts"
+        }
+      },
+      "filename": "src/services/todos/todos.ts",
+      "exportedName": "deleteTodo"
+    },
+    "4092745d86377cd01db4155491d8e21ba9c1b8bcd5": {
+      "workers": {
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "getTodos",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "getTodos",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/page": {
+          "moduleId": 93951,
+          "async": false,
+          "exportedName": "getTodos",
+          "filename": "src/services/todos/todos.ts"
+        }
+      },
+      "filename": "src/services/todos/todos.ts",
+      "exportedName": "getTodos"
+    },
+    "40d21ce70a700a5c8e8f6553b78c005517c09e3dd3": {
+      "workers": {
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "createTodo",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "createTodo",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "createTodo",
+          "filename": "src/services/todos/todos.ts"
+        }
+      },
+      "filename": "src/services/todos/todos.ts",
+      "exportedName": "createTodo"
+    },
+    "40d8ee53c124c0a237a9ace3f58d3ba7c9b0569e7c": {
+      "workers": {
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "updateTodo",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "updateTodo",
+          "filename": "src/services/todos/todos.ts"
+        }
+      },
+      "filename": "src/services/todos/todos.ts",
+      "exportedName": "updateTodo"
+    },
+    "40dec3646d067bf8dbbff16eba52beae05ae867edf": {
+      "workers": {
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "getTodoById",
+          "filename": "src/services/todos/todos.ts"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "getTodoById",
+          "filename": "src/services/todos/todos.ts"
+        }
+      },
+      "filename": "src/services/todos/todos.ts",
+      "exportedName": "getTodoById"
+    },
+    "409ac1aa7e07610cdc3d3a241a6265a8446990164a": {
+      "workers": {
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "getUser",
+          "filename": "src/services/users/users.ts"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "getUser",
+          "filename": "src/services/users/users.ts"
+        },
+        "app/(content)/todos/create/page": {
+          "moduleId": 39853,
+          "async": false,
+          "exportedName": "getUser",
+          "filename": "src/services/users/users.ts"
+        }
+      },
+      "filename": "src/services/users/users.ts",
+      "exportedName": "getUser"
+    },
+    "40ef421d0c9e10ee86bfce7adb89c65c940bfc92bc": {
+      "workers": {
+        "app/(content)/todos/[todoId]/details/page": {
+          "moduleId": 25061,
+          "async": false,
+          "exportedName": "getUserById",
+          "filename": "src/services/users/users.ts"
+        },
+        "app/(content)/todos/[todoId]/edit/page": {
+          "moduleId": 23822,
+          "async": false,
+          "exportedName": "getUserById",
+          "filename": "src/services/users/users.ts"
+        }
+      },
+      "filename": "src/services/users/users.ts",
+      "exportedName": "getUserById"
+    }
+  },
+  "edge": {},
+  "encryptionKey": "IMfNlNSStR6wcFhWpKIZcvPI2XhOt01qzH36qe70NpY="
+}
