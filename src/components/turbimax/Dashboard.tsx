@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import {
+  computeCampbellDiagram,
+  getSerieASectionProperties,
+} from "@/lib/turbine";
 import {
   BLADE_MATERIALS,
   ROTOR_MATERIALS,
@@ -26,10 +30,16 @@ import {
 } from "@/utils/exportProject";
 
 import { AirfoilCrossSection } from "./charts/AirfoilCrossSection";
+import { CampbellChart } from "./charts/CampbellChart";
+import { HG16RootSketch } from "./charts/HG16RootSketch";
+import { HG20RootSketch } from "./charts/HG20RootSketch";
 import { MeridionalProfile } from "./charts/MeridionalProfile";
 import { MollierChart } from "./charts/MollierChart";
 import { NozzleGoverningChart } from "./charts/NozzleGoverningChart";
 import { OffDesignChart } from "./charts/OffDesignChart";
+import { TB25RootSketch } from "./charts/TB25RootSketch";
+import { TB32RootSketch } from "./charts/TB32RootSketch";
+import { TB40RootSketch } from "./charts/TB40RootSketch";
 import { VelocityTriangles } from "./charts/VelocityTriangles";
 import { CurtisPanel } from "./CurtisPanel";
 import { GeometryEditor } from "./GeometryEditor";
@@ -148,6 +158,38 @@ export function TurbimaxDashboard() {
 
   const currentStageObj =
     data?.stages.find((s) => s.stage_global === selectedStage) ?? data?.stages[0] ?? null;
+
+  const nominalRpm = req.rpm > 0 ? req.rpm : 6000;
+  const tripRpm = nominalRpm * 1.1;
+
+  const campbellData = useMemo(() => {
+    if (!currentStageObj) return null;
+    const code = currentStageObj.bladeStress?.airfoilCode;
+    if (
+      code !== "20A115" &&
+      code !== "25A115" &&
+      code !== "32A115" &&
+      code !== "36A115" &&
+      code !== "50A127"
+    ) {
+      return null;
+    }
+    try {
+      const section = getSerieASectionProperties(code);
+      return computeCampbellDiagram({
+        stageName: `E${currentStageObj.stage_global}`,
+        bladeHeightM: currentStageObj.l2_mm / 1000,
+        dMeanM: currentStageObj.d_mean_m,
+        nominalRpm,
+        tripRpm,
+        materialId: req.blade_material_id ?? "X20CrMo13",
+        tempC: currentStageObj.T_out_c,
+        section,
+      });
+    } catch {
+      return null;
+    }
+  }, [currentStageObj, nominalRpm, tripRpm, req.blade_material_id]);
 
   return (
     <div className="flex flex-col gap-3 p-3 text-gray-900 dark:text-gray-100">
@@ -509,7 +551,7 @@ export function TurbimaxDashboard() {
 
                             <div>
                               <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
-                                Tensão pescoço HG-20
+                                Tensão pescoço {currentStageObj.bladeStress.fixationCode ?? "HG"}
                               </div>
                               <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
                                 {currentStageObj.bladeStress.neckStressMPa?.toFixed(1)} MPa
@@ -530,7 +572,7 @@ export function TurbimaxDashboard() {
                             {currentStageObj.bladeStress.bearingStressMPa !== undefined && (
                               <div>
                                 <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
-                                  Esmagamento HG-20
+                                  Esmagamento {currentStageObj.bladeStress.fixationCode ?? "HG"}
                                 </div>
                                 <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
                                   {currentStageObj.bladeStress.bearingStressMPa.toFixed(1)} MPa
@@ -541,7 +583,7 @@ export function TurbimaxDashboard() {
                             {currentStageObj.bladeStress.shearStressMPa !== undefined && (
                               <div>
                                 <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
-                                  Cisalhamento HG-20
+                                  Cisalhamento {currentStageObj.bladeStress.fixationCode ?? "HG"}
                                 </div>
                                 <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
                                   {currentStageObj.bladeStress.shearStressMPa.toFixed(1)} MPa
@@ -562,12 +604,55 @@ export function TurbimaxDashboard() {
                           </div>
                         </div>
                       )}
-                      {(currentStageObj?.bladeStress?.airfoilCode === "20A115" ||
-                        currentStageObj?.bladeStress?.airfoilCode === "25A115" ||
-                        currentStageObj?.bladeStress?.airfoilCode === "32A115") && (
-                        <AirfoilCrossSection
-                          code={currentStageObj.bladeStress.airfoilCode}
-                          showR16Guide={true}
+                      {currentStageObj?.bladeStress?.airfoilCode && (
+                        <div
+                          className={`grid grid-cols-1 gap-3 ${
+                            currentStageObj.bladeStress.fixationCode === "TB25" ||
+                            currentStageObj.bladeStress.fixationCode === "TB32" ||
+                            currentStageObj.bladeStress.fixationCode === "TB40" ||
+                            currentStageObj.bladeStress.fixationCode === "HG-16" ||
+                            currentStageObj.bladeStress.fixationCode === "HG-20"
+                              ? "lg:grid-cols-2"
+                              : ""
+                          }`}
+                        >
+                          {(currentStageObj.bladeStress.airfoilCode === "20A115" ||
+                            currentStageObj.bladeStress.airfoilCode === "25A115" ||
+                            currentStageObj.bladeStress.airfoilCode === "32A115" ||
+                            currentStageObj.bladeStress.airfoilCode === "36A115" ||
+                            currentStageObj.bladeStress.airfoilCode === "50A127") && (
+                            <AirfoilCrossSection
+                              code={currentStageObj.bladeStress.airfoilCode}
+                              showR16Guide={true}
+                            />
+                          )}
+
+                          {currentStageObj.bladeStress.fixationCode === "TB25" && (
+                            <TB25RootSketch />
+                          )}
+
+                          {currentStageObj.bladeStress.fixationCode === "TB32" && (
+                            <TB32RootSketch />
+                          )}
+
+                          {currentStageObj.bladeStress.fixationCode === "TB40" && (
+                            <TB40RootSketch />
+                          )}
+
+                          {currentStageObj.bladeStress.fixationCode === "HG-16" && (
+                            <HG16RootSketch />
+                          )}
+
+                          {currentStageObj.bladeStress.fixationCode === "HG-20" && (
+                            <HG20RootSketch />
+                          )}
+                        </div>
+                      )}
+                      {campbellData && (
+                        <CampbellChart
+                          data={campbellData}
+                          nominalRpm={nominalRpm}
+                          tripRpm={tripRpm}
                         />
                       )}
                     </div>
@@ -614,6 +699,8 @@ export function TurbimaxDashboard() {
                     <tr>
                       <th className="py-1.5 px-2 text-left">Est.</th>
                       <th className="py-1.5 px-2 text-center">Seç.</th>
+                      <th className="py-1.5 px-2 text-center">Ref.</th>
+                      <th className="py-1.5 px-2 text-right">Dc (mm)</th>
                       <th className="py-1.5 px-2 text-right">Dm (mm)</th>
                       <th className="py-1.5 px-2 text-right">l₁ (mm)</th>
                       <th className="py-1.5 px-2 text-right">l₂ (mm)</th>
@@ -628,31 +715,61 @@ export function TurbimaxDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 dark:divide-[#303842]">
-                    {data.stages.map((st) => (
-                      <tr
-                        key={st.stage_global}
-                        onClick={() => setSelectedStage(st.stage_global)}
-                        className="hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer"
-                      >
-                        <td className="py-1 px-2 font-semibold">E{st.stage_global}</td>
-                        <td className="py-1 px-2 text-center">{st.section}</td>
-                        <td className="py-1 px-2 text-right">{(st.d_mean_m * 1000).toFixed(1)}</td>
-                        <td className="py-1 px-2 text-right">{st.l1_mm.toFixed(1)}</td>
-                        <td className="py-1 px-2 text-right">{st.l2_mm.toFixed(1)}</td>
-                        <td className="py-1 px-2 text-right">{st.u_over_c0.toFixed(3)}</td>
-                        <td className="py-1 px-2 text-right">{st.mach1.toFixed(2)}</td>
-                        <td className="py-1 px-2 text-right">{(st.eta_oi * 100).toFixed(1)}</td>
-                        <td className="py-1 px-2 text-right font-semibold">
-                          {st.power_kw.toFixed(1)}
-                        </td>
-                        <td className="py-1 px-2 text-right">{st.P_out_bar.toFixed(3)}</td>
-                        <td className="py-1 px-2 text-right">{st.T_out_c.toFixed(1)}</td>
-                        <td className="py-1 px-2 text-right">{st.axial_thrust_kn.toFixed(2)}</td>
-                        <td className="py-1 px-2 text-right">
-                          {st.centrifugal_stress_mpa.toFixed(1)}
-                        </td>
-                      </tr>
-                    ))}
+                    {data.stages.map((st) => {
+                      const mode = st.diameter_mode ?? "mean";
+                      const dmMm = st.d_mean_m * 1000;
+                      const dcMm =
+                        st.d_collar_m !== undefined ? st.d_collar_m * 1000 : dmMm - st.l2_mm;
+                      return (
+                        <tr
+                          key={st.stage_global}
+                          onClick={() => setSelectedStage(st.stage_global)}
+                          className="hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer"
+                        >
+                          <td className="py-1 px-2 font-semibold">E{st.stage_global}</td>
+                          <td className="py-1 px-2 text-center">{st.section}</td>
+                          <td className="py-1 px-2 text-center">
+                            <span
+                              className={`rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold border ${
+                                mode === "collar"
+                                  ? "bg-[#fef3c7] text-[#b45309] border-[#f59e0b]"
+                                  : "bg-gray-100 dark:bg-[#222830] text-gray-600 dark:text-gray-300 border-gray-300 dark:border-[#36404d]"
+                              }`}
+                            >
+                              {mode === "collar" ? "Dc" : "Dm"}
+                            </span>
+                          </td>
+                          <td
+                            className={`py-1 px-2 text-right ${
+                              mode === "collar" ? "font-semibold" : "text-gray-500 dark:text-gray-400"
+                            }`}
+                          >
+                            {dcMm.toFixed(1)}
+                          </td>
+                          <td
+                            className={`py-1 px-2 text-right ${
+                              mode === "mean" ? "font-semibold" : "text-gray-500 dark:text-gray-400"
+                            }`}
+                          >
+                            {dmMm.toFixed(1)}
+                          </td>
+                          <td className="py-1 px-2 text-right">{st.l1_mm.toFixed(1)}</td>
+                          <td className="py-1 px-2 text-right">{st.l2_mm.toFixed(1)}</td>
+                          <td className="py-1 px-2 text-right">{st.u_over_c0.toFixed(3)}</td>
+                          <td className="py-1 px-2 text-right">{st.mach1.toFixed(2)}</td>
+                          <td className="py-1 px-2 text-right">{(st.eta_oi * 100).toFixed(1)}</td>
+                          <td className="py-1 px-2 text-right font-semibold">
+                            {st.power_kw.toFixed(1)}
+                          </td>
+                          <td className="py-1 px-2 text-right">{st.P_out_bar.toFixed(3)}</td>
+                          <td className="py-1 px-2 text-right">{st.T_out_c.toFixed(1)}</td>
+                          <td className="py-1 px-2 text-right">{st.axial_thrust_kn.toFixed(2)}</td>
+                          <td className="py-1 px-2 text-right">
+                            {st.centrifugal_stress_mpa.toFixed(1)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               )}

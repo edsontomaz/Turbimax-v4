@@ -1,12 +1,56 @@
 import { StageLosses } from "./losses";
 import { SteamProperties, SteamState } from "./steamProps";
 
+export type DiameterRefMode = "mean" | "collar";
+
+export interface AnnulusGeometry {
+  dCollarM: number;
+  dMeanM: number;
+  dTipM: number;
+  bladeHeightM: number;
+}
+
+/**
+ * Resolve altura de palheta e diâmetros (Dc, Dm, D_ponta) a partir da área anular
+ * total (A = pi * Dm * h), suportando entrada por diâmetro médio (Dm) ou colar (Dc).
+ */
+export function resolveAnnulusFromArea(params: {
+  areaM2: number;
+  diameterM: number;
+  mode: DiameterRefMode;
+}): AnnulusGeometry {
+  const { areaM2, diameterM, mode } = params;
+  const safeArea = Math.max(areaM2, 0);
+
+  if (mode === "collar") {
+    const hM =
+      (-diameterM + Math.sqrt(diameterM * diameterM + (4 * safeArea) / Math.PI)) / 2;
+    const dMeanM = diameterM + hM;
+    return {
+      dCollarM: diameterM,
+      dMeanM,
+      dTipM: diameterM + 2 * hM,
+      bladeHeightM: hM,
+    };
+  }
+
+  const hM = safeArea / (Math.PI * diameterM);
+  return {
+    dCollarM: diameterM - hM,
+    dMeanM: diameterM,
+    dTipM: diameterM + hM,
+    bladeHeightM: hM,
+  };
+}
+
 export interface StageInput {
   inlet_state: SteamState;
   P_out: number;
   mass_flow: number;
   rpm: number;
+  /** Diâmetro de referência [m]: Dm quando diameter_mode="mean", ou Dc quando "collar" */
   d_mean: number;
+  diameter_mode?: DiameterRefMode;
   c0?: number;
   reaction?: number;
   alpha1_deg?: number;
@@ -24,6 +68,9 @@ export interface StageInput {
 }
 
 export interface StageOutput {
+  d_mean_m: number;
+  d_collar_m: number;
+  diameter_mode: DiameterRefMode;
   u: number;
   u_over_c0: number;
   c1: number;
@@ -61,9 +108,36 @@ export class Stage1DSolver {
     const d_shaft_seal = inp.d_shaft_seal ?? 0.0;
     const delta_diaphragm = inp.delta_diaphragm ?? 0.0;
     const n_teeth_diaphragm = inp.n_teeth_diaphragm ?? 8;
+    const diameter_mode: DiameterRefMode = inp.diameter_mode ?? "mean";
 
     if (inp.d_mean <= 0.0) throw new Error("d_mean deve ser maior que zero.");
     if (e_partial <= 0.0) throw new Error("e_partial deve ser maior que zero.");
+
+    // Se o diâmetro informado for do colar (Dc), iteramos Dm = Dc + h em 3 passos
+    if (diameter_mode === "collar") {
+      let d_mean_est = inp.d_mean;
+      let res!: StageOutput;
+      for (let k = 0; k < 3; k++) {
+        res = Stage1DSolver.solve({
+          ...inp,
+          d_mean: d_mean_est,
+          diameter_mode: "mean",
+        });
+        const areaTotalM2 = Math.PI * d_mean_est * (res.l2_mm / 1000.0);
+        const ann = resolveAnnulusFromArea({
+          areaM2: areaTotalM2,
+          diameterM: inp.d_mean,
+          mode: "collar",
+        });
+        d_mean_est = ann.dMeanM;
+      }
+      return {
+        ...res,
+        d_mean_m: d_mean_est,
+        d_collar_m: inp.d_mean,
+        diameter_mode: "collar",
+      };
+    }
 
     const u = (Math.PI * inp.d_mean * inp.rpm) / 60.0;
 
@@ -206,6 +280,9 @@ export class Stage1DSolver {
     }
 
     return {
+      d_mean_m: inp.d_mean,
+      d_collar_m: inp.d_mean - l2,
+      diameter_mode: "mean",
       u,
       u_over_c0: u / c_f,
       c1,

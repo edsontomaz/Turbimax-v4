@@ -24,8 +24,33 @@ export interface FixationHGSpec {
   originDrawing: string;
 }
 
-/** Cotas em mm — Fixação HG (iniciado com HG 20) */
+/** Cotas em mm — Fixação HG (HG-16 e HG-20) */
 export const FIXATIONS_HG: readonly FixationHGSpec[] = [
+  {
+    size: 16,
+    baseWidth: 16,
+    baseWidthTol: "+0.1 / 0",
+    bottomFlatWidth: 11,
+    sideChamferWidth: 2.5,
+    neckWidth: 9,
+    neckWidthTol: "-0.02 / -0.04",
+    topTransitionWidth: 12.5,
+    totalHeight: 19,
+    lowerHeight: 10,
+    lowerHeightTol: "-0.05",
+    upperHeight: 9,
+    upperHeightTol: "+0.05",
+    chamferHeight: 2.5,
+    neckToShoulderHeight: 4.5,
+    flankAngleDeg: 21 + 20 / 60,
+    flankAngleLabel: "21°20' (0 / -10')",
+    filletTop: 1.6,
+    filletNeck: 1.6,
+    filletShoulder: 1.6,
+    filletCorner: 0.6,
+    symmetryTol: 0.05,
+    originDrawing: "HG-16 / 25A115",
+  },
   {
     size: 20,
     baseWidth: 20,

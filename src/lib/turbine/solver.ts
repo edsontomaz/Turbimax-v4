@@ -1,6 +1,6 @@
 import { CycleBalance, CycleBalanceResult, Extraction } from "./cycleBalance";
 import { StageLosses } from "./losses";
-import { Stage1DSolver, StageOutput } from "./stage1d";
+import { type DiameterRefMode, Stage1DSolver, StageOutput } from "./stage1d";
 import { SteamProperties, SteamState } from "./steamProps";
 
 export interface SectionChannelConfig {
@@ -10,6 +10,7 @@ export interface SectionChannelConfig {
   rpm: number;
   d_mean_list: number[];
   reaction_list: number[];
+  diameter_mode?: DiameterRefMode;
   alpha1_deg?: number;
   beta2_deg?: number;
   alpha1_deg_list?: number[] | null;
@@ -145,6 +146,7 @@ export class MultiStageSolver {
           mass_flow: stage_m_dot,
           rpm: cfg.rpm,
           d_mean: cfg.d_mean_list[idx],
+          diameter_mode: cfg.diameter_mode ?? "mean",
           c0: current_c0,
           reaction: cfg.reaction_list[idx],
           alpha1_deg: alpha1_i,
@@ -237,6 +239,7 @@ export class TurbineSolver {
     rpm: number;
     section_diameters: number[][];
     section_reactions: number[][];
+    section_diameter_modes?: (DiameterRefMode | undefined)[];
     e_partial_first_stage?: number;
     section_alpha1_deg?: (number[] | null | undefined)[];
     section_beta2_deg?: (number[] | null | undefined)[];
@@ -292,6 +295,7 @@ export class TurbineSolver {
         rpm: params.rpm,
         d_mean_list: params.section_diameters[sec_idx],
         reaction_list: params.section_reactions[sec_idx],
+        diameter_mode: params.section_diameter_modes?.[sec_idx] ?? "mean",
         alpha1_deg_list: params.section_alpha1_deg?.[sec_idx] ?? null,
         beta2_deg_list: params.section_beta2_deg?.[sec_idx] ?? null,
         delta_tip_list: params.section_delta_tip_m?.[sec_idx] ?? null,

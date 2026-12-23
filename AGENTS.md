@@ -3,6 +3,28 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-23 — Suporte a referência de diâmetro `Ø médio` (`Dm`) e `Ø colar` (`Dc`) por seção: `DiameterRefMode` em `turbine.ts`, `resolveAnnulusFromArea` e convergência `Dm = Dc + h` em `stage1d.ts`/`solver.ts`/`solve/route.ts`, seletor segmentado em `GeometryEditor.tsx`, colunas `Ref.`/`Dc (mm)`/`Dm (mm)` na planilha de estágios do `Dashboard.tsx` e teste em `turbine.test.ts` — workspace local — `npm test` (18/18 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação do catálogo `src/lib/turbine/profiles32A115.ts` (`PROFILE_32A115`, 16 pontos, 16 arcos, área `275,4 mm²`, peso `2,16 kg/m`) e integração em `index.ts`, `mechanics.ts`, `sectionProperties.ts`, `AirfoilCrossSection.tsx` e `turbine.test.ts` — workspace local — `npm test` (17/17 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação do croqui paramétrico SVG `src/components/turbimax/charts/HG20RootSketch.tsx` (lendo cotas de `getFixationHG(20)`) e integração lado a lado com `AirfoilCrossSection` no `Dashboard.tsx` quando `fixationCode === "HG-20"` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Placeholder dinâmico `getDefaultRootWidthMm` para o campo `Larg. axial raiz` em `src/components/turbimax/GeometryEditor.tsx` (16/20/25/32/40 conforme fixação selecionada) — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação dos catálogos `src/lib/turbine/profiles50A127.ts` (`PROFILE_50A127`, 20 pontos, fechamento `R18`) e `src/lib/turbine/fixationsTB40.ts` (`FIXATION_TB40_50A127`), verificação `evaluateTB40RootDetails` em `mechanics.ts`, croqui SVG `src/components/turbimax/charts/TB40RootSketch.tsx`, arco de fechamento dinâmico (`closingArcId`) em `sectionProperties.ts`/`AirfoilCrossSection.tsx` e integração completa em `index.ts`, `turbine.ts`, `solve/route.ts`, `GeometryEditor.tsx`, `Dashboard.tsx` (incluindo Campbell) e `turbine.test.ts` — workspace local — `npm test` (16/16 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação dos catálogos `src/lib/turbine/profiles36A115.ts` (`PROFILE_36A115`) e `src/lib/turbine/fixationsTB32.ts` (`FIXATION_TB32_36A115`), verificação `evaluateTB32RootDetails` em `mechanics.ts`, croqui SVG `src/components/turbimax/charts/TB32RootSketch.tsx` e integração completa em `index.ts`, `turbine.ts`, `sectionProperties.ts`, `AirfoilCrossSection.tsx`, `solve/route.ts`, `GeometryEditor.tsx`, `Dashboard.tsx` (incluindo Campbell) e `turbine.test.ts` — workspace local — `npm test` (15/15 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Adição do pé `HG-16` em `src/lib/turbine/fixationsHG.ts`, suporte a `25A115 / HG-16` em `turbine.ts`/`mechanics.ts`/`solve/route.ts`/`GeometryEditor.tsx`, criação do croqui SVG `src/components/turbimax/charts/HG16RootSketch.tsx` integrado lado a lado no `Dashboard.tsx` e cobertura em `turbine.test.ts` — workspace local — `npm test` (14/14 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação do croqui paramétrico SVG `src/components/turbimax/charts/TB25RootSketch.tsx` (pé em pinheiro 2 dentes a `14°`, cotas `25 h6`, `15`, `8.75`, `27.1`) e exibição lado a lado com `AirfoilCrossSection` no `Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação do catálogo `src/lib/turbine/fixationsTB25.ts` (`FIXATION_TB25_32A115`), verificação mecânica `evaluateTB25RootDetails` em `mechanics.ts`, ampliação de `StageProfileRef` e opção `32A115 / TB-25` em `GeometryEditor.tsx`, com testes em `turbine.test.ts` — workspace local — `npm test` (14/14 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação do componente SVG `src/components/turbimax/charts/CampbellChart.tsx` (Diagrama de Campbell com curvas `1F_min`/`1F_max`, harmônicos `1EO–6EO`, `NPF`, faixa Nominal–Trip e tabela de margens) e integração ao `Dashboard.tsx` — workspace local — `npm test` (14/14 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-23 — Criação do módulo de análise modal e Diagrama de Campbell (`src/lib/turbine/campbell.ts` com 1º modo engaste–livre, enrijecimento centrífugo de Southwell, harmônicos 1EO–6EO e NPF), exportação em `index.ts` e teste unitário em `turbine.test.ts` — workspace local — `npm test` (14/14 passed) e `npx tsc --noEmit` (0 erros)
+
 - 2026-12-23 — Adição dos 4 aços de rotor/eixo forjado (`28CrMoNiV4-9`, `30CrMoNiV5-11`, `21CrMoV5-7`, `26NiCrMoV14-5`) e listas `BLADE_MATERIALS`/`ROTOR_MATERIALS` em `materials.ts`, separação de `shaft_material_id` em `turbine.ts`/`solve/route.ts` e segundo seletor **Material do eixo / rotor** no Inspector do `Dashboard.tsx` — workspace local — `npm test` (13/13 passed) e `npx tsc --noEmit` (0 erros)
 
 - 2026-12-23 — Adição do seletor **Material da palheta** (`X20CrMo13` / `X22CrMoV12-1` / `GENERIC_STEEL`) no Inspector do `Dashboard.tsx`, remoção das rotas de exemplo herdadas (`products`, `todos`, `simple-form`) e limpeza do menu em `Sidebar.tsx` — workspace local — `npx tsc --noEmit` (0 erros)

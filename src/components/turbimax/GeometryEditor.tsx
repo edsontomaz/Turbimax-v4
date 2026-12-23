@@ -1,18 +1,28 @@
 "use client";
 
 import { FIXATIONS_TB, PROFILES_20R60 } from "@/lib/turbine";
-import type { FullTurbineRequest, StageProfileRef } from "@/types/turbine";
+import type { DiameterRefMode, FullTurbineRequest, StageProfileRef } from "@/types/turbine";
 
 import { PlusIcon, TrashIcon } from "./Icons";
 
-const SERIE_A_HG20_OPTIONS = [
+const SERIE_A_HG_OPTIONS = [
   { value: "20A115:20:HG20", label: "20A115 / HG-20" },
+  { value: "25A115:25:HG16", label: "25A115 / HG-16" },
   { value: "25A115:25:HG20", label: "25A115 / HG-20" },
   { value: "32A115:32:HG20", label: "32A115 / HG-20" },
 ] as const;
 
 const mToMm = (valM: number) => Number((valM * 1000).toFixed(2));
 const mmToM = (valMm: number) => (Number.isFinite(valMm) ? valMm / 1000 : 0);
+
+function getDefaultRootWidthMm(ref?: StageProfileRef | null): number {
+  if (!ref) return 20;
+  if ("fixationTB40" in ref && ref.fixationTB40) return ref.fixationTB40;
+  if ("fixationTB32" in ref && ref.fixationTB32) return ref.fixationTB32;
+  if ("fixationTB25" in ref && ref.fixationTB25) return ref.fixationTB25;
+  if ("fixationHG" in ref && ref.fixationHG) return ref.fixationHG;
+  return ref.size;
+}
 
 interface Props {
   req: FullTurbineRequest;
@@ -77,6 +87,13 @@ export function GeometryEditor({ req, onChange }: Props) {
     onChange({ ...req, sections_geometry: next });
   }
 
+  function updateSectionDiameterMode(secIdx: number, mode: DiameterRefMode) {
+    const next = req.sections_geometry.map((sec, i) =>
+      i === secIdx ? { ...sec, diameter_mode: mode } : sec
+    );
+    onChange({ ...req, sections_geometry: next });
+  }
+
   function updateStage(
     secIdx: number,
     stIdx: number,
@@ -95,7 +112,16 @@ export function GeometryEditor({ req, onChange }: Props) {
 
   const toSelectValue = (ref?: StageProfileRef | null): string => {
     if (!ref) return "";
-    if ("fixationHG" in ref) {
+    if ("fixationTB40" in ref && ref.fixationTB40 === 40) {
+      return `${ref.type}:${ref.size}:TB40`;
+    }
+    if ("fixationTB32" in ref && ref.fixationTB32 === 32) {
+      return `${ref.type}:${ref.size}:TB32`;
+    }
+    if ("fixationTB25" in ref && ref.fixationTB25 === 25) {
+      return `${ref.type}:${ref.size}:TB25`;
+    }
+    if ("fixationHG" in ref && (ref.fixationHG === 16 || ref.fixationHG === 20)) {
       return `${ref.type}:${ref.size}:HG${ref.fixationHG}`;
     }
     return `${ref.type}:${ref.size}`;
@@ -103,9 +129,21 @@ export function GeometryEditor({ req, onChange }: Props) {
 
   const fromSelectValue = (value: string): StageProfileRef | null => {
     if (!value) return null;
-    const [type, sizeStr, hgTag] = value.split(":");
+    const [type, sizeStr, fixTag] = value.split(":");
     const size = Number(sizeStr);
-    if (hgTag === "HG20" && (type === "20A115" || type === "25A115" || type === "32A115")) {
+    if (fixTag === "TB40" && type === "50A127") {
+      return { type: "50A127", size: 50, fixationTB40: 40 };
+    }
+    if (fixTag === "TB32" && type === "36A115") {
+      return { type: "36A115", size: 36, fixationTB32: 32 };
+    }
+    if (fixTag === "TB25" && type === "32A115") {
+      return { type: "32A115", size: 32, fixationTB25: 25 };
+    }
+    if (fixTag === "HG16" && type === "25A115") {
+      return { type: "25A115", size: 25, fixationHG: 16 };
+    }
+    if (fixTag === "HG20" && (type === "20A115" || type === "25A115" || type === "32A115")) {
       return { type, size, fixationHG: 20 };
     }
     if (type === "TB" || type === "20R60") {
@@ -223,23 +261,62 @@ export function GeometryEditor({ req, onChange }: Props) {
                 key={sIdx}
                 className="border border-gray-200 dark:border-[#303842] rounded-xs bg-[#fafbfc] dark:bg-[#161a20]"
               >
-                <div className="px-2 py-1 bg-[#f1f3f5] dark:bg-[#222830] border-b border-gray-200 dark:border-[#303842] flex items-center justify-between text-[11px]">
+                <div className="px-2 py-1 bg-[#f1f3f5] dark:bg-[#222830] border-b border-gray-200 dark:border-[#303842] flex items-center justify-between gap-1 text-[11px]">
                   <span className="font-semibold text-[#0f4c81] dark:text-blue-400">
                     Seção {sIdx + 1} ({sec.d_mean_m.length} est.)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => addStage(sIdx)}
-                    className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0f4c81] dark:text-blue-400 hover:underline cursor-pointer"
-                  >
-                    <PlusIcon className="w-3 h-3" /> Estágio
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <div
+                      className="inline-flex overflow-hidden rounded-xs border border-gray-300 dark:border-[#36404d] bg-gray-100 dark:bg-[#14181d] p-0.5 text-[9px]"
+                      role="group"
+                      aria-label="Referência de diâmetro da seção"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => updateSectionDiameterMode(sIdx, "mean")}
+                        className={`rounded-xs px-1.5 py-0.5 font-medium transition-colors cursor-pointer ${
+                          (sec.diameter_mode ?? "mean") === "mean"
+                            ? "bg-white dark:bg-[#222830] text-[#0f4c81] dark:text-blue-400 shadow-xs"
+                            : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                        }`}
+                        title="Diâmetro informado em cada estágio é o diâmetro médio (Dm)"
+                      >
+                        Ø médio
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateSectionDiameterMode(sIdx, "collar")}
+                        className={`rounded-xs px-1.5 py-0.5 font-medium transition-colors cursor-pointer ${
+                          sec.diameter_mode === "collar"
+                            ? "bg-white dark:bg-[#222830] text-[#0f4c81] dark:text-blue-400 shadow-xs"
+                            : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                        }`}
+                        title="Diâmetro informado em cada estágio é o diâmetro do colar/base (Dc)"
+                      >
+                        Ø colar
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addStage(sIdx)}
+                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0f4c81] dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      <PlusIcon className="w-3 h-3" /> Estágio
+                    </button>
+                  </div>
                 </div>
                 <div className="p-1.5 space-y-1.5">
                   {sec.d_mean_m.map((d, stIdx) => {
                     const globalStageNumber = stageOffset + stIdx + 1;
                     const stageRef = sec.profile_ref?.[stIdx];
-                    const hasHG20 = Boolean(stageRef && "fixationHG" in stageRef);
+                    const hasSerieAFixation = Boolean(
+                      stageRef &&
+                        (("fixationHG" in stageRef &&
+                          (stageRef.fixationHG === 16 || stageRef.fixationHG === 20)) ||
+                          ("fixationTB25" in stageRef && stageRef.fixationTB25 === 25) ||
+                          ("fixationTB32" in stageRef && stageRef.fixationTB32 === 32) ||
+                          ("fixationTB40" in stageRef && stageRef.fixationTB40 === 40))
+                    );
                     return (
                       <div key={stIdx} className="space-y-1">
                         <div className="flex items-center gap-1 text-[11px]">
@@ -255,9 +332,15 @@ export function GeometryEditor({ req, onChange }: Props) {
                               updateStage(sIdx, stIdx, "d_mean_m", mmToM(Number(e.target.value)))
                             }
                             className="w-14 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
-                            title="Diâmetro médio Dm (mm)"
+                            title={
+                              sec.diameter_mode === "collar"
+                                ? "Diâmetro do colar / base da palheta Dc (mm)"
+                                : "Diâmetro médio Dm (mm)"
+                            }
                           />
-                          <span className="text-[10px] text-gray-500 dark:text-gray-400">mm</span>
+                          <span className="text-[10px] text-gray-500 dark:text-gray-400">
+                            {sec.diameter_mode === "collar" ? "Dc" : "mm"}
+                          </span>
                           <input
                             type="number"
                             step="0.01"
@@ -292,12 +375,17 @@ export function GeometryEditor({ req, onChange }: Props) {
                                 </option>
                               ))}
                             </optgroup>
-                            <optgroup label="Perfis Série A / HG-20">
-                              {SERIE_A_HG20_OPTIONS.map((opt) => (
+                            <optgroup label="Perfis Série A / HG">
+                              {SERIE_A_HG_OPTIONS.map((opt) => (
                                 <option key={opt.value} value={opt.value}>
                                   {opt.label}
                                 </option>
                               ))}
+                            </optgroup>
+                            <optgroup label="Perfis Série A / TB">
+                              <option value="32A115:32:TB25">32A115 / TB-25</option>
+                              <option value="36A115:36:TB32">36A115 / TB-32</option>
+                              <option value="50A127:50:TB40">50A127 / TB-40</option>
                             </optgroup>
                           </select>
                           {sec.d_mean_m.length > 1 && (
@@ -311,7 +399,7 @@ export function GeometryEditor({ req, onChange }: Props) {
                             </button>
                           )}
                         </div>
-                        {hasHG20 && (
+                        {hasSerieAFixation && (
                           <div className="flex items-center gap-1.5 pl-7 text-[10px]">
                             <label className="text-gray-500 dark:text-gray-400 whitespace-nowrap">
                               Larg. axial raiz:
@@ -320,7 +408,7 @@ export function GeometryEditor({ req, onChange }: Props) {
                               type="number"
                               step="0.5"
                               min="1"
-                              placeholder="20"
+                              placeholder={String(getDefaultRootWidthMm(stageRef))}
                               value={sec.root_axial_width_mm?.[stIdx] ?? ""}
                               onChange={(e) =>
                                 handleRootAxialWidthChange(sIdx, stIdx, e.target.value)

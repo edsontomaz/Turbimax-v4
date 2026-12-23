@@ -1,8 +1,34 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Stage1DSolver = void 0;
+exports.resolveAnnulusFromArea = resolveAnnulusFromArea;
 const losses_1 = require("./losses");
 const steamProps_1 = require("./steamProps");
+/**
+ * Resolve altura de palheta e diâmetros (Dc, Dm, D_ponta) a partir da área anular
+ * total (A = pi * Dm * h), suportando entrada por diâmetro médio (Dm) ou colar (Dc).
+ */
+function resolveAnnulusFromArea(params) {
+    const { areaM2, diameterM, mode } = params;
+    const safeArea = Math.max(areaM2, 0);
+    if (mode === "collar") {
+        const hM = (-diameterM + Math.sqrt(diameterM * diameterM + (4 * safeArea) / Math.PI)) / 2;
+        const dMeanM = diameterM + hM;
+        return {
+            dCollarM: diameterM,
+            dMeanM,
+            dTipM: diameterM + 2 * hM,
+            bladeHeightM: hM,
+        };
+    }
+    const hM = safeArea / (Math.PI * diameterM);
+    return {
+        dCollarM: diameterM - hM,
+        dMeanM: diameterM,
+        dTipM: diameterM + hM,
+        bladeHeightM: hM,
+    };
+}
 class Stage1DSolver {
     static solve(inp) {
         const c0 = inp.c0 ?? 50.0;
@@ -19,10 +45,36 @@ class Stage1DSolver {
         const d_shaft_seal = inp.d_shaft_seal ?? 0.0;
         const delta_diaphragm = inp.delta_diaphragm ?? 0.0;
         const n_teeth_diaphragm = inp.n_teeth_diaphragm ?? 8;
+        const diameter_mode = inp.diameter_mode ?? "mean";
         if (inp.d_mean <= 0.0)
             throw new Error("d_mean deve ser maior que zero.");
         if (e_partial <= 0.0)
             throw new Error("e_partial deve ser maior que zero.");
+        // Se o diâmetro informado for do colar (Dc), iteramos Dm = Dc + h em 3 passos
+        if (diameter_mode === "collar") {
+            let d_mean_est = inp.d_mean;
+            let res;
+            for (let k = 0; k < 3; k++) {
+                res = Stage1DSolver.solve({
+                    ...inp,
+                    d_mean: d_mean_est,
+                    diameter_mode: "mean",
+                });
+                const areaTotalM2 = Math.PI * d_mean_est * (res.l2_mm / 1000.0);
+                const ann = resolveAnnulusFromArea({
+                    areaM2: areaTotalM2,
+                    diameterM: inp.d_mean,
+                    mode: "collar",
+                });
+                d_mean_est = ann.dMeanM;
+            }
+            return {
+                ...res,
+                d_mean_m: d_mean_est,
+                d_collar_m: inp.d_mean,
+                diameter_mode: "collar",
+            };
+        }
         const u = (Math.PI * inp.d_mean * inp.rpm) / 60.0;
         // 1. Entalpia de estagnação e queda isentrópica disponível
         const h0_stag = inp.inlet_state.h + 0.5 * c0 * c0;
@@ -105,6 +157,9 @@ class Stage1DSolver {
             alerts.push(`Mach na saída do bocal = ${mach1.toFixed(2)} > 1.0: regime supersônico (avaliar bocal convergente-divergente).`);
         }
         return {
+            d_mean_m: inp.d_mean,
+            d_collar_m: inp.d_mean - l2,
+            diameter_mode: "mean",
             u,
             u_over_c0: u / c_f,
             c1,

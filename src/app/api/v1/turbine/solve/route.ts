@@ -8,7 +8,13 @@ import {
   evaluateBladeRootStressFromCatalog,
   evaluateHG20RootDetails,
   evaluateSafetyFactor,
+  evaluateTB25RootDetails,
+  evaluateTB32RootDetails,
+  evaluateTB40RootDetails,
   Extraction,
+  FIXATION_TB25_32A115,
+  FIXATION_TB32_36A115,
+  FIXATION_TB40_50A127,
   getFixationHG,
   getSerieASectionProperties,
   PowerTrainEvaluator,
@@ -95,6 +101,7 @@ export async function POST(request: Request) {
       rpm: req.rpm,
       section_diameters: req.sections_geometry.map((s) => s.d_mean_m),
       section_reactions: req.sections_geometry.map((s) => s.reaction),
+      section_diameter_modes: req.sections_geometry.map((s) => s.diameter_mode ?? "mean"),
       e_partial_first_stage: req.e_partial_first_stage,
       section_alpha1_deg: req.sections_geometry.map((s) => s.alpha1_deg),
       section_beta2_deg: req.sections_geometry.map((s) => s.beta2_deg),
@@ -117,11 +124,12 @@ export async function POST(request: Request) {
 
       for (let st_idx = 0; st_idx < ch.stages.length; st_idx++) {
         const st = ch.stages[st_idx];
+        const dMeanResolved = st.d_mean_m ?? d_list[st_idx];
         stage_global++;
         const mech = StageMechanics.evaluate_stage({
           mass_flow_kg_s: sec_mass_flow,
           rpm: req.rpm,
-          d_mean_m: d_list[st_idx],
+          d_mean_m: dMeanResolved,
           l2_m: st.l2_mm / 1000.0,
           c1_m_s: st.c1,
           alpha1_deg: st.alpha1_deg,
@@ -139,7 +147,7 @@ export async function POST(request: Request) {
         const rootAxialWidthMm =
           req.sections_geometry[sec_idx].root_axial_width_mm?.[st_idx] ?? undefined;
         const baseStress = evaluateBladeRootStressFromCatalog({
-          dMeanM: d_list[st_idx],
+          dMeanM: dMeanResolved,
           bladeHeightM: st.l2_mm / 1000.0,
           rpm: req.rpm,
           profileRef: req.sections_geometry[sec_idx].profile_ref?.[st_idx] ?? null,
@@ -148,12 +156,49 @@ export async function POST(request: Request) {
 
         let bladeStress: StageBladeStress | undefined;
         if (baseStress?.usedCatalog && baseStress.airfoilCode) {
-          const hg = getFixationHG(20);
-          const rootDetails = evaluateHG20RootDetails({
-            centrifugalForceN: baseStress.centrifugalForceN,
-            hg,
-            rootAxialWidthMm,
-          });
+          let neckStressMPa: number;
+          let bearingStressMPa: number;
+          let shearStressMPa: number;
+
+          if (baseStress.fixationCode === "TB40") {
+            const tb40Details = evaluateTB40RootDetails({
+              centrifugalForceN: baseStress.centrifugalForceN,
+              tb40: FIXATION_TB40_50A127,
+              rootAxialWidthMm,
+            });
+            neckStressMPa = tb40Details.governingTensileStressMPa;
+            bearingStressMPa = tb40Details.bearingStressMPa;
+            shearStressMPa = tb40Details.shearStressMPa;
+          } else if (baseStress.fixationCode === "TB32") {
+            const tb32Details = evaluateTB32RootDetails({
+              centrifugalForceN: baseStress.centrifugalForceN,
+              tb32: FIXATION_TB32_36A115,
+              rootAxialWidthMm,
+            });
+            neckStressMPa = tb32Details.governingTensileStressMPa;
+            bearingStressMPa = tb32Details.bearingStressMPa;
+            shearStressMPa = tb32Details.shearStressMPa;
+          } else if (baseStress.fixationCode === "TB25") {
+            const tb25Details = evaluateTB25RootDetails({
+              centrifugalForceN: baseStress.centrifugalForceN,
+              tb25: FIXATION_TB25_32A115,
+              rootAxialWidthMm,
+            });
+            neckStressMPa = tb25Details.governingTensileStressMPa;
+            bearingStressMPa = tb25Details.bearingStressMPa;
+            shearStressMPa = tb25Details.shearStressMPa;
+          } else {
+            const hgSize = baseStress.fixationCode === "HG-16" ? 16 : 20;
+            const hg = getFixationHG(hgSize);
+            const rootDetails = evaluateHG20RootDetails({
+              centrifugalForceN: baseStress.centrifugalForceN,
+              hg,
+              rootAxialWidthMm,
+            });
+            neckStressMPa = rootDetails.neckStressMPa;
+            bearingStressMPa = rootDetails.bearingStressMPa;
+            shearStressMPa = rootDetails.shearStressMPa;
+          }
 
           const estimatedBladeCount = Math.max(
             Math.round((Math.PI * d_list[st_idx]) / 0.025),
@@ -176,7 +221,7 @@ export async function POST(request: Request) {
             | undefined;
           try {
             const section = getSerieASectionProperties(
-              baseStress.airfoilCode as "20A115" | "25A115" | "32A115"
+              baseStress.airfoilCode as "20A115" | "25A115" | "32A115" | "36A115" | "50A127"
             );
             combined = computeCombinedRootStressMPa({
               centrifugalStressMPa: baseStress.airfoilRootStressMPa ?? 0,
@@ -191,7 +236,7 @@ export async function POST(request: Request) {
 
           const criticalStressMPa = Math.max(
             combined?.combinedStressMPa ?? baseStress.airfoilRootStressMPa ?? 0,
-            rootDetails.neckStressMPa
+            neckStressMPa
           );
 
           const safety = evaluateSafetyFactor({
@@ -203,8 +248,8 @@ export async function POST(request: Request) {
 
           bladeStress = {
             ...baseStress,
-            bearingStressMPa: rootDetails.bearingStressMPa,
-            shearStressMPa: rootDetails.shearStressMPa,
+            bearingStressMPa,
+            shearStressMPa,
             bendingStressMPa: combined?.bendingStressMPa,
             combinedStressMPa: combined?.combinedStressMPa,
             safety,
@@ -214,7 +259,9 @@ export async function POST(request: Request) {
         stages_out.push({
           section: sec_idx + 1,
           stage_global,
-          d_mean_m: d_list[st_idx],
+          d_mean_m: dMeanResolved,
+          d_collar_m: st.d_collar_m,
+          diameter_mode: st.diameter_mode,
           l1_mm: st.l1_mm,
           l2_mm: st.l2_mm,
           u_m_s: st.u,

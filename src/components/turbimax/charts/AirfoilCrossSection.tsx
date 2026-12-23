@@ -2,12 +2,30 @@
 
 import { useMemo } from "react";
 
-import { PROFILE_25A115, type Profile25A115Spec } from "@/lib/turbine";
+import {
+  getSerieASectionProperties,
+  PROFILE_25A115,
+  PROFILE_32A115,
+  PROFILE_36A115,
+  PROFILE_50A127,
+  type AirfoilProfile50A127Spec,
+  type Profile25A115Spec,
+  type Profile32A115Spec,
+  type Profile36A115Spec,
+} from "@/lib/turbine";
 
-export type AirfoilCode = "20A115" | "25A115" | "32A115";
+export type AirfoilCode = "20A115" | "25A115" | "32A115" | "36A115" | "50A127";
 
-const AIRFOIL_MAP: Partial<Record<AirfoilCode, Profile25A115Spec>> = {
+const AIRFOIL_MAP: Partial<
+  Record<
+    AirfoilCode,
+    Profile25A115Spec | Profile32A115Spec | Profile36A115Spec | AirfoilProfile50A127Spec
+  >
+> = {
   "25A115": PROFILE_25A115,
+  "32A115": PROFILE_32A115,
+  "36A115": PROFILE_36A115,
+  "50A127": PROFILE_50A127,
 };
 
 /**
@@ -64,7 +82,17 @@ export function AirfoilCrossSection({
 
     const first = airfoil.points[0];
     const last = airfoil.points[airfoil.points.length - 1];
-    const arcR16 = airfoil.arcs.find((a) => a.id === "R16");
+    const closingArcId = "closingArcId" in airfoil ? airfoil.closingArcId : "R16";
+    const arcR16 = airfoil.arcs.find((a) => a.id === closingArcId);
+
+    const areaMm2 =
+      "areaMm2" in airfoil
+        ? airfoil.areaMm2
+        : Number(getSerieASectionProperties(code).areaMm2.toFixed(1));
+    const weightKgPerM =
+      "weightKgPerM" in airfoil
+        ? airfoil.weightKgPerM
+        : Number((areaMm2 * 1e-6 * 7850).toFixed(2));
 
     let pathD = airfoil.points
       .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${-p.y}`)
@@ -92,8 +120,10 @@ export function AirfoilCrossSection({
       maxX,
       minY,
       maxY,
+      areaMm2,
+      weightKgPerM,
     };
-  }, [airfoil]);
+  }, [airfoil, code]);
 
   if (!airfoil || !geom) return null;
 
@@ -104,7 +134,7 @@ export function AirfoilCrossSection({
           Seção do Perfil {airfoil.code}
         </span>
         <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
-          Área: {airfoil.areaMm2} mm² · Peso: {airfoil.weightKgPerM} kg/m
+          Área: {geom.areaMm2} mm² · Peso: {geom.weightKgPerM} kg/m
         </span>
       </div>
 

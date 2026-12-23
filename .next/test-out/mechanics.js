@@ -3,15 +3,45 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.StageMechanics = void 0;
 exports.resolveStageCatalog = resolveStageCatalog;
 exports.evaluateBladeRootStressFromCatalog = evaluateBladeRootStressFromCatalog;
+exports.computeStageAeroForces = computeStageAeroForces;
+exports.computeNetAxialThrust = computeNetAxialThrust;
+exports.computeShaftTorsion = computeShaftTorsion;
+exports.evaluateHG20RootDetails = evaluateHG20RootDetails;
+exports.evaluateTBRootDetails = evaluateTBRootDetails;
+exports.evaluateTB25RootDetails = evaluateTB25RootDetails;
+exports.evaluateTB32RootDetails = evaluateTB32RootDetails;
+exports.evaluateTB40RootDetails = evaluateTB40RootDetails;
 const fixations_1 = require("./fixations");
 const fixationsHG_1 = require("./fixationsHG");
+const fixationsTB25_1 = require("./fixationsTB25");
+const fixationsTB32_1 = require("./fixationsTB32");
+const fixationsTB40_1 = require("./fixationsTB40");
 const profiles20R60_1 = require("./profiles20R60");
 const profiles25A115_1 = require("./profiles25A115");
+const profiles32A115_1 = require("./profiles32A115");
+const profiles36A115_1 = require("./profiles36A115");
+const sectionProperties_1 = require("./sectionProperties");
+const AREA_50A127_MM2 = (0, sectionProperties_1.getSerieASectionProperties)("50A127").areaMm2;
 const SERIE_A_MAP = {
     "25A115": {
         code: profiles25A115_1.PROFILE_25A115.code,
         areaMm2: profiles25A115_1.PROFILE_25A115.areaMm2,
         weightKgPerM: profiles25A115_1.PROFILE_25A115.weightKgPerM,
+    },
+    "32A115": {
+        code: profiles32A115_1.PROFILE_32A115.code,
+        areaMm2: profiles32A115_1.PROFILE_32A115.areaMm2,
+        weightKgPerM: profiles32A115_1.PROFILE_32A115.weightKgPerM,
+    },
+    "36A115": {
+        code: profiles36A115_1.PROFILE_36A115.code,
+        areaMm2: profiles36A115_1.PROFILE_36A115.areaMm2,
+        weightKgPerM: profiles36A115_1.PROFILE_36A115.weightKgPerM,
+    },
+    "50A127": {
+        code: "50A127",
+        areaMm2: AREA_50A127_MM2,
+        weightKgPerM: AREA_50A127_MM2 * 1e-6 * 7850,
     },
 };
 function resolveStageCatalog(ref) {
@@ -24,9 +54,24 @@ function resolveStageCatalog(ref) {
         return { profile20R60: (0, profiles20R60_1.getProfile20R60)(ref.size) };
     }
     const airfoil = SERIE_A_MAP[ref.type];
+    const fixationTB25 = "fixationTB25" in ref && ref.fixationTB25 === 25
+        ? fixationsTB25_1.FIXATION_TB25_32A115
+        : undefined;
+    const fixationTB32 = "fixationTB32" in ref && ref.fixationTB32 === 32
+        ? fixationsTB32_1.FIXATION_TB32_36A115
+        : undefined;
+    const fixationTB40 = "fixationTB40" in ref && ref.fixationTB40 === 40
+        ? fixationsTB40_1.FIXATION_TB40_50A127
+        : undefined;
+    const fixationHG = "fixationHG" in ref && ref.fixationHG !== undefined
+        ? (0, fixationsHG_1.getFixationHG)(ref.fixationHG)
+        : undefined;
     return {
         airfoil,
-        fixationHG: (0, fixationsHG_1.getFixationHG)(ref.fixationHG),
+        ...(fixationHG ? { fixationHG } : {}),
+        ...(fixationTB25 ? { fixationTB25 } : {}),
+        ...(fixationTB32 ? { fixationTB32 } : {}),
+        ...(fixationTB40 ? { fixationTB40 } : {}),
     };
 }
 /**
@@ -35,26 +80,72 @@ function resolveStageCatalog(ref) {
  */
 function evaluateBladeRootStressFromCatalog(input) {
     const resolved = resolveStageCatalog(input.profileRef);
-    if (!resolved.airfoil || !resolved.fixationHG) {
+    if (!resolved.airfoil ||
+        (!resolved.fixationHG && !resolved.fixationTB25 && !resolved.fixationTB32 && !resolved.fixationTB40)) {
         return null;
     }
     const omega = (2 * Math.PI * input.rpm) / 60;
     const rMeanM = input.dMeanM / 2;
     const shroudFactor = input.shroudMassFactor ?? 1.0;
-    // Massa do aerofólio = weightKgPerM [kg/m] * altura [m]
     const bladeMassKg = resolved.airfoil.weightKgPerM * input.bladeHeightM * shroudFactor;
-    // F_c = m * omega^2 * r_m [N]
     const centrifugalForceN = bladeMassKg * omega * omega * rMeanM;
-    // Tensão na raiz do aerofólio: F_c / área_seção [MPa] (1 N / 1 mm^2 = 1 MPa)
     const airfoilRootStressMPa = centrifugalForceN / resolved.airfoil.areaMm2;
-    // Tensão média no pescoço do HG-20: F_c / (neckWidth * rootAxialWidth) [MPa]
-    const rootAxialWidthMm = input.rootAxialWidthMm ?? resolved.fixationHG.baseWidth;
-    const neckAreaMm2 = resolved.fixationHG.neckWidth * rootAxialWidthMm;
+    if (resolved.fixationTB40) {
+        const tb40Details = evaluateTB40RootDetails({
+            centrifugalForceN,
+            tb40: resolved.fixationTB40,
+            rootAxialWidthMm: input.rootAxialWidthMm,
+        });
+        return {
+            usedCatalog: true,
+            airfoilCode: resolved.airfoil.code,
+            fixationCode: "TB40",
+            bladeMassKg,
+            centrifugalForceN,
+            airfoilRootStressMPa,
+            neckStressMPa: tb40Details.governingTensileStressMPa,
+        };
+    }
+    if (resolved.fixationTB32) {
+        const tb32Details = evaluateTB32RootDetails({
+            centrifugalForceN,
+            tb32: resolved.fixationTB32,
+            rootAxialWidthMm: input.rootAxialWidthMm,
+        });
+        return {
+            usedCatalog: true,
+            airfoilCode: resolved.airfoil.code,
+            fixationCode: "TB32",
+            bladeMassKg,
+            centrifugalForceN,
+            airfoilRootStressMPa,
+            neckStressMPa: tb32Details.governingTensileStressMPa,
+        };
+    }
+    if (resolved.fixationTB25) {
+        const tb25Details = evaluateTB25RootDetails({
+            centrifugalForceN,
+            tb25: resolved.fixationTB25,
+            rootAxialWidthMm: input.rootAxialWidthMm,
+        });
+        return {
+            usedCatalog: true,
+            airfoilCode: resolved.airfoil.code,
+            fixationCode: "TB25",
+            bladeMassKg,
+            centrifugalForceN,
+            airfoilRootStressMPa,
+            neckStressMPa: tb25Details.governingTensileStressMPa,
+        };
+    }
+    const hg = resolved.fixationHG;
+    const rootAxialWidthMm = input.rootAxialWidthMm ?? hg.baseWidth;
+    const neckAreaMm2 = hg.neckWidth * rootAxialWidthMm;
     const neckStressMPa = centrifugalForceN / neckAreaMm2;
     return {
         usedCatalog: true,
         airfoilCode: resolved.airfoil.code,
-        fixationCode: `HG-${resolved.fixationHG.size}`,
+        fixationCode: `HG-${hg.size}`,
         bladeMassKg,
         centrifugalForceN,
         airfoilRootStressMPa,
@@ -127,3 +218,149 @@ class StageMechanics {
     }
 }
 exports.StageMechanics = StageMechanics;
+function computeStageAeroForces(input) {
+    const a1 = (input.alpha1Deg * Math.PI) / 180;
+    const a2 = (input.alpha2Deg * Math.PI) / 180;
+    const tangentialTotalN = input.massFlowKgS * (input.c1MS * Math.cos(a1) + input.c2MS * Math.cos(a2));
+    const axialMomentumN = input.massFlowKgS * (input.c1MS * Math.sin(a1) - input.c2MS * Math.sin(a2));
+    const axialPressureN = (input.p1StaticPa - input.p2StaticPa) * input.annulusAreaM2;
+    const axialTotalN = axialMomentumN + axialPressureN;
+    return {
+        tangentialTotalN,
+        axialMomentumN,
+        axialPressureN,
+        axialTotalN,
+        ...(input.bladeCount && input.bladeCount > 0
+            ? {
+                tangentialPerBladeN: tangentialTotalN / input.bladeCount,
+                axialPerBladeN: axialTotalN / input.bladeCount,
+            }
+            : {}),
+    };
+}
+function computeNetAxialThrust(params) {
+    const stagesAxialThrustN = params.stageAxialForcesN.reduce((a, b) => a + b, 0);
+    let balancePistonForceN = 0;
+    if (params.balancePiston) {
+        const { diameterM, pHighPa, pLowPa, shaftDiameterM = 0 } = params.balancePiston;
+        const areaM2 = (Math.PI / 4) * (diameterM ** 2 - shaftDiameterM ** 2);
+        balancePistonForceN = -(pHighPa - pLowPa) * areaM2;
+    }
+    const netThrustN = stagesAxialThrustN + balancePistonForceN;
+    if (!params.bearingMaxThrustN || params.bearingMaxThrustN <= 0) {
+        return { stagesAxialThrustN, balancePistonForceN, netThrustN };
+    }
+    const utilizationPct = (Math.abs(netThrustN) / params.bearingMaxThrustN) * 100;
+    const status = utilizationPct <= 80 ? "ok" : utilizationPct <= 100 ? "warning" : "fail";
+    return {
+        stagesAxialThrustN,
+        balancePistonForceN,
+        netThrustN,
+        utilizationPct,
+        status,
+    };
+}
+function computeShaftTorsion(params) {
+    const omega = (2 * Math.PI * params.rpm) / 60;
+    const torqueNm = params.powerWatts / Math.max(omega, 1e-9);
+    const torqueNmm = torqueNm * 1000;
+    const wpMm3 = (Math.PI * params.shaftDiameterMm ** 3) / 16;
+    const nominalShearMPa = torqueNmm / wpMm3;
+    const peakShearMPa = nominalShearMPa * (params.kt ?? 1.0);
+    return { torqueNm, nominalShearMPa, peakShearMPa };
+}
+function evaluateHG20RootDetails(params) {
+    const axialMm = params.rootAxialWidthMm ?? params.hg.baseWidth;
+    const neckAreaMm2 = params.hg.neckWidth * axialMm;
+    const singleShoulderWidthMm = (params.hg.baseWidth - params.hg.neckWidth) / 2;
+    const totalBearingAreaMm2 = 2 * singleShoulderWidthMm * axialMm;
+    const shearHeightMm = Math.max(params.hg.lowerHeight - params.hg.chamferHeight, 1);
+    const totalShearAreaMm2 = 2 * shearHeightMm * axialMm;
+    return {
+        fixationCode: `HG-${params.hg.size}`,
+        neckStressMPa: params.centrifugalForceN / neckAreaMm2,
+        bearingStressMPa: params.centrifugalForceN / totalBearingAreaMm2,
+        shearStressMPa: params.centrifugalForceN / totalShearAreaMm2,
+    };
+}
+function evaluateTBRootDetails(params) {
+    const axialMm = params.rootAxialWidthMm ?? params.tb.L1;
+    const neckAreaMm2 = params.tb.B1 * axialMm;
+    const totalBearingAreaMm2 = Math.max(params.tb.B2 - params.tb.B1, 0.5) * axialMm;
+    const totalShearAreaMm2 = 2 * params.tb.L2 * axialMm;
+    return {
+        fixationCode: `TB${params.tb.size}`,
+        neckStressMPa: params.centrifugalForceN / neckAreaMm2,
+        bearingStressMPa: params.centrifugalForceN / totalBearingAreaMm2,
+        shearStressMPa: params.centrifugalForceN / totalShearAreaMm2,
+    };
+}
+function evaluateTB25RootDetails(params) {
+    const { centrifugalForceN, tb25 } = params;
+    const axialMm = params.rootAxialWidthMm ?? tb25.topWidthMm;
+    const neck1AreaMm2 = tb25.neck1WidthMm * axialMm;
+    const neck2AreaMm2 = tb25.neck2WidthMm * axialMm;
+    const neck1StressMPa = centrifugalForceN / neck1AreaMm2;
+    const neck2StressMPa = (0.5 * centrifugalForceN) / neck2AreaMm2;
+    const shoulder1PerSideMm = (tb25.topWidthMm - tb25.neck1WidthMm) / 2;
+    const shoulder2PerSideMm = (tb25.tooth2OuterWidthMm - tb25.neck2WidthMm) / 2;
+    const cosFlank = Math.cos((tb25.flankAngleDeg * Math.PI) / 180);
+    const totalBearingAreaMm2 = 2 * ((shoulder1PerSideMm + shoulder2PerSideMm) / cosFlank) * axialMm;
+    const bearingStressMPa = centrifugalForceN / totalBearingAreaMm2;
+    const totalShearAreaMm2 = 4 * tb25.toothThicknessMm * axialMm;
+    const shearStressMPa = centrifugalForceN / totalShearAreaMm2;
+    return {
+        fixationCode: "TB25",
+        neck1StressMPa,
+        neck2StressMPa,
+        bearingStressMPa,
+        shearStressMPa,
+        governingTensileStressMPa: Math.max(neck1StressMPa, neck2StressMPa),
+    };
+}
+function evaluateTB32RootDetails(params) {
+    const { centrifugalForceN, tb32 } = params;
+    const axialMm = params.rootAxialWidthMm ?? tb32.topWidthMm; // fallback: 32 mm
+    const neck1AreaMm2 = tb32.neck1WidthMm * axialMm;
+    const neck2AreaMm2 = tb32.neck2WidthMm * axialMm;
+    const neck1StressMPa = centrifugalForceN / neck1AreaMm2;
+    const neck2StressMPa = (0.5 * centrifugalForceN) / neck2AreaMm2;
+    const shoulder1PerSideMm = (tb32.topWidthMm - tb32.neck1WidthMm) / 2;
+    const shoulder2PerSideMm = (tb32.tooth2OuterWidthMm - tb32.neck2WidthMm) / 2;
+    const cosFlank = Math.cos((tb32.flankAngleDeg * Math.PI) / 180);
+    const totalBearingAreaMm2 = 2 * ((shoulder1PerSideMm + shoulder2PerSideMm) / cosFlank) * axialMm;
+    const bearingStressMPa = centrifugalForceN / totalBearingAreaMm2;
+    const totalShearAreaMm2 = 4 * tb32.toothThicknessMm * axialMm;
+    const shearStressMPa = centrifugalForceN / totalShearAreaMm2;
+    return {
+        fixationCode: "TB32",
+        neck1StressMPa,
+        neck2StressMPa,
+        bearingStressMPa,
+        shearStressMPa,
+        governingTensileStressMPa: Math.max(neck1StressMPa, neck2StressMPa),
+    };
+}
+function evaluateTB40RootDetails(params) {
+    const { centrifugalForceN, tb40 } = params;
+    const axialMm = params.rootAxialWidthMm ?? tb40.topWidthMm; // fallback: 40 mm
+    const neck1AreaMm2 = tb40.neck1WidthMm * axialMm;
+    const neck2AreaMm2 = tb40.neck2WidthMm * axialMm;
+    const neck1StressMPa = centrifugalForceN / neck1AreaMm2;
+    const neck2StressMPa = (0.5 * centrifugalForceN) / neck2AreaMm2;
+    const shoulder1PerSideMm = (tb40.topWidthMm - tb40.neck1WidthMm) / 2;
+    const shoulder2PerSideMm = (tb40.tooth2OuterWidthMm - tb40.neck2WidthMm) / 2;
+    const cosFlank = Math.cos((tb40.flankAngleDeg * Math.PI) / 180);
+    const totalBearingAreaMm2 = 2 * ((shoulder1PerSideMm + shoulder2PerSideMm) / cosFlank) * axialMm;
+    const bearingStressMPa = centrifugalForceN / totalBearingAreaMm2;
+    const totalShearAreaMm2 = 4 * tb40.toothThicknessMm * axialMm;
+    const shearStressMPa = centrifugalForceN / totalShearAreaMm2;
+    return {
+        fixationCode: "TB40",
+        neck1StressMPa,
+        neck2StressMPa,
+        bearingStressMPa,
+        shearStressMPa,
+        governingTensileStressMPa: Math.max(neck1StressMPa, neck2StressMPa),
+    };
+}

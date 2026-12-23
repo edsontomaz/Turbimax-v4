@@ -3,10 +3,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+import { computeCampbellDiagram } from "./campbell";
 import { CurtisStageSolver } from "./curtisStage";
 import { CycleBalance } from "./cycleBalance";
 import { FIXATIONS_TB, getFixationTB } from "./fixations";
 import { FIXATIONS_HG, getFixationHG } from "./fixationsHG";
+import { FIXATION_TB25_32A115 } from "./fixationsTB25";
+import { FIXATION_TB32_36A115 } from "./fixationsTB32";
+import { FIXATION_TB40_50A127 } from "./fixationsTB40";
 import { pSat, tSat } from "./iapwsIf97";
 import { evaluateSafetyFactor, interpolateMaterialAtTemp } from "./materials";
 import {
@@ -15,17 +19,24 @@ import {
   computeStageAeroForces,
   evaluateBladeRootStressFromCatalog,
   evaluateHG20RootDetails,
+  evaluateTB25RootDetails,
+  evaluateTB32RootDetails,
+  evaluateTB40RootDetails,
   evaluateTBRootDetails,
   resolveStageCatalog,
 } from "./mechanics";
 import { NozzleGoverningSolver } from "./nozzleGoverning";
 import { getProfile20R60, PROFILES_20R60 } from "./profiles20R60";
 import { PROFILE_25A115 } from "./profiles25A115";
+import { PROFILE_32A115 } from "./profiles32A115";
+import { PROFILE_36A115 } from "./profiles36A115";
+import { PROFILE_50A127 } from "./profiles50A127";
 import {
   computeCombinedRootStressMPa,
   getSerieASectionProperties,
 } from "./sectionProperties";
 import { TurbineSolver } from "./solver";
+import { resolveAnnulusFromArea } from "./stage1d";
 import { SteamProperties } from "./steamProps";
 import { ValveSizing } from "./valveSizing";
 
@@ -187,7 +198,9 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     const resolved20 = resolveStageCatalog({ type: "20R60", size: 20 });
     assert.equal(resolved20.profile20R60?.B1, 13.2);
 
-    assert.equal(FIXATIONS_HG.length, 1);
+    assert.equal(FIXATIONS_HG.length, 2);
+    assert.equal(getFixationHG("HG16").totalHeight, 19);
+    assert.equal(getFixationHG("HG16").neckWidth, 9);
     assert.equal(getFixationHG("HG20").totalHeight, 24);
     assert.throws(() => getFixationHG("HG99"), /Tamanho HG não encontrado/);
 
@@ -218,6 +231,17 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.ok(res.centrifugalForceN > 0);
     assert.ok((res.airfoilRootStressMPa ?? 0) > 0);
     assert.ok((res.neckStressMPa ?? 0) > 0);
+
+    const res16 = evaluateBladeRootStressFromCatalog({
+      dMeanM: 0.5,
+      bladeHeightM: 0.055,
+      rpm: 6000,
+      profileRef: { type: "25A115", size: 25, fixationHG: 16 },
+      rootAxialWidthMm: 16,
+    });
+    assert.ok(res16 && res16.usedCatalog);
+    assert.equal(res16.fixationCode, "HG-16");
+    assert.ok((res16.neckStressMPa ?? 0) > (res.neckStressMPa ?? 0));
   });
 
   it("avalia materiais, propriedades de seção 25A115, forças aero, empuxo, torção e pés HG-20/TB", () => {
@@ -294,5 +318,134 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     });
     assert.equal(tbRoot.fixationCode, "TB25");
     assert.ok(tbRoot.bearingStressMPa > 0 && tbRoot.shearStressMPa > 0);
+
+    const tb25 = evaluateTB25RootDetails({
+      centrifugalForceN: 30000,
+      tb25: FIXATION_TB25_32A115,
+      rootAxialWidthMm: 25,
+    });
+    assert.equal(tb25.fixationCode, "TB25");
+    assert.ok(tb25.neck1StressMPa > 0 && tb25.neck2StressMPa > 0);
+    assert.equal(tb25.governingTensileStressMPa, Math.max(tb25.neck1StressMPa, tb25.neck2StressMPa));
+    assert.ok(tb25.bearingStressMPa > 0 && tb25.shearStressMPa > 0);
+  });
+
+  it("calcula análise modal e Diagrama de Campbell para 25A115", () => {
+    const sec = getSerieASectionProperties("25A115");
+    const campbell = computeCampbellDiagram({
+      stageName: "E1",
+      bladeHeightM: 0.055,
+      dMeanM: 0.6725,
+      nominalRpm: 6000,
+      materialId: "X22CrMoV12-1",
+      tempC: 420,
+      section: sec,
+      nozzleCount: 73,
+    });
+
+    assert.equal(campbell.stageName, "E1");
+    assert.ok(campbell.f1MinStaticHz > 0);
+    assert.ok(campbell.f1MaxStaticHz > campbell.f1MinStaticHz);
+    assert.ok(campbell.f1MinNominalHz > campbell.f1MinStaticHz);
+    assert.equal(campbell.curve.length, 25);
+    assert.equal(campbell.risksAtNominal.length, 14); // 6 EO + 1 NPF x 2 modos
+  });
+
+  it("valida perfil 36A115 e fixação TB32 (catálogo, seção e tensões)", () => {
+    assert.equal(PROFILE_36A115.points.length, 16);
+    assert.equal(PROFILE_36A115.arcs.length, 16);
+    assert.equal(PROFILE_36A115.areaMm2, 348.6);
+
+    const sec36 = getSerieASectionProperties("36A115");
+    assert.ok(sec36.areaMm2 > 300 && sec36.iMaxMm4 > sec36.iMinMm4);
+
+    const tb32 = evaluateTB32RootDetails({
+      centrifugalForceN: 45000,
+      tb32: FIXATION_TB32_36A115,
+      rootAxialWidthMm: 32,
+    });
+    assert.equal(tb32.fixationCode, "TB32");
+    assert.ok(tb32.neck1StressMPa > 0 && tb32.neck2StressMPa > 0);
+    assert.equal(tb32.governingTensileStressMPa, Math.max(tb32.neck1StressMPa, tb32.neck2StressMPa));
+    assert.ok(tb32.bearingStressMPa > 0 && tb32.shearStressMPa > 0);
+
+    const stress = evaluateBladeRootStressFromCatalog({
+      dMeanM: 0.72,
+      bladeHeightM: 0.085,
+      rpm: 6000,
+      profileRef: { type: "36A115", size: 36, fixationTB32: 32 },
+      rootAxialWidthMm: 32,
+    });
+    assert.ok(stress && stress.usedCatalog);
+    assert.equal(stress.airfoilCode, "36A115");
+    assert.equal(stress.fixationCode, "TB32");
+    assert.ok((stress.airfoilRootStressMPa ?? 0) > 0);
+    assert.ok((stress.neckStressMPa ?? 0) > 0);
+  });
+
+  it("valida perfil 50A127 (fechamento R18) e fixação TB40", () => {
+    assert.equal(PROFILE_50A127.points.length, 20);
+    assert.equal(PROFILE_50A127.arcs.length, 19);
+    assert.equal(PROFILE_50A127.closingArcId, "R18");
+
+    const sec50 = getSerieASectionProperties("50A127");
+    assert.ok(sec50.areaMm2 > 400 && sec50.iMaxMm4 > sec50.iMinMm4);
+
+    const tb40 = evaluateTB40RootDetails({
+      centrifugalForceN: 70000,
+      tb40: FIXATION_TB40_50A127,
+      rootAxialWidthMm: 40,
+    });
+    assert.equal(tb40.fixationCode, "TB40");
+    assert.ok(tb40.neck1StressMPa > 0 && tb40.neck2StressMPa > 0);
+    assert.equal(tb40.governingTensileStressMPa, Math.max(tb40.neck1StressMPa, tb40.neck2StressMPa));
+    assert.ok(tb40.bearingStressMPa > 0 && tb40.shearStressMPa > 0);
+
+    const stress = evaluateBladeRootStressFromCatalog({
+      dMeanM: 0.85,
+      bladeHeightM: 0.12,
+      rpm: 6000,
+      profileRef: { type: "50A127", size: 50, fixationTB40: 40 },
+      rootAxialWidthMm: 40,
+    });
+    assert.ok(stress && stress.usedCatalog);
+    assert.equal(stress.airfoilCode, "50A127");
+    assert.equal(stress.fixationCode, "TB40");
+    assert.ok((stress.airfoilRootStressMPa ?? 0) > 0);
+    assert.ok((stress.neckStressMPa ?? 0) > 0);
+  });
+
+  it("valida perfil 32A115 com TB25 e HG-20", () => {
+    assert.equal(PROFILE_32A115.points.length, 16);
+    assert.equal(PROFILE_32A115.arcs.length, 16);
+    assert.equal(PROFILE_32A115.areaMm2, 275.4);
+
+    const sec32 = getSerieASectionProperties("32A115");
+    assert.ok(sec32.areaMm2 > 240 && sec32.iMaxMm4 > sec32.iMinMm4);
+
+    const stressTB25 = evaluateBladeRootStressFromCatalog({
+      dMeanM: 0.65,
+      bladeHeightM: 0.075,
+      rpm: 6000,
+      profileRef: { type: "32A115", size: 32, fixationTB25: 25 },
+      rootAxialWidthMm: 25,
+    });
+    assert.ok(stressTB25 && stressTB25.usedCatalog);
+    assert.equal(stressTB25.airfoilCode, "32A115");
+    assert.equal(stressTB25.fixationCode, "TB25");
+    assert.ok((stressTB25.airfoilRootStressMPa ?? 0) > 0);
+    assert.ok((stressTB25.neckStressMPa ?? 0) > 0);
+  });
+
+  it("resolve geometria anular por diâmetro médio (Dm) e por colar (Dc)", () => {
+    const areaM2 = Math.PI * 0.65 * 0.05; // Dm=0.65m, h=0.05m -> Dc=0.60m
+    const byMean = resolveAnnulusFromArea({ areaM2, diameterM: 0.65, mode: "mean" });
+    assert.ok(Math.abs(byMean.bladeHeightM - 0.05) < 1e-9);
+    assert.ok(Math.abs(byMean.dCollarM - 0.6) < 1e-9);
+
+    const byCollar = resolveAnnulusFromArea({ areaM2, diameterM: 0.6, mode: "collar" });
+    assert.ok(Math.abs(byCollar.bladeHeightM - 0.05) < 1e-9);
+    assert.ok(Math.abs(byCollar.dMeanM - 0.65) < 1e-9);
+    assert.ok(Math.abs(byCollar.dTipM - 0.7) < 1e-9);
   });
 });

@@ -1,0 +1,116 @@
+{
+  "P_in_pa": 4268000,
+  "T_in_k": 723.15,
+  "P_ex_pa": 250000,
+  "m_dot_in_kg_s": 52.3917,
+  "rpm": 6000,
+  "extractions": [],
+  "sections_geometry": [
+    {
+      "d_mean_m": [
+        0.6725,
+        0.5985,
+        0.6085,
+        0.6215,
+        0.6355,
+        0.6545,
+        0.6765
+      ],
+      "reaction": [
+        0.05,
+        0.08,
+        0.1,
+        0.12,
+        0.14,
+        0.16,
+        0.18
+      ],
+      "alpha1_deg": [
+        14.5,
+        15.2,
+        15.6,
+        15.3,
+        17.8,
+        18.8,
+        23.1
+      ],
+      "beta2_deg": [
+        20,
+        20,
+        20.5,
+        21,
+        22,
+        23,
+        26
+      ],
+      "delta_tip_m": [
+        0.00075,
+        0.00075,
+        0.00075,
+        0.0008,
+        0.0008,
+        0.00085,
+        0.00085
+      ],
+      "profile_ref": [
+        {
+          "type": "32A115",
+          "size": 32,
+          "fixationTB25": 25
+        },
+        {
+          "type": "25A115",
+          "size": 25,
+          "fixationHG": 16
+        },
+        {
+          "type": "25A115",
+          "size": 25,
+          "fixationHG": 20
+        },
+        {
+          "type": "32A115",
+          "size": 32,
+          "fixationTB25": 25
+        },
+        {
+          "type": "32A115",
+          "size": 32,
+          "fixationTB25": 25
+        },
+        {
+          "type": "36A115",
+          "size": 36,
+          "fixationTB32": 32
+        },
+        {
+          "type": "50A127",
+          "size": 50,
+          "fixationTB40": 40
+        }
+      ]
+    }
+  ],
+  "e_partial_first_stage": 0.859,
+  "P_chamber_pa": 2258000,
+  "deduct_piston_leakage": true,
+  "power_train": {
+    "bearing_loss_kw": 109,
+    "auxiliary_loss_kw": 0,
+    "gearbox_efficiency": 0.987511888,
+    "generator_efficiency": 0.957,
+    "safety_margin_pct": 2.05,
+    "shaft_limit_kw": 48114
+  },
+  "balance_pistons": [
+    {
+      "name": "AK1",
+      "d_piston_m": 0.336,
+      "d_shaft_m": 0.207,
+      "n_teeth": 62,
+      "radial_clearance_m": 0.00039,
+      "P_high_pa": 2258000,
+      "P_low_pa": 250000
+    }
+  ]
+}

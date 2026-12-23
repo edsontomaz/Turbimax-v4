@@ -45,17 +45,23 @@ export type StageProfileRef =
   | { type: "TB"; size: number }
   | { type: "20R60"; size: number }
   | { type: "20A115"; size: number; fixationHG: 20 }
-  | { type: "25A115"; size: number; fixationHG: 20 }
-  | { type: "32A115"; size: number; fixationHG: 20 };
+  | { type: "25A115"; size: number; fixationHG: 16 | 20 }
+  | { type: "32A115"; size: number; fixationHG?: 20; fixationTB25?: 25 }
+  | { type: "36A115"; size: number; fixationTB32: 32 }
+  | { type: "50A127"; size: number; fixationTB40: 40 };
+
+export type DiameterRefMode = "mean" | "collar";
 
 export interface SectionGeometryIn {
   d_mean_m: number[];
   reaction: number[];
+  /** Referência dos diâmetros informados em d_mean_m: "mean" (Dm, padrão) ou "collar" (Dc) */
+  diameter_mode?: DiameterRefMode;
   alpha1_deg?: number[] | null;
   beta2_deg?: number[] | null;
   delta_tip_m?: number[] | null;
   profile_ref?: (StageProfileRef | null)[] | null;
-  /** Largura axial da ranhura/raiz no disco [mm] — opcional (fallback: 20 mm do HG-20) */
+  /** Largura axial da ranhura/raiz no disco [mm] — opcional (fallback: largura do pé) */
   root_axial_width_mm?: (number | null)[] | null;
 }
 
@@ -94,6 +100,8 @@ export interface StageSummaryOut {
   section: number;
   stage_global: number;
   d_mean_m: number;
+  d_collar_m?: number;
+  diameter_mode?: DiameterRefMode;
   l1_mm: number;
   l2_mm: number;
   u_m_s: number;

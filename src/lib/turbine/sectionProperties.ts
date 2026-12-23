@@ -4,8 +4,11 @@ import {
   type ProfileArc,
   type ProfilePoint,
 } from "./profiles25A115";
+import { PROFILE_32A115, type Profile32A115Spec } from "./profiles32A115";
+import { PROFILE_36A115, type Profile36A115Spec } from "./profiles36A115";
+import { PROFILE_50A127, type AirfoilProfile50A127Spec } from "./profiles50A127";
 
-export type SerieACode = "20A115" | "25A115" | "32A115";
+export type SerieACode = "20A115" | "25A115" | "32A115" | "36A115" | "50A127";
 
 export interface SectionProperties {
   areaMm2: number;
@@ -21,8 +24,16 @@ export interface SectionProperties {
   wMaxMm3: number;
 }
 
-const SERIE_A: Partial<Record<SerieACode, Profile25A115Spec>> = {
+const SERIE_A: Partial<
+  Record<
+    SerieACode,
+    Profile25A115Spec | Profile32A115Spec | Profile36A115Spec | AirfoilProfile50A127Spec
+  >
+> = {
   "25A115": PROFILE_25A115,
+  "32A115": PROFILE_32A115,
+  "36A115": PROFILE_36A115,
+  "50A127": PROFILE_50A127,
 };
 
 function discretizeArc(
@@ -123,12 +134,13 @@ export function getSerieASectionProperties(code: SerieACode): SectionProperties 
   if (!profile) {
     throw new Error(`Perfil Série A ainda não cadastrado para propriedades de seção: ${code}`);
   }
-  const r16 = profile.arcs.find((a) => a.id === "R16");
+  const closingArcId = "closingArcId" in profile ? profile.closingArcId : "R16";
+  const closingArc = profile.arcs.find((a) => a.id === closingArcId);
   const basePts = profile.points.map((p) => ({ x: p.x, y: p.y }));
-  if (r16 && profile.points.length >= 2) {
+  if (closingArc && profile.points.length >= 2) {
     const q = profile.points[profile.points.length - 1];
     const a = profile.points[0];
-    basePts.push(...discretizeArc(q, a, r16, 36));
+    basePts.push(...discretizeArc(q, a, closingArc, 36));
   }
   return computePolygonSectionProperties(basePts);
 }
