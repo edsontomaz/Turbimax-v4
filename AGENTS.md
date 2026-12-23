@@ -3,6 +3,8 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-23 — Simplificação do rótulo de unidade ao lado do campo de diâmetro para `mm` em `src/components/turbimax/GeometryEditor.tsx` (mantendo tooltip dinâmico `Dc`/`Dm`) — workspace local — `npx tsc --noEmit` (0 erros)
+
 - 2026-12-23 — Ajuste do rótulo de unidade no campo de diâmetro para `Dc mm` / `Dm mm` em `src/components/turbimax/GeometryEditor.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
 
 - 2026-12-23 — Adição da coluna `Hd (mm)` (altura útil da palheta `Dm - Dc`) na planilha de estágios em `src/components/turbimax/Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)

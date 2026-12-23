@@ -338,9 +338,7 @@ export function GeometryEditor({ req, onChange }: Props) {
                                 : "Diâmetro médio Dm (mm)"
                             }
                           />
-                          <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                            {sec.diameter_mode === "collar" ? "Dc mm" : "Dm mm"}
-                          </span>
+                          <span className="text-[10px] text-gray-500 dark:text-gray-400">mm</span>
                           <input
                             type="number"
                             step="0.01"
