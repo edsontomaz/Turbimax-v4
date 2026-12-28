@@ -3,6 +3,7 @@ import withBundleAnalyzer from "@next/bundle-analyzer";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     output: "standalone",
+    allowedDevOrigins: ["10.67.4.83"],
     cacheComponents: true,
     reactStrictMode: true,
     poweredByHeader: false,
