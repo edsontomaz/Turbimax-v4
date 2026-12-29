@@ -3,6 +3,12 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-29 — Ajuda de cálculo nos cinco indicadores e dois cartões mecânicos com CalculationHelp — workspace local — renderização React e git diff --check OK, tsc com erros fora dos arquivos alterados
+
+- 2026-12-29 — Desativação do cache persistente do Turbopack em desenvolvimento em next.config.mjs — workspace local — sem panic no teste, HTTP 500 por módulos @weg-react-ui ausentes, versão offline HTTP 200 em /
+
+- 2026-12-29 — Restauração offline do Next.js 16.2.1 e de arquivos ausentes das dependências pelo cache npm com Node.js 22.19.0 — workspace local — next --version, next dev --help, carregamento do SWC e HTTP 200 em /api/health do pacote offline
+
 - 2026-12-28 — Adição de `allowedDevOrigins: ["10.67.4.83"]` em `next.config.mjs` para liberar acesso em rede local no `next dev` — workspace local — revisão direta
 
 - 2026-12-23 — Simplificação do rótulo de unidade ao lado do campo de diâmetro para `mm` em `src/components/turbimax/GeometryEditor.tsx` (mantendo tooltip dinâmico `Dc`/`Dm`) — workspace local — `npx tsc --noEmit` (0 erros)

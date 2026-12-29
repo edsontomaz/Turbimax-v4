@@ -1,5 +1,7 @@
 "use client";
 
+import { CalculationHelp } from "./CalculationHelp";
+
 import type { SafetyEvaluation, SafetyStatus } from "@/lib/turbine/materials";
 import type { AxialThrustResult, ShaftTorsionResult } from "@/lib/turbine/mechanics";
 
@@ -44,7 +46,7 @@ export function MechanicalSummaryBar({
         <div className="rounded-[3px] border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] p-3 text-xs">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
-              Empuxo Axial Líquido (Estágios + Pistões)
+              <CalculationHelp label="Empuxo Axial Líquido (Estágios + Pistões)" text={`Estágios (${fmtKn(axialThrust.stagesAxialThrustN)}) + pistões (${fmtKn(axialThrust.balancePistonForceN)}) = ${fmtKn(axialThrust.netThrustN)}. A utilização é o módulo da carga líquida dividido pela capacidade do mancal, em porcentagem.`} />
             </span>
             {thrustStatus && (
               <span
@@ -114,7 +116,7 @@ export function MechanicalSummaryBar({
         <div className="rounded-[3px] border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] p-3 text-xs">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
-              Torção do Eixo
+              <CalculationHelp label="Torção do Eixo" text="Torque = potência interna ÷ velocidade angular. A tensão nominal é o torque dividido pelo módulo de resistência polar do eixo. A tensão máxima inclui o fator de concentração Kₜ." />
             </span>
             {shaftSafety && (
               <span

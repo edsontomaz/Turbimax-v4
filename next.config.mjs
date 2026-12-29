@@ -30,6 +30,7 @@ const nextConfig = {
         "@weg-react-ui/typography",
     ],
     experimental: {
+        turbopackFileSystemCacheForDev: false,
         optimizePackageImports: [
             "@weg-react-ui/buttons",
             "@weg-react-ui/config",

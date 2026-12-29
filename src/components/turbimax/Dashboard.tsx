@@ -1,5 +1,7 @@
 "use client";
 
+import { CalculationHelp } from "./CalculationHelp";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -381,7 +383,7 @@ export function TurbimaxDashboard() {
             <div className="bg-gray-200 dark:bg-[#303842] border border-gray-300 dark:border-[#303842] rounded-[3px] grid grid-cols-2 md:grid-cols-5 gap-px overflow-hidden">
               <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                  Potência Interna 1D
+                  <CalculationHelp label="Potência Interna 1D" text="Soma das potências dos estágios de todas as seções, convertida de kW para MW. A potência nos bornes considera as perdas e margens configuradas." />
                 </div>
                 <div className="text-base font-bold tabular-nums text-[#0f4c81] dark:text-blue-400">
                   {data.total_power_mw.toFixed(2)} MW
@@ -394,7 +396,7 @@ export function TurbimaxDashboard() {
               </div>
               <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                  Exaustão (T / x)
+                  <CalculationHelp label="Exaustão (T / x)" text="O estado na saída do último estágio fornece a temperatura em °C e a fração de vapor em massa (x). Para vapor superaquecido, x não se aplica." />
                 </div>
                 <div className="text-base font-bold tabular-nums">
                   {data.exhaust_T_c.toFixed(1)} °C
@@ -405,7 +407,7 @@ export function TurbimaxDashboard() {
               </div>
               <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                  Empuxo Axial
+                  <CalculationHelp label="Empuxo Axial" text="O empuxo bruto soma as forças de pressão e de variação da velocidade axial do vapor nos estágios. Desconta-se o alívio dos pistões. O sinal negativo indica inversão do sentido da carga." />
                 </div>
                 <div className="text-base font-bold tabular-nums">
                   {(data.residual_axial_thrust_kn ?? data.total_axial_thrust_kn).toFixed(1)} kN
@@ -416,7 +418,7 @@ export function TurbimaxDashboard() {
               </div>
               <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                  Tensão Máx. Raiz
+                  <CalculationHelp label="Tensão Máx. Raiz" text="Maior tensão centrífuga entre os estágios. O cálculo usa a densidade do material, a rotação ao quadrado, a área anular e a razão entre as áreas da ponta e da raiz." />
                 </div>
                 <div
                   className={`text-base font-bold tabular-nums ${
@@ -429,7 +431,7 @@ export function TurbimaxDashboard() {
               </div>
               <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                  Balanço de Energia
+                  <CalculationHelp label="Balanço de Energia" text="Maior erro percentual entre as seções. Em cada seção, divide-se a diferença absoluta entre a soma das potências dos estágios e a potência do balanço de entalpia pelo módulo desta última e multiplica-se por 100." />
                 </div>
                 <div className="text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                   {data.max_energy_balance_error_pct.toFixed(4)}%
