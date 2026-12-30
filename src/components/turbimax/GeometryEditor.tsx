@@ -1,7 +1,12 @@
 "use client";
 
 import { type CatalogSnapshot, FIXATIONS_TB, PROFILES_20R60 } from "@/lib/turbine";
-import type { DiameterRefMode, FullTurbineRequest, StageProfileRef } from "@/types/turbine";
+import type {
+  DiameterRefMode,
+  FullTurbineRequest,
+  StageCascadeIn,
+  StageProfileRef,
+} from "@/types/turbine";
 
 import { PlusIcon, TrashIcon } from "./Icons";
 
@@ -211,6 +216,30 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
       return {
         ...sec,
         root_axial_width_mm: nextWidths,
+      };
+    });
+    onChange({ ...req, sections_geometry: next });
+  }
+
+  function handleCascadeChange(
+    secIdx: number,
+    stIdx: number,
+    field: keyof StageCascadeIn,
+    raw: string
+  ) {
+    const next = req.sections_geometry.map((sec, i) => {
+      if (i !== secIdx) return sec;
+      const nextCascade: (StageCascadeIn | null)[] = Array.from(
+        { length: sec.d_mean_m.length },
+        (_, j) => (sec.cascade?.[j] ? { ...sec.cascade[j] } : null)
+      );
+      const cur: StageCascadeIn = { ...(nextCascade[stIdx] ?? {}) };
+      cur[field] = raw === "" ? null : Number(raw);
+      const hasAny = Object.values(cur).some((v) => v != null && !Number.isNaN(v));
+      nextCascade[stIdx] = hasAny ? cur : null;
+      return {
+        ...sec,
+        cascade: nextCascade,
       };
     });
     onChange({ ...req, sections_geometry: next });
@@ -459,6 +488,123 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                             <span className="text-neutral-muted">mm</span>
                           </div>
                         )}
+                        <details className="pl-7 text-[10px]">
+                          <summary className="cursor-pointer text-neutral-muted hover:text-primary select-none">
+                            Cascata (opcional)
+                            {sec.cascade?.[stIdx] ? " • ativo" : ""}
+                          </summary>
+                          <div className="mt-1 grid grid-cols-3 gap-1 rounded-xs border border-border bg-surface p-1.5">
+                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
+                              b (mm)
+                              <input
+                                type="number"
+                                step="1"
+                                min="1"
+                                placeholder="35"
+                                value={sec.cascade?.[stIdx]?.chord_axial_mm ?? ""}
+                                onChange={(e) =>
+                                  handleCascadeChange(sIdx, stIdx, "chord_axial_mm", e.target.value)
+                                }
+                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
+                                title="Corda axial b (mm)"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
+                              Z₁ (est.)
+                              <input
+                                type="number"
+                                step="1"
+                                min="1"
+                                placeholder="—"
+                                value={sec.cascade?.[stIdx]?.blade_count_nozzle ?? ""}
+                                onChange={(e) =>
+                                  handleCascadeChange(
+                                    sIdx,
+                                    stIdx,
+                                    "blade_count_nozzle",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
+                                title="Número de palhetas fixas (estator) Z1"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
+                              Z₂ (rot.)
+                              <input
+                                type="number"
+                                step="1"
+                                min="1"
+                                placeholder="—"
+                                value={sec.cascade?.[stIdx]?.blade_count_rotor ?? ""}
+                                onChange={(e) =>
+                                  handleCascadeChange(
+                                    sIdx,
+                                    stIdx,
+                                    "blade_count_rotor",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
+                                title="Número de palhetas móveis (rotor) Z2"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
+                              O (mm)
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0.5"
+                                placeholder="—"
+                                value={sec.cascade?.[stIdx]?.throat_mm ?? ""}
+                                onChange={(e) =>
+                                  handleCascadeChange(sIdx, stIdx, "throat_mm", e.target.value)
+                                }
+                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
+                                title="Garganta O (mm) — calcula sin(α1)≈O/t1 e sin(β2)≈O/t2"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
+                              Δ_kr (mm)
+                              <input
+                                type="number"
+                                step="0.1"
+                                min="0.1"
+                                placeholder="—"
+                                value={sec.cascade?.[stIdx]?.trailing_edge_mm ?? ""}
+                                onChange={(e) =>
+                                  handleCascadeChange(
+                                    sIdx,
+                                    stIdx,
+                                    "trailing_edge_mm",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
+                                title="Espessura do bordo de fuga Δ_kr (mm)"
+                              />
+                            </label>
+                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
+                              β₁sk (°)
+                              <input
+                                type="number"
+                                step="1"
+                                placeholder="—"
+                                value={sec.cascade?.[stIdx]?.inlet_blade_angle_deg ?? ""}
+                                onChange={(e) =>
+                                  handleCascadeChange(
+                                    sIdx,
+                                    stIdx,
+                                    "inlet_blade_angle_deg",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
+                                title="Ângulo construtivo de entrada β_1sk (°)"
+                              />
+                            </label>
+                          </div>
+                        </details>
                       </div>
                     );
                   })}

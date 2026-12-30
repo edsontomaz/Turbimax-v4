@@ -12,6 +12,7 @@ import { FIXATION_TB25_32A115 } from "./fixationsTB25";
 import { FIXATION_TB32_36A115 } from "./fixationsTB32";
 import { FIXATION_TB40_50A127 } from "./fixationsTB40";
 import { pSat, tSat } from "./iapwsIf97";
+import { StageLosses } from "./losses";
 import { evaluateSafetyFactor, interpolateMaterialAtTemp } from "./materials";
 import {
   computeNetAxialThrust,
@@ -27,6 +28,7 @@ import {
 } from "./mechanics";
 import { NozzleGoverningSolver } from "./nozzleGoverning";
 import { generatePreliminaryDesign } from "./preliminaryDesign";
+import { computeRadialEquilibrium } from "./radialEquilibrium";
 import { getProfile20R60, PROFILES_20R60 } from "./profiles20R60";
 import { PROFILE_25A115 } from "./profiles25A115";
 import { PROFILE_32A115 } from "./profiles32A115";
@@ -37,7 +39,7 @@ import {
   getSerieASectionProperties,
 } from "./sectionProperties";
 import { TurbineSolver } from "./solver";
-import { resolveAnnulusFromArea } from "./stage1d";
+import { computeCascadeDerivedParams, resolveAnnulusFromArea } from "./stage1d";
 import { SteamProperties } from "./steamProps";
 import { ValveSizing } from "./valveSizing";
 
@@ -520,5 +522,93 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
       highStressTaper.summary.maxEstimatedStressMPa <
         highStressFull.summary.maxEstimatedStressMPa
     );
+  });
+
+  it("calcula α1 via O1/t1, perda de bordo de fuga ζ_kr e mantém retrocompatibilidade sem cascata", () => {
+    const derived = computeCascadeDerivedParams({
+      d_mean_m: 0.7,
+      blade_height_m: 0.08,
+      cascade: {
+        chord_axial_mm: 40,
+        blade_count_nozzle: 60,
+        throat_mm: 9.0,
+        trailing_edge_mm: 0.9,
+      },
+    });
+    const expectedPitchMm = (Math.PI * 700) / 60;
+    const expectedAlpha1 = (Math.asin(9.0 / expectedPitchMm) * 180) / Math.PI;
+    assert.ok(derived.effective_alpha1_deg !== null);
+    assert.ok(Math.abs(derived.effective_alpha1_deg! - expectedAlpha1) < 1e-6);
+    assert.ok(Math.abs((derived.relative_trailing_edge ?? 0) - 0.1) < 1e-6);
+
+    const lossThin = StageLosses.cascade_loss_breakdown({
+      zeta_profile: 0.035,
+      chord_b: 0.04,
+      blade_height_l: 0.08,
+      throat_o: 0.009,
+      trailing_edge_m: 0.0005,
+    });
+    const lossThick = StageLosses.cascade_loss_breakdown({
+      zeta_profile: 0.035,
+      chord_b: 0.04,
+      blade_height_l: 0.08,
+      throat_o: 0.009,
+      trailing_edge_m: 0.0015,
+    });
+    assert.ok(lossThick.zeta_trailing_edge > lossThin.zeta_trailing_edge);
+    assert.ok(lossThick.velocity_coeff < lossThin.velocity_coeff);
+
+    // Retrocompatibilidade: sem campos de cascata, resultado idêntico ao solver sem section_cascade
+    const base = TurbineSolver.solve_full_turbine({
+      P_in: 42e5,
+      T_in: 440 + 273.15,
+      P_ex: 1.5e5,
+      m_dot_in: 18,
+      extractions: [],
+      rpm: 6000,
+      section_diameters: [[0.65, 0.68, 0.72]],
+      section_reactions: [[0.1, 0.15, 0.2]],
+    });
+    const withEmptyCascade = TurbineSolver.solve_full_turbine({
+      P_in: 42e5,
+      T_in: 440 + 273.15,
+      P_ex: 1.5e5,
+      m_dot_in: 18,
+      extractions: [],
+      rpm: 6000,
+      section_diameters: [[0.65, 0.68, 0.72]],
+      section_reactions: [[0.1, 0.15, 0.2]],
+      section_cascade: [[null, null, null]],
+    });
+    assert.equal(base.total_power_mw, withEmptyCascade.total_power_mw);
+  });
+
+  it("avalia equilíbrio radial (vórtice livre) em 3 planos e alerta reação negativa na raiz", () => {
+    const eq = computeRadialEquilibrium({
+      d_mean_m: 0.8,
+      blade_height_m: 0.28, // l2/Dm = 0.35 > 0.25
+      rpm: 3600,
+      reaction_mean: 0.25,
+      c1_m_s: 420,
+      alpha1_deg: 16,
+      w2_m_s: 360,
+      beta2_deg: 24,
+      sound_speed_1_m_s: 450,
+    });
+
+    // Vórtice livre: c1u * r = const
+    const c1uR_root = eq.root.c1u_m_s * eq.root.radius_m;
+    const c1uR_mean = eq.mean.c1u_m_s * eq.mean.radius_m;
+    const c1uR_tip = eq.tip.c1u_m_s * eq.tip.radius_m;
+    assert.ok(Math.abs(c1uR_root - c1uR_mean) < 1e-6);
+    assert.ok(Math.abs(c1uR_tip - c1uR_mean) < 1e-6);
+
+    // Monotonicidade de reação: ρ_raiz < ρ_médio < ρ_ponta
+    assert.ok(eq.root.reaction < eq.mean.reaction);
+    assert.ok(eq.mean.reaction < eq.tip.reaction);
+
+    // Com ρ_m = 0.25 e l/Dm = 0.35, rm/rk = 0.4/0.26 = 1.538 => ρ_raiz < 0
+    assert.ok(eq.root.reaction < 0);
+    assert.ok(eq.warnings.some((w) => w.includes("Reação negativa na raiz")));
   });
 });

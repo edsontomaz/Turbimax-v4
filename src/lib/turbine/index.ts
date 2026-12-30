@@ -26,3 +26,4 @@ export * from "./sectionProperties";
 export * from "./campbell";
 export * from "./catalogRegistry";
 export * from "./preliminaryDesign";
+export * from "./radialEquilibrium";

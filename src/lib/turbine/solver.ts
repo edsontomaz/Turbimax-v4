@@ -1,6 +1,12 @@
 import { CycleBalance, CycleBalanceResult, Extraction } from "./cycleBalance";
 import { StageLosses } from "./losses";
-import { type DiameterRefMode, Stage1DSolver, StageOutput } from "./stage1d";
+import {
+  type DiameterRefMode,
+  type StageCascadeIn,
+  hasCascadeParams,
+  Stage1DSolver,
+  StageOutput,
+} from "./stage1d";
 import { SteamProperties, SteamState } from "./steamProps";
 
 export interface SectionChannelConfig {
@@ -18,6 +24,7 @@ export interface SectionChannelConfig {
   delta_tip_list?: number[] | null;
   d_shaft_seal_list?: number[] | null;
   delta_diaphragm_list?: number[] | null;
+  cascade_list?: (StageCascadeIn | null)[] | null;
   chord_nozzle_m?: number;
   chord_rotor_m?: number;
   zeta_profile_nozzle?: number;
@@ -115,6 +122,8 @@ export class MultiStageSolver {
       const delta_tip_i = cfg.delta_tip_list ? cfg.delta_tip_list[idx] : 0.0006;
       const d_seal_i = cfg.d_shaft_seal_list ? cfg.d_shaft_seal_list[idx] : 0.0;
       const delta_diaph_i = cfg.delta_diaphragm_list ? cfg.delta_diaphragm_list[idx] : 0.0;
+      const cascade_i = cfg.cascade_list ? (cfg.cascade_list[idx] ?? null) : null;
+      const useCascadeBreakdown = hasCascadeParams(cascade_i);
       const stage_m_dot = idx === 0 ? cfg.mass_flow : m_after;
 
       let p_stage_out: number;
@@ -158,9 +167,53 @@ export class MultiStageSolver {
           delta_tip: delta_tip_i,
           d_shaft_seal: d_seal_i,
           delta_diaphragm: delta_diaph_i,
+          cascade: cascade_i,
         });
-        phi_est = StageLosses.cascade_velocity_coeff(zeta_nozzle, chord_nozzle, res.l1_mm / 1000.0);
-        psi_est = StageLosses.cascade_velocity_coeff(zeta_rotor, chord_rotor, res.l2_mm / 1000.0);
+        if (useCascadeBreakdown && cascade_i) {
+          const chord_i =
+            cascade_i.chord_axial_mm && cascade_i.chord_axial_mm > 0
+              ? cascade_i.chord_axial_mm / 1000.0
+              : null;
+          const throat_m =
+            cascade_i.throat_mm && cascade_i.throat_mm > 0
+              ? cascade_i.throat_mm / 1000.0
+              : null;
+          const te_m =
+            cascade_i.trailing_edge_mm && cascade_i.trailing_edge_mm > 0
+              ? cascade_i.trailing_edge_mm / 1000.0
+              : null;
+          const pitch_nozzle_m = res.cascade_derived?.pitch_nozzle_mm
+            ? res.cascade_derived.pitch_nozzle_mm / 1000.0
+            : null;
+          const pitch_rotor_m = res.cascade_derived?.pitch_rotor_mm
+            ? res.cascade_derived.pitch_rotor_mm / 1000.0
+            : null;
+
+          phi_est = StageLosses.cascade_loss_breakdown({
+            zeta_profile: zeta_nozzle,
+            chord_b: chord_i ?? chord_nozzle,
+            blade_height_l: res.l1_mm / 1000.0,
+            pitch_t: pitch_nozzle_m,
+            throat_o: throat_m,
+            trailing_edge_m: te_m,
+            mach: res.mach1,
+          }).velocity_coeff;
+
+          psi_est = StageLosses.cascade_loss_breakdown({
+            zeta_profile: zeta_rotor,
+            chord_b: chord_i ?? chord_rotor,
+            blade_height_l: res.l2_mm / 1000.0,
+            pitch_t: pitch_rotor_m,
+            throat_o: throat_m,
+            trailing_edge_m: te_m,
+            mach: res.mach2,
+            inlet_blade_angle_deg: cascade_i.inlet_blade_angle_deg ?? null,
+            inlet_flow_angle_deg: res.beta1_deg,
+          }).velocity_coeff;
+        } else {
+          phi_est = StageLosses.cascade_velocity_coeff(zeta_nozzle, chord_nozzle, res.l1_mm / 1000.0);
+          psi_est = StageLosses.cascade_velocity_coeff(zeta_rotor, chord_rotor, res.l2_mm / 1000.0);
+        }
       }
 
       stages_out.push(res);
@@ -246,6 +299,7 @@ export class TurbineSolver {
     section_delta_tip_m?: (number[] | null | undefined)[];
     section_d_shaft_seal_m?: (number[] | null | undefined)[];
     section_delta_diaphragm_m?: (number[] | null | undefined)[];
+    section_cascade?: ((StageCascadeIn | null)[] | null | undefined)[];
     P_chamber_pa?: number | null;
     first_stage_bypass_kg_s?: number;
     section_leakage_kg_s?: number[];
@@ -301,6 +355,7 @@ export class TurbineSolver {
         delta_tip_list: params.section_delta_tip_m?.[sec_idx] ?? null,
         d_shaft_seal_list: params.section_d_shaft_seal_m?.[sec_idx] ?? null,
         delta_diaphragm_list: params.section_delta_diaphragm_m?.[sec_idx] ?? null,
+        cascade_list: params.section_cascade?.[sec_idx] ?? null,
         e_partial_first: sec_idx === 0 ? e_part_first : 1.0,
         c0_inlet: 50.0,
       });

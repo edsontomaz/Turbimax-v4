@@ -922,6 +922,108 @@ export function TurbimaxDashboard() {
                           )}
                         </div>
                       )}
+                      {currentStageObj?.radialEquilibrium && (
+                        <div className="rounded-xs border border-border bg-surface p-3 text-xs">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">
+                              Equilíbrio Radial — Vórtice Livre (l₂/Dm ={" "}
+                              {currentStageObj.radialEquilibrium.l_over_dm.toFixed(3)} · Δβ₁ ={" "}
+                              {currentStageObj.radialEquilibrium.twistAngleDeg.toFixed(1)}°)
+                            </span>
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                currentStageObj.radialEquilibrium.root.reaction < 0
+                                  ? "bg-[#fee2e2] text-[#991b1b] dark:bg-[#EF444426] dark:text-[#f87171]"
+                                  : currentStageObj.radialEquilibrium.warnings.length > 0
+                                    ? "bg-[#fef3c7] text-[#92400e] dark:bg-[#f59e0b26] dark:text-[#fbbf24]"
+                                    : "bg-[#def7ec] text-[#03543f] dark:bg-[#22C55E26] dark:text-[#4ade80]"
+                              }`}
+                            >
+                              {currentStageObj.radialEquilibrium.root.reaction < 0
+                                ? "Reação Negativa na Raiz"
+                                : currentStageObj.radialEquilibrium.warnings.length > 0
+                                  ? "Atenção"
+                                  : "OK"}
+                            </span>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-[11px] tabular-nums">
+                              <thead>
+                                <tr className="border-b border-border text-neutral-muted">
+                                  <th className="py-1 px-2 text-left font-medium">Plano</th>
+                                  <th className="py-1 px-2 text-right font-medium">r (mm)</th>
+                                  <th className="py-1 px-2 text-right font-medium">ρ (%)</th>
+                                  <th className="py-1 px-2 text-right font-medium">u (m/s)</th>
+                                  <th className="py-1 px-2 text-right font-medium">α₁ (°)</th>
+                                  <th className="py-1 px-2 text-right font-medium">β₁ (°)</th>
+                                  <th className="py-1 px-2 text-right font-medium">β₂ (°)</th>
+                                  <th className="py-1 px-2 text-right font-medium">M₁</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border">
+                                {[
+                                  { label: "Raiz", pt: currentStageObj.radialEquilibrium.root },
+                                  { label: "Médio", pt: currentStageObj.radialEquilibrium.mean },
+                                  { label: "Ponta", pt: currentStageObj.radialEquilibrium.tip },
+                                ].map(({ label, pt }) => (
+                                  <tr
+                                    key={label}
+                                    className={
+                                      label === "Raiz" && pt.reaction < 0
+                                        ? "bg-[#fee2e2]/40 dark:bg-[#EF444426]/40"
+                                        : ""
+                                    }
+                                  >
+                                    <td className="py-1 px-2 font-medium text-foreground">
+                                      {label}
+                                    </td>
+                                    <td className="py-1 px-2 text-right text-neutral">
+                                      {(pt.radius_m * 1000).toFixed(1)}
+                                    </td>
+                                    <td
+                                      className={`py-1 px-2 text-right font-semibold ${
+                                        pt.reaction < 0
+                                          ? "text-[#991b1b] dark:text-[#f87171]"
+                                          : "text-foreground"
+                                      }`}
+                                    >
+                                      {(pt.reaction * 100).toFixed(1)}%
+                                    </td>
+                                    <td className="py-1 px-2 text-right text-neutral">
+                                      {pt.u_m_s.toFixed(1)}
+                                    </td>
+                                    <td className="py-1 px-2 text-right text-neutral">
+                                      {pt.alpha1_deg.toFixed(1)}
+                                    </td>
+                                    <td className="py-1 px-2 text-right text-neutral">
+                                      {pt.beta1_deg.toFixed(1)}
+                                    </td>
+                                    <td className="py-1 px-2 text-right text-neutral">
+                                      {pt.beta2_deg.toFixed(1)}
+                                    </td>
+                                    <td
+                                      className={`py-1 px-2 text-right ${
+                                        pt.mach1 > 1.0
+                                          ? "font-semibold text-[#92400e] dark:text-[#fbbf24]"
+                                          : "text-neutral"
+                                      }`}
+                                    >
+                                      {pt.mach1.toFixed(2)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                          {currentStageObj.radialEquilibrium.warnings.length > 0 && (
+                            <ul className="mt-2 space-y-0.5 text-[10px] text-neutral-muted">
+                              {currentStageObj.radialEquilibrium.warnings.map((w, idx) => (
+                                <li key={idx}>• {w}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
                       {campbellData && (
                         <CampbellChart
                           data={campbellData}

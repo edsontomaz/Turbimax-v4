@@ -1,3 +1,33 @@
+export interface CascadeLossBreakdownInput {
+  zeta_profile: number;
+  chord_b: number;
+  blade_height_l: number;
+  c_end?: number;
+  /** Passo t [m] (opcional) */
+  pitch_t?: number | null;
+  /** Garganta O [m] (opcional) */
+  throat_o?: number | null;
+  /** Espessura do bordo de fuga Δ_kr [m] (opcional) */
+  trailing_edge_m?: number | null;
+  /** Número de Mach na saída da cascata (opcional) */
+  mach?: number | null;
+  /** Ângulo construtivo de entrada β_1sk [deg] (opcional) */
+  inlet_blade_angle_deg?: number | null;
+  /** Ângulo real do escoamento na entrada β_1 [deg] (opcional) */
+  inlet_flow_angle_deg?: number | null;
+}
+
+export interface CascadeLossBreakdown {
+  zeta_friction: number;
+  zeta_trailing_edge: number;
+  zeta_wave: number;
+  zeta_incidence: number;
+  zeta_profile_total: number;
+  zeta_secondary: number;
+  zeta_total: number;
+  velocity_coeff: number;
+}
+
 export class StageLosses {
   static cascade_velocity_coeff(
     zeta_profile: number,
@@ -8,6 +38,60 @@ export class StageLosses {
     const zeta_end = c_end * (chord_b / Math.max(blade_height_l, 1e-4));
     const zeta_total = Math.min(zeta_profile + zeta_end, 0.35);
     return Math.sqrt(1.0 - zeta_total);
+  }
+
+  /**
+   * Decomposição detalhada de perdas em cascata:
+   * ζ = ζ_pr + ζ_konc, com ζ_pr = ζ_tr + ζ_kr + ζ_voln + ζ_inc.
+   * Quando os campos geométricos opcionais são omitidos, reduz-se à formulação clássica.
+   */
+  static cascade_loss_breakdown(inp: CascadeLossBreakdownInput): CascadeLossBreakdown {
+    const c_end = inp.c_end ?? 0.015;
+    const zeta_friction = Math.max(inp.zeta_profile, 0.0);
+
+    // Perda de bordo de fuga: ζ_kr ≈ 0.18 * (Δ_kr / O)
+    const zeta_trailing_edge =
+      inp.trailing_edge_m && inp.trailing_edge_m > 0 && inp.throat_o && inp.throat_o > 0
+        ? Math.min(0.18 * (inp.trailing_edge_m / inp.throat_o), 0.12)
+        : 0.0;
+
+    // Correção simplificada de perda por onda quando M > 1.0
+    const zeta_wave =
+      inp.mach != null && inp.mach > 1.0
+        ? Math.min(0.08 * Math.pow(inp.mach - 1.0, 2), 0.12)
+        : 0.0;
+
+    // Perda de incidência quando β_1sk e β_1 são informados
+    const zeta_incidence =
+      inp.inlet_blade_angle_deg != null && inp.inlet_flow_angle_deg != null
+        ? Math.min(
+            0.00015 * Math.pow(inp.inlet_flow_angle_deg - inp.inlet_blade_angle_deg, 2),
+            0.08
+          )
+        : 0.0;
+
+    const zeta_profile_total =
+      zeta_friction + zeta_trailing_edge + zeta_wave + zeta_incidence;
+
+    // Perda secundária/extremidade sensível a l/b e t/b
+    const rel_height = Math.max(inp.blade_height_l, 1e-4) / Math.max(inp.chord_b, 1e-4);
+    const rel_pitch =
+      inp.pitch_t && inp.pitch_t > 0 ? inp.pitch_t / Math.max(inp.chord_b, 1e-4) : null;
+    const pitch_factor =
+      rel_pitch !== null ? 1.0 + 0.15 * Math.abs(rel_pitch - 0.75) : 1.0;
+    const zeta_secondary = (c_end / rel_height) * pitch_factor;
+
+    const zeta_total = Math.min(zeta_profile_total + zeta_secondary, 0.35);
+    return {
+      zeta_friction,
+      zeta_trailing_edge,
+      zeta_wave,
+      zeta_incidence,
+      zeta_profile_total,
+      zeta_secondary,
+      zeta_total,
+      velocity_coeff: Math.sqrt(1.0 - zeta_total),
+    };
   }
 
   static tip_leakage_loss(

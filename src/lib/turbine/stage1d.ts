@@ -43,6 +43,105 @@ export function resolveAnnulusFromArea(params: {
   };
 }
 
+export interface StageCascadeIn {
+  /** Corda axial b [mm] */
+  chord_axial_mm?: number | null;
+  /** Número de palhetas fixas (estator) Z1 */
+  blade_count_nozzle?: number | null;
+  /** Número de palhetas móveis (rotor) Z2 */
+  blade_count_rotor?: number | null;
+  /** Passo t [mm] (caso informado diretamente) */
+  pitch_mm?: number | null;
+  /** Garganta O [mm] */
+  throat_mm?: number | null;
+  /** Espessura do bordo de fuga Δ_kr [mm] */
+  trailing_edge_mm?: number | null;
+  /** Ângulo construtivo de entrada β_1sk [deg] (para perda de incidência) */
+  inlet_blade_angle_deg?: number | null;
+}
+
+export interface CascadeDerivedParams {
+  pitch_nozzle_mm: number | null;
+  pitch_rotor_mm: number | null;
+  effective_alpha1_deg: number | null;
+  effective_beta2_deg: number | null;
+  relative_pitch: number | null;
+  relative_height: number | null;
+  relative_trailing_edge: number | null;
+  pitch_root_mm: number | null;
+  pitch_tip_mm: number | null;
+}
+
+export function hasCascadeParams(cascade?: StageCascadeIn | null): boolean {
+  if (!cascade) return false;
+  return (
+    (cascade.chord_axial_mm != null && cascade.chord_axial_mm > 0) ||
+    (cascade.blade_count_nozzle != null && cascade.blade_count_nozzle > 0) ||
+    (cascade.blade_count_rotor != null && cascade.blade_count_rotor > 0) ||
+    (cascade.pitch_mm != null && cascade.pitch_mm > 0) ||
+    (cascade.throat_mm != null && cascade.throat_mm > 0) ||
+    (cascade.trailing_edge_mm != null && cascade.trailing_edge_mm > 0) ||
+    cascade.inlet_blade_angle_deg != null
+  );
+}
+
+/**
+ * Calcula parâmetros adimensionais e ângulos efetivos de saída (sin α1 ≈ O1/t1, sin β2 ≈ O2/t2)
+ * a partir da geometria real da cascata.
+ */
+export function computeCascadeDerivedParams(params: {
+  d_mean_m: number;
+  blade_height_m?: number;
+  cascade?: StageCascadeIn | null;
+}): CascadeDerivedParams {
+  const { d_mean_m, blade_height_m = 0, cascade } = params;
+  const dm_mm = d_mean_m * 1000.0;
+  const l_mm = blade_height_m * 1000.0;
+
+  const pitch_nozzle_mm =
+    cascade?.blade_count_nozzle && cascade.blade_count_nozzle > 0
+      ? (Math.PI * dm_mm) / cascade.blade_count_nozzle
+      : cascade?.pitch_mm && cascade.pitch_mm > 0
+        ? cascade.pitch_mm
+        : null;
+
+  const pitch_rotor_mm =
+    cascade?.blade_count_rotor && cascade.blade_count_rotor > 0
+      ? (Math.PI * dm_mm) / cascade.blade_count_rotor
+      : cascade?.pitch_mm && cascade.pitch_mm > 0
+        ? cascade.pitch_mm
+        : null;
+
+  const throat = cascade?.throat_mm && cascade.throat_mm > 0 ? cascade.throat_mm : null;
+  const chord = cascade?.chord_axial_mm && cascade.chord_axial_mm > 0 ? cascade.chord_axial_mm : null;
+  const te = cascade?.trailing_edge_mm && cascade.trailing_edge_mm > 0 ? cascade.trailing_edge_mm : null;
+
+  const sinToDeg = (o: number | null, t: number | null): number | null => {
+    if (!o || !t || o <= 0 || t <= 0) return null;
+    const ratio = o / t;
+    if (ratio <= 0 || ratio >= 0.995) return null;
+    return (Math.asin(ratio) * 180.0) / Math.PI;
+  };
+
+  const effective_alpha1_deg = sinToDeg(throat, pitch_nozzle_mm);
+  const effective_beta2_deg = sinToDeg(throat, pitch_rotor_mm);
+
+  const refPitch = pitch_rotor_mm ?? pitch_nozzle_mm;
+  const refZ = cascade?.blade_count_rotor ?? cascade?.blade_count_nozzle ?? null;
+
+  return {
+    pitch_nozzle_mm,
+    pitch_rotor_mm,
+    effective_alpha1_deg,
+    effective_beta2_deg,
+    relative_pitch: refPitch && chord ? refPitch / chord : null,
+    relative_height: l_mm > 0 && chord ? l_mm / chord : null,
+    relative_trailing_edge: te && throat ? te / throat : null,
+    pitch_root_mm: refZ && refZ > 0 && dm_mm > l_mm ? (Math.PI * (dm_mm - l_mm)) / refZ : null,
+    pitch_tip_mm: refZ && refZ > 0 ? (Math.PI * (dm_mm + l_mm)) / refZ : null,
+  };
+}
+
 export interface StageInput {
   inlet_state: SteamState;
   P_out: number;
@@ -65,16 +164,21 @@ export interface StageInput {
   d_shaft_seal?: number;
   delta_diaphragm?: number;
   n_teeth_diaphragm?: number;
+  /** Parâmetros opcionais de cascata real (Fase 2) */
+  cascade?: StageCascadeIn | null;
 }
 
 export interface StageOutput {
   d_mean_m: number;
   d_collar_m: number;
   diameter_mode: DiameterRefMode;
+  reaction: number;
   u: number;
   u_over_c0: number;
   c1: number;
   mach1: number;
+  mach2: number;
+  sound_speed_1: number;
   w1: number;
   beta1_deg: number;
   w2: number;
@@ -89,6 +193,8 @@ export interface StageOutput {
   outlet_state: SteamState;
   P1_pa: number;
   alpha1_deg: number;
+  beta2_deg: number;
+  cascade_derived?: CascadeDerivedParams;
   alerts: string[];
 }
 
@@ -96,8 +202,11 @@ export class Stage1DSolver {
   static solve(inp: StageInput): StageOutput {
     const c0 = inp.c0 ?? 50.0;
     const reaction = inp.reaction ?? 0.1;
-    const alpha1_deg = inp.alpha1_deg ?? 14.0;
-    const beta2_deg = inp.beta2_deg ?? 20.0;
+    const cascadePre = hasCascadeParams(inp.cascade)
+      ? computeCascadeDerivedParams({ d_mean_m: inp.d_mean, cascade: inp.cascade })
+      : null;
+    const alpha1_deg = cascadePre?.effective_alpha1_deg ?? inp.alpha1_deg ?? 14.0;
+    const beta2_deg = cascadePre?.effective_beta2_deg ?? inp.beta2_deg ?? 20.0;
     const phi = inp.phi ?? 0.96;
     const psi = inp.psi ?? 0.92;
     const mu1 = inp.mu1 ?? 0.97;
@@ -279,14 +388,26 @@ export class Stage1DSolver {
       );
     }
 
+    const mach2 = w2 / Math.max(state_2_blade.a, 1.0);
+    const cascade_derived = hasCascadeParams(inp.cascade)
+      ? computeCascadeDerivedParams({
+          d_mean_m: inp.d_mean,
+          blade_height_m: l2,
+          cascade: inp.cascade,
+        })
+      : undefined;
+
     return {
       d_mean_m: inp.d_mean,
       d_collar_m: inp.d_mean - l2,
       diameter_mode: "mean",
+      reaction,
       u,
       u_over_c0: u / c_f,
       c1,
       mach1,
+      mach2,
+      sound_speed_1: state_1.a,
       w1,
       beta1_deg,
       w2,
@@ -301,6 +422,8 @@ export class Stage1DSolver {
       outlet_state,
       P1_pa: state_1.P,
       alpha1_deg,
+      beta2_deg,
+      cascade_derived,
       alerts,
     };
   }

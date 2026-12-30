@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   computeCombinedRootStressMPa,
+  computeRadialEquilibrium,
   computeShaftTorsion,
   computeStageAeroForces,
   CycleBalance,
@@ -106,6 +107,7 @@ export async function POST(request: Request) {
       section_alpha1_deg: req.sections_geometry.map((s) => s.alpha1_deg),
       section_beta2_deg: req.sections_geometry.map((s) => s.beta2_deg),
       section_delta_tip_m: req.sections_geometry.map((s) => s.delta_tip_m),
+      section_cascade: req.sections_geometry.map((s) => s.cascade),
       P_chamber_pa: req.P_chamber_pa ?? null,
       first_stage_bypass_kg_s,
       section_leakage_kg_s,
@@ -256,6 +258,28 @@ export async function POST(request: Request) {
           };
         }
 
+        const l2OverDm = (st.l2_mm / 1000.0) / Math.max(st.d_mean_m, 1e-4);
+        const radialEquilibrium =
+          l2OverDm > 0.25
+            ? computeRadialEquilibrium({
+                d_mean_m: st.d_mean_m,
+                blade_height_m: st.l2_mm / 1000.0,
+                rpm: req.rpm,
+                reaction_mean: st.reaction,
+                c1_m_s: st.c1,
+                alpha1_deg: st.alpha1_deg,
+                w2_m_s: st.w2,
+                beta2_deg: st.beta2_deg,
+                sound_speed_1_m_s: st.sound_speed_1,
+              })
+            : undefined;
+
+        if (radialEquilibrium && radialEquilibrium.root.reaction < 0) {
+          combined_alerts.push(
+            `[Seção ${sec_idx + 1} | Estágio ${st_idx + 1}] Equilíbrio radial: reação negativa na raiz (ρ_raiz = ${(radialEquilibrium.root.reaction * 100).toFixed(1)}%).`
+          );
+        }
+
         stages_out.push({
           section: sec_idx + 1,
           stage_global,
@@ -282,6 +306,7 @@ export async function POST(request: Request) {
           axial_thrust_kn: mech.axial_thrust_kn,
           centrifugal_stress_mpa: mech.centrifugal_stress_mpa,
           ...(bladeStress ? { bladeStress } : {}),
+          ...(radialEquilibrium ? { radialEquilibrium } : {}),
         });
       }
     }

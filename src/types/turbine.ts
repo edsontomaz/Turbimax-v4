@@ -1,5 +1,9 @@
 import type { MaterialId, SafetyEvaluation } from "@/lib/turbine/materials";
 import type { AxialThrustResult, ShaftTorsionResult } from "@/lib/turbine/mechanics";
+import type { RadialEquilibriumResult } from "@/lib/turbine/radialEquilibrium";
+import type { StageCascadeIn } from "@/lib/turbine/stage1d";
+
+export type { StageCascadeIn, RadialEquilibriumResult };
 
 export interface ExtractionIn {
   pressure_pa: number;
@@ -70,6 +74,8 @@ export interface SectionGeometryIn {
   profile_ref?: (StageProfileRef | null)[] | null;
   /** Largura axial da ranhura/raiz no disco [mm] — opcional (fallback: largura do pé) */
   root_axial_width_mm?: (number | null)[] | null;
+  /** Parâmetros opcionais de cascata por estágio (Fase 2) */
+  cascade?: (StageCascadeIn | null)[] | null;
 }
 
 export interface FullTurbineRequest {
@@ -129,6 +135,7 @@ export interface StageSummaryOut {
   axial_thrust_kn: number;
   centrifugal_stress_mpa: number;
   bladeStress?: StageBladeStress;
+  radialEquilibrium?: RadialEquilibriumResult;
 }
 
 export interface MollierPoint {
