@@ -197,6 +197,9 @@ export class MultiStageSolver {
             throat_o: throat_m,
             trailing_edge_m: te_m,
             mach: res.mach1,
+            velocity_m_s: res.c1,
+            kinematic_viscosity_m2_s: current_state.mu * current_state.v,
+            deflection_deg: 90 - res.alpha1_deg,
           }).velocity_coeff;
 
           psi_est = StageLosses.cascade_loss_breakdown({
@@ -209,6 +212,12 @@ export class MultiStageSolver {
             mach: res.mach2,
             inlet_blade_angle_deg: cascade_i.inlet_blade_angle_deg ?? null,
             inlet_flow_angle_deg: res.beta1_deg,
+            velocity_m_s: res.w2,
+            kinematic_viscosity_m2_s: res.outlet_state.mu * res.outlet_state.v,
+            deflection_deg:
+              cascade_i.inlet_blade_angle_deg != null
+                ? Math.max(180 - (cascade_i.inlet_blade_angle_deg + res.beta2_deg), 0)
+                : null,
           }).velocity_coeff;
         } else {
           phi_est = StageLosses.cascade_velocity_coeff(zeta_nozzle, chord_nozzle, res.l1_mm / 1000.0);

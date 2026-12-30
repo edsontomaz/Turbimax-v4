@@ -475,8 +475,20 @@ export interface BalancePistonInput {
   shaftDiameterM?: number;
 }
 
+export interface DrumStepInput {
+  label?: string;
+  /** Diâmetro maior [m] */
+  dOuterM: number;
+  /** Diâmetro menor [m] */
+  dInnerM: number;
+  /** Pressão na face [Pa] (sinal + se empurra no sentido do escape) */
+  pressurePa: number;
+  direction?: 1 | -1;
+}
+
 export interface AxialThrustResult {
   stagesAxialThrustN: number;
+  drumStepsThrustN?: number;
   balancePistonForceN: number;
   netThrustN: number;
   utilizationPct?: number;
@@ -485,11 +497,22 @@ export interface AxialThrustResult {
 
 export function computeNetAxialThrust(params: {
   stageAxialForcesN: number[];
+  drumSteps?: DrumStepInput[];
   balancePiston?: BalancePistonInput;
   /** Capacidade máxima do mancal axial [N] */
   bearingMaxThrustN?: number;
 }): AxialThrustResult {
   const stagesAxialThrustN = params.stageAxialForcesN.reduce((a, b) => a + b, 0);
+
+  let drumStepsThrustN = 0;
+  const hasDrumSteps = Array.isArray(params.drumSteps) && params.drumSteps.length > 0;
+  if (hasDrumSteps) {
+    for (const step of params.drumSteps!) {
+      const dir = step.direction ?? 1;
+      const areaM2 = (Math.PI / 4) * (step.dOuterM ** 2 - step.dInnerM ** 2);
+      drumStepsThrustN += dir * step.pressurePa * areaM2;
+    }
+  }
 
   let balancePistonForceN = 0;
   if (params.balancePiston) {
@@ -498,10 +521,15 @@ export function computeNetAxialThrust(params: {
     balancePistonForceN = -(pHighPa - pLowPa) * areaM2;
   }
 
-  const netThrustN = stagesAxialThrustN + balancePistonForceN;
+  const netThrustN = stagesAxialThrustN + drumStepsThrustN + balancePistonForceN;
 
   if (!params.bearingMaxThrustN || params.bearingMaxThrustN <= 0) {
-    return { stagesAxialThrustN, balancePistonForceN, netThrustN };
+    return {
+      stagesAxialThrustN,
+      ...(hasDrumSteps ? { drumStepsThrustN } : {}),
+      balancePistonForceN,
+      netThrustN,
+    };
   }
 
   const utilizationPct = (Math.abs(netThrustN) / params.bearingMaxThrustN) * 100;
@@ -510,6 +538,7 @@ export function computeNetAxialThrust(params: {
 
   return {
     stagesAxialThrustN,
+    ...(hasDrumSteps ? { drumStepsThrustN } : {}),
     balancePistonForceN,
     netThrustN,
     utilizationPct,

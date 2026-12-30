@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import {
   computeAirfoilSectionFromCoords,
+  expandContourWithArcs,
   getAirfoilByCode,
   getClosingArcIdForAirfoil,
   getSerieASectionProperties,
@@ -106,8 +107,21 @@ export function AirfoilCrossSection({
   const geom = useMemo(() => {
     if (!airfoil || airfoil.points.length < 3) return null;
 
-    const xs = airfoil.points.map((p) => p.x);
-    const ys = airfoil.points.map((p) => -p.y);
+    const first = airfoil.points[0];
+    const last = airfoil.points[airfoil.points.length - 1];
+    const closingArcId =
+      "closingArcId" in airfoil && airfoil.closingArcId ? airfoil.closingArcId : "R16";
+    const arcR16 = airfoil.arcs.find((a) => a.id === closingArcId);
+
+    const expandedPts = expandContourWithArcs(
+      airfoil.points,
+      airfoil.arcs,
+      closingArcId,
+      24
+    );
+
+    const xs = expandedPts.map((p) => p.x);
+    const ys = expandedPts.map((p) => -p.y);
 
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs);
@@ -116,12 +130,6 @@ export function AirfoilCrossSection({
 
     const pad = 2.5;
     const viewBox = `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`;
-
-    const first = airfoil.points[0];
-    const last = airfoil.points[airfoil.points.length - 1];
-    const closingArcId =
-      "closingArcId" in airfoil && airfoil.closingArcId ? airfoil.closingArcId : "R16";
-    const arcR16 = airfoil.arcs.find((a) => a.id === closingArcId);
 
     const computedArea =
       "areaMm2" in airfoil && typeof airfoil.areaMm2 === "number"
@@ -143,21 +151,10 @@ export function AirfoilCrossSection({
         ? airfoil.weightKgPerM
         : Number((areaMm2 * 1e-6 * 7850).toFixed(2));
 
-    let pathD = airfoil.points
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${-p.y}`)
-      .join(" ");
-
-    if (arcR16 && first && last) {
-      const { largeArc, sweep } = computeSvgArcFlags(
-        last.x,
-        -last.y,
-        first.x,
-        -first.y,
-        arcR16.cx,
-        -arcR16.cy
-      );
-      pathD += ` A ${arcR16.radius} ${arcR16.radius} 0 ${largeArc} ${sweep} ${first.x} ${-first.y} Z`;
-    }
+    const pathD =
+      expandedPts
+        .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(3)} ${(-p.y).toFixed(3)}`)
+        .join(" ") + " Z";
 
     return {
       viewBox,
@@ -272,8 +269,12 @@ export function AirfoilCrossSection({
         </svg>
 
         <div className="mt-1 text-[10px] text-neutral-muted">
-          Seção fechada (mm): extradorso pelos pontos A–Q e intradorso pelo arco R16
-          {geom.r16 ? ` (R = ${geom.r16.radius} mm)` : ""}.
+          Seção fechada (mm): pontos {airfoil.points[0]?.id}–
+          {airfoil.points[airfoil.points.length - 1]?.id}
+          {geom.r16
+            ? ` · fechamento ${geom.r16.id} (R = ${geom.r16.radius} mm)`
+            : ""}
+          .
         </div>
       </div>
     </div>

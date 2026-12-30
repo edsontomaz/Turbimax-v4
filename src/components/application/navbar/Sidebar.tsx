@@ -50,6 +50,7 @@ export type SteamSizeMenuAction =
     | "open"
     | "save"
     | "catalog"
+    | "Estator-catalog"
     | "valve-hp"
     | "valve-bp"
     | "materials";
@@ -86,9 +87,14 @@ export const Sidebar: FC<PropsWithChildren<{}>> = ({ children }) => {
                         onClick: () => dispatchAction("save"),
                     },
                     {
-                        title: "Perfil / Pé",
+                        title: "Rotor - Perfil",
                         icon: WrenchIcon,
                         onClick: () => dispatchAction("catalog"),
+                    },
+                    {
+                        title: "Estator - Perfil",
+                        icon: WrenchIcon,
+                        onClick: () => dispatchAction("Estator-catalog"),
                     },
                     {
                         title: "Válvula HP",

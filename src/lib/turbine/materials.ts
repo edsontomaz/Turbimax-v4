@@ -19,6 +19,20 @@ export interface MaterialTempPoint {
   youngModulusMPa: number;
 }
 
+export interface CreepLmpPoint {
+  /** Tensão de ruptura por fluência [MPa] */
+  stressMPa: number;
+  /** Parâmetro de Larson-Miller P_LM = T_K * (C + log10(t_r)) */
+  lmp: number;
+}
+
+export interface CreepLmpParams {
+  /** Constante C de Larson-Miller (típico ~20 para aços ferríticos/martensíticos) */
+  lmpConstantC: number;
+  /** Curva ordenada de tensão decrescente -> P_LM crescente */
+  curve: readonly CreepLmpPoint[];
+}
+
 export interface MaterialSpec {
   id: MaterialId;
   name: string;
@@ -27,6 +41,8 @@ export interface MaterialSpec {
   /** Tensão limite de escoamento na torção / cisalhamento (fração de Rp0,2; padrão ~0.58) */
   shearYieldFactor: number;
   curve: readonly MaterialTempPoint[];
+  /** Parâmetros opcionais de fluência (Larson-Miller) — calibrar com norma/certificado */
+  creep?: CreepLmpParams;
 }
 
 export type SafetyStatus = "ok" | "warning" | "fail";
@@ -59,6 +75,17 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
       { tempC: 400, yieldMPa: 450, ultimateMPa: 640, youngModulusMPa: 188000 },
       { tempC: 500, yieldMPa: 380, ultimateMPa: 560, youngModulusMPa: 178000 },
     ],
+    creep: {
+      lmpConstantC: 20,
+      curve: [
+        { stressMPa: 520, lmp: 15500 },
+        { stressMPa: 380, lmp: 17200 },
+        { stressMPa: 260, lmp: 18400 },
+        { stressMPa: 175, lmp: 19300 },
+        { stressMPa: 110, lmp: 20200 },
+        { stressMPa: 65, lmp: 21100 },
+      ],
+    },
   },
   "X22CrMoV12-1": {
     id: "X22CrMoV12-1",
@@ -72,6 +99,17 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
       { tempC: 450, yieldMPa: 470, ultimateMPa: 670, youngModulusMPa: 183000 },
       { tempC: 550, yieldMPa: 390, ultimateMPa: 560, youngModulusMPa: 172000 },
     ],
+    creep: {
+      lmpConstantC: 20,
+      curve: [
+        { stressMPa: 560, lmp: 16200 },
+        { stressMPa: 420, lmp: 17900 },
+        { stressMPa: 300, lmp: 19000 },
+        { stressMPa: 215, lmp: 19800 },
+        { stressMPa: 140, lmp: 20700 },
+        { stressMPa: 85, lmp: 21600 },
+      ],
+    },
   },
 
   // --- Rotores / Eixos forjados ---
@@ -87,6 +125,17 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
       { tempC: 400, yieldMPa: 440, ultimateMPa: 620, youngModulusMPa: 185000 },
       { tempC: 500, yieldMPa: 370, ultimateMPa: 540, youngModulusMPa: 175000 },
     ],
+    creep: {
+      lmpConstantC: 20,
+      curve: [
+        { stressMPa: 500, lmp: 16000 },
+        { stressMPa: 360, lmp: 17700 },
+        { stressMPa: 245, lmp: 18900 },
+        { stressMPa: 165, lmp: 19700 },
+        { stressMPa: 105, lmp: 20600 },
+        { stressMPa: 60, lmp: 21500 },
+      ],
+    },
   },
   "30CrMoNiV5-11": {
     id: "30CrMoNiV5-11",

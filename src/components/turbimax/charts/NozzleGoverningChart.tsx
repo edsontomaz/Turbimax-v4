@@ -12,6 +12,8 @@ import type {
 interface Props {
   req: FullTurbineRequest;
   projectName: string;
+  hasSolverData?: boolean;
+  defaultValveDpRelFullOpen?: number | null;
 }
 
 type MachineProfile = "auto" | "modelo_1" | "modelo_2" | "custom";
@@ -104,11 +106,16 @@ const STATUS_LABEL: Record<string, string> = {
   closed: "Fechada",
 };
 
-export function NozzleGoverningChart({ req, projectName }: Props) {
+export function NozzleGoverningChart({
+  req,
+  projectName,
+  hasSolverData = true,
+  defaultValveDpRelFullOpen = null,
+}: Props) {
   const [profileMode, setProfileMode] = useState<MachineProfile>("auto");
-  const [tOpC, setTOpC] = useState<number>(450);
-  const [pOpBar, setPOpBar] = useState<number>(42.68);
-  const [pExOpBar, setPExOpBar] = useState<number>(2.5);
+  const [tOpC, setTOpC] = useState<number>(0);
+  const [pOpBar, setPOpBar] = useState<number>(0);
+  const [pExOpBar, setPExOpBar] = useState<number>(0);
   const [points, setPoints] = useState<NozzleGoverningPoint[]>([]);
   const [cursorIdx, setCursorIdx] = useState<number>(0);
   const [loading, setLoading] = useState(false);
@@ -122,19 +129,35 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
     return "custom";
   }, [profileMode, projectName]);
 
+  const isEmptyCustom = effectiveProfile === "custom" && !hasSolverData;
+
   const baseConfig = useMemo(() => {
     if (effectiveProfile === "modelo_1") return buildModelo1Base();
     if (effectiveProfile === "modelo_2") return buildModelo2Base();
+    if (isEmptyCustom) return null;
     return buildCustomBase(req);
-  }, [effectiveProfile, req]);
+  }, [effectiveProfile, req, isEmptyCustom]);
 
   useEffect(() => {
+    if (!baseConfig) {
+      setTOpC(0);
+      setPOpBar(0);
+      setPExOpBar(0);
+      setPoints([]);
+      setError(null);
+      return;
+    }
     setTOpC(Number((baseConfig.T_in_design_k - 273.15).toFixed(1)));
     setPOpBar(Number((baseConfig.P_in_design_pa / 1e5).toFixed(2)));
     setPExOpBar(Number((baseConfig.P_ex_design_pa / 1e5).toFixed(3)));
-  }, [baseConfig.T_in_design_k, baseConfig.P_in_design_pa, baseConfig.P_ex_design_pa]);
+  }, [baseConfig]);
 
   useEffect(() => {
+    if (!baseConfig || pOpBar <= 0 || baseConfig.m_dot_design_kg_s <= 0) {
+      setPoints([]);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
 
@@ -147,6 +170,9 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
 
     const payload: NozzleGoverningRequest = {
       ...baseConfig,
+      ...(defaultValveDpRelFullOpen != null && defaultValveDpRelFullOpen > 0
+        ? { valve_dp_rel_full_open: defaultValveDpRelFullOpen }
+        : {}),
       flow_points_kg_s: flowPoints,
       P_in_op_pa: pOpBar * 1e5,
       T_in_op_k: tOpC + 273.15,
@@ -173,15 +199,16 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [baseConfig, pOpBar, tOpC, pExOpBar]);
+  }, [baseConfig, pOpBar, tOpC, pExOpBar, defaultValveDpRelFullOpen]);
 
   const cumulativeBreakpoints = useMemo(() => {
+    if (!baseConfig) return [];
     let acc = 0;
     return baseConfig.valves.map((v) => {
       acc += v.max_flow_kg_s * 3.6;
       return { name: v.name, flowTH: acc };
     });
-  }, [baseConfig.valves]);
+  }, [baseConfig]);
 
   const selectedPt = points[Math.min(cursorIdx, Math.max(points.length - 1, 0))] ?? null;
 
@@ -226,7 +253,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
 
   // Áreas empilhadas de Vazão por Válvula (t/h)
   const stackedAreas = useMemo(() => {
-    if (points.length === 0) return [];
+    if (!baseConfig || points.length === 0) return [];
     const cumPrev = points.map(() => 0);
     return baseConfig.valves.map((v, vIdx) => {
       const cumNext = points.map((p, i) => {
@@ -252,7 +279,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, baseConfig.valves]);
+  }, [points, baseConfig]);
 
   return (
     <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
@@ -260,8 +287,17 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
       <div className="px-3 py-2 bg-surface-2 border-b border-border flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-            Regulação por Grupos de Bocais (V1–V{baseConfig.valves.length} — Eqs. 2.98 e 6.29)
+            Regulação por Grupos de Bocais
+            {baseConfig ? ` (V1–V${baseConfig.valves.length} — Eqs. 2.98 e 6.29)` : ""}
           </h3>
+          {baseConfig && (
+            <span className="text-[10px] font-mono text-neutral-muted">
+              ΔP/P₀:{" "}
+              {defaultValveDpRelFullOpen != null && defaultValveDpRelFullOpen > 0
+                ? `${(defaultValveDpRelFullOpen * 100).toFixed(2)}% (Válvulas AP)`
+                : "3,00% (padrão)"}
+            </span>
+          )}
           {loading && <span className="text-[10px] text-blue-600">Simulando...</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -275,41 +311,54 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
             <option value="modelo_2">Modelo 2 (V1–V4)</option>
             <option value="custom">Personalizado</option>
           </select>
-          <label className="flex items-center gap-1">
-            <span>P₀:</span>
-            <input
-              type="number"
-              step={0.5}
-              value={pOpBar}
-              onChange={(e) => setPOpBar(Number(e.target.value))}
-              className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
-            />
-            <span className="text-[10px] text-gray-500">bar</span>
-          </label>
-          <label className="flex items-center gap-1">
-            <span>T₀:</span>
-            <input
-              type="number"
-              step={1}
-              value={tOpC}
-              onChange={(e) => setTOpC(Number(e.target.value))}
-              className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
-            />
-            <span className="text-[10px] text-gray-500">°C</span>
-          </label>
-          <label className="flex items-center gap-1">
-            <span>P_ex:</span>
-            <input
-              type="number"
-              step={0.05}
-              value={pExOpBar}
-              onChange={(e) => setPExOpBar(Number(e.target.value))}
-              className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
-            />
-            <span className="text-[10px] text-gray-500">bar</span>
-          </label>
+          {!isEmptyCustom && (
+            <>
+              <label className="flex items-center gap-1">
+                <span>P₀:</span>
+                <input
+                  type="number"
+                  step={0.5}
+                  value={pOpBar}
+                  onChange={(e) => setPOpBar(Number(e.target.value))}
+                  className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
+                />
+                <span className="text-[10px] text-gray-500">bar</span>
+              </label>
+              <label className="flex items-center gap-1">
+                <span>T₀:</span>
+                <input
+                  type="number"
+                  step={1}
+                  value={tOpC}
+                  onChange={(e) => setTOpC(Number(e.target.value))}
+                  className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
+                />
+                <span className="text-[10px] text-gray-500">°C</span>
+              </label>
+              <label className="flex items-center gap-1">
+                <span>P_ex:</span>
+                <input
+                  type="number"
+                  step={0.05}
+                  value={pExOpBar}
+                  onChange={(e) => setPExOpBar(Number(e.target.value))}
+                  className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
+                />
+                <span className="text-[10px] text-gray-500">bar</span>
+              </label>
+            </>
+          )}
         </div>
       </div>
+
+      {isEmptyCustom && (
+        <div className="p-6 text-center text-xs text-neutral-muted">
+          Execute o <strong className="text-foreground">Solver</strong> ou clique em{" "}
+          <strong className="text-foreground">Gerar Pré-Projeto</strong> para calcular a regulação
+          por grupos de bocais, ou selecione <strong className="text-foreground">Modelo 1</strong> /{" "}
+          <strong className="text-foreground">Modelo 2</strong> no seletor acima.
+        </div>
+      )}
 
       <div className="p-3 space-y-3">
         {error && (

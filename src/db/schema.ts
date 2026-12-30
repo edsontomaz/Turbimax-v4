@@ -12,8 +12,16 @@ export const airfoils = sqliteTable("dt_airfoils", {
   code: text("code").notNull().unique(),
   full_designation: text("full_designation").notNull(),
   kind: text("kind", { enum: ["airfoil_coords", "parametric"] }).notNull(),
+  component_type: text("component_type", { enum: ["rotor", "reversor"] })
+    .notNull()
+    .default("rotor"),
   area_mm2: real("area_mm2"),
   weight_kg_per_m: real("weight_kg_per_m"),
+  axial_chord_mm: real("axial_chord_mm"),
+  throat_mm: real("throat_mm"),
+  trailing_edge_mm: real("trailing_edge_mm"),
+  inlet_angle_deg: real("inlet_angle_deg"),
+  outlet_angle_deg: real("outlet_angle_deg"),
   points_json: text("points_json"),
   arcs_json: text("arcs_json"),
   extra_specs_json: text("extra_specs_json"),

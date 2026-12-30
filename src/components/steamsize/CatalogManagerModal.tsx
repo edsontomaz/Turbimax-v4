@@ -22,6 +22,7 @@ import {
 
 interface Props {
   open: boolean;
+  mode?: "rotor" | "reversor";
   onClose: () => void;
   catalog: CatalogSnapshot | null;
   onSaved: () => Promise<void>;
@@ -80,17 +81,33 @@ function parseArcsText(text: string): ProfileArc[] {
   return arcs;
 }
 
-export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) {
+export function CatalogManagerModal({
+  open,
+  mode = "rotor",
+  onClose,
+  catalog,
+  onSaved,
+}: Props) {
   const [tab, setTab] = useState<TabKey>("airfoil");
+  const [reversorTab, setReversorTab] = useState<"cadastrar" | "salvos">("cadastrar");
+  const [editingAirfoilId, setEditingAirfoilId] = useState<number | null>(null);
+  const [previewAirfoilId, setPreviewAirfoilId] = useState<number | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const activeTab: TabKey = mode === "reversor" ? "airfoil" : tab;
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
-  // Aba 1 — Perfil
+  // Aba 1 — Perfil (Rotor ou Reversor)
   const [afCode, setAfCode] = useState("");
   const [afDesignation, setAfDesignation] = useState("");
   const [afKind, setAfKind] = useState<"airfoil_coords" | "parametric">("airfoil_coords");
   const [closingArcId, setClosingArcId] = useState("R16");
   const [densityKgM3, setDensityKgM3] = useState(7850);
+  const [axialChordMm, setAxialChordMm] = useState("");
+  const [throatMm, setThroatMm] = useState("");
+  const [trailingEdgeMm, setTrailingEdgeMm] = useState("");
+  const [inletAngleDeg, setInletAngleDeg] = useState("");
+  const [outletAngleDeg, setOutletAngleDeg] = useState("");
   const [pointsText, setPointsText] = useState("");
   const [arcsText, setArcsText] = useState("");
 
@@ -124,7 +141,15 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
     }
   }, [parsedPoints, parsedArcs, closingArcId, densityKgM3]);
 
-  const selectedAf = catalog?.airfoils.find((a) => String(a.id) === comboAirfoilId);
+  const filteredAirfoils = useMemo(
+    () =>
+      (catalog?.airfoils ?? []).filter(
+        (a) => (a.componentType ?? "rotor") === mode
+      ),
+    [catalog, mode]
+  );
+
+  const selectedAf = filteredAirfoils.find((a) => String(a.id) === comboAirfoilId);
   const selectedRt = catalog?.roots.find((r) => String(r.id) === comboRootId);
   const autoComboLabel =
     selectedAf && selectedRt ? `${selectedAf.code} / ${selectedRt.code}` : "";
@@ -135,35 +160,99 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
     setFeedback(null);
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/catalog", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "airfoil",
-          data: {
-            code: afCode.trim(),
-            fullDesignation: (afDesignation || afCode).trim(),
-            kind: afKind,
-            areaMm2: computedProps?.areaMm2 ?? null,
-            weightKgPerM: computedProps?.weightKgPerM ?? null,
-            points: parsedPoints.length > 0 ? parsedPoints : null,
-            arcs: parsedArcs.length > 0 ? parsedArcs : null,
-            extraSpecs: { closingArcId: closingArcId.trim() || "R16" },
-          },
-        }),
-      });
+      const optNum = (raw: string) => {
+        if (!raw.trim()) return null;
+        const n = parseDecimal(raw);
+        return Number.isFinite(n) ? n : null;
+      };
+      const payloadData = {
+        code: afCode.trim(),
+        fullDesignation: (afDesignation || afCode).trim(),
+        kind: afKind,
+        componentType: mode,
+        areaMm2: computedProps?.areaMm2 ?? null,
+        weightKgPerM: computedProps?.weightKgPerM ?? null,
+        axialChordMm: mode === "reversor" ? optNum(axialChordMm) : null,
+        throatMm: null,
+        trailingEdgeMm: mode === "reversor" ? optNum(trailingEdgeMm) : null,
+        inletAngleDeg: null,
+        outletAngleDeg: null,
+        points: parsedPoints.length > 0 ? parsedPoints : null,
+        arcs: parsedArcs.length > 0 ? parsedArcs : null,
+        extraSpecs: { closingArcId: closingArcId.trim() || "R16" },
+      };
+
+      const isEditing = editingAirfoilId !== null;
+      const res = await fetch(
+        isEditing ? `/api/v1/catalog/airfoil/${editingAirfoilId}` : "/api/v1/catalog",
+        {
+          method: isEditing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(isEditing ? payloadData : { kind: "airfoil", data: payloadData }),
+        }
+      );
       const json = (await res.json()) as { detail?: string; code?: string };
       if (!res.ok) throw new Error(json.detail ?? "Falha ao salvar perfil.");
       await onSaved();
-      setFeedback({ type: "ok", msg: `Perfil '${json.code}' salvo no SQLite.` });
+      setFeedback({
+        type: "ok",
+        msg: isEditing
+          ? `Perfil '${afCode.trim()}' atualizado no SQLite.`
+          : `Perfil de ${mode === "reversor" ? "estator/reversor" : "rotor"} '${json.code ?? afCode.trim()}' salvo no SQLite.`,
+      });
+      setEditingAirfoilId(null);
       setAfCode("");
       setAfDesignation("");
+      setAxialChordMm("");
+      setThroatMm("");
+      setTrailingEdgeMm("");
+      setInletAngleDeg("");
+      setOutletAngleDeg("");
       setPointsText("");
       setArcsText("");
     } catch (err) {
       setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Erro ao salvar." });
     } finally {
       setSaving(false);
+    }
+  }
+
+  function handleStartEditAirfoil(af: (typeof filteredAirfoils)[number]) {
+    setFeedback(null);
+    setEditingAirfoilId(af.id);
+    setAfCode(af.code);
+    setAfDesignation(af.fullDesignation ?? af.code);
+    setAfKind(af.kind);
+    setAxialChordMm(af.axialChordMm != null ? String(af.axialChordMm) : "");
+    setTrailingEdgeMm(af.trailingEdgeMm != null ? String(af.trailingEdgeMm) : "");
+    const extraClosing =
+      af.extraSpecs && typeof af.extraSpecs.closingArcId === "string"
+        ? af.extraSpecs.closingArcId
+        : "R16";
+    setClosingArcId(extraClosing);
+    setPointsText(
+      af.points ? af.points.map((p) => `${p.id}\t${p.x}\t${p.y}`).join("\n") : ""
+    );
+    setArcsText(
+      af.arcs ? af.arcs.map((a) => `${a.id}\t${a.radius}\t${a.cx}\t${a.cy}`).join("\n") : ""
+    );
+    setReversorTab("cadastrar");
+  }
+
+  async function handleDeleteAirfoil(id: number, code: string) {
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/catalog/airfoil/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = (await res.json()) as { detail?: string };
+        throw new Error(json.detail ?? "Falha ao excluir perfil.");
+      }
+      if (previewAirfoilId === id) setPreviewAirfoilId(null);
+      setPendingDeleteId(null);
+      await onSaved();
+      setFeedback({ type: "ok", msg: `Perfil '${code}' excluído do SQLite.` });
+    } catch (err) {
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Erro ao excluir." });
     }
   }
 
@@ -234,7 +323,7 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
       <div className="w-full max-w-3xl max-h-[92vh] min-h-115 flex flex-col overflow-visible rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground">
         <div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
           <span className="font-bold uppercase tracking-wider text-primary">
-            Cadastro +Perfil / Pé
+            {mode === "reversor" ? "Estator - Perfil (Diafragma)" : "Rotor - Perfil"}
           </span>
           <button
             type="button"
@@ -245,47 +334,238 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
           </button>
         </div>
 
-        <div className="flex border-b border-border bg-surface px-4 pt-2 gap-1">
-          {(
-            [
-              ["airfoil", "Perfil (Aerofólio)"],
-              ["root", "Pé (Fixação)"],
-              ["combo", "Combinações (Perfil + Pé)"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setTab(key);
-                setFeedback(null);
-              }}
-              className={`px-3 py-1.5 font-semibold border-b-2 cursor-pointer transition-colors ${
-                tab === key
-                  ? "border-primary-solid text-primary"
-                  : "border-transparent text-neutral-muted hover:text-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {mode === "rotor" && (
+          <div className="flex border-b border-border bg-surface px-4 pt-2 gap-1">
+            {(
+              [
+                ["airfoil", "Perfil (Aerofólio)"],
+                ["root", "Pé (Fixação)"],
+                ["combo", "Combinações (Perfil + Pé)"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setTab(key);
+                  setFeedback(null);
+                }}
+                className={`px-3 py-1.5 font-semibold border-b-2 cursor-pointer transition-colors ${
+                  activeTab === key
+                    ? "border-primary-solid text-primary"
+                    : "border-transparent text-neutral-muted hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <div className="p-4 space-y-3 flex-1">
+        {mode === "reversor" && (
+          <div className="flex border-b border-border bg-surface px-4 pt-2 gap-1">
+            {(
+              [
+                ["cadastrar", editingAirfoilId ? "Editar Perfil" : "Cadastrar"],
+                ["salvos", `Perfis Salvos (${filteredAirfoils.length})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setReversorTab(key);
+                  setFeedback(null);
+                  setPendingDeleteId(null);
+                }}
+                className={`px-3 py-1.5 font-semibold border-b-2 cursor-pointer transition-colors ${
+                  reversorTab === key
+                    ? "border-primary-solid text-primary"
+                    : "border-transparent text-neutral-muted hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="p-4 space-y-3 flex-1 overflow-y-auto">
           {feedback && (
             <div
-              className={`rounded-xs border px-3 py-2 text-[11px] font-medium ${
+              className={`rounded-sm border px-3 py-2 text-[11px] font-medium ${
                 feedback.type === "ok"
-                  ? "bg-positive-soft border-positive-strong text-positive"
-                  : "bg-negative-soft border-negative-strong text-negative"
+                  ? "bg-[#def7ec] text-[#03543f] border-transparent dark:bg-[#22C55E26] dark:text-[#4ade80]"
+                  : "bg-[#fee2e2] text-[#991b1b] border-transparent dark:bg-[#EF444426] dark:text-[#f87171]"
               }`}
             >
               {feedback.msg}
             </div>
           )}
 
-          {tab === "airfoil" && (
+          {mode === "reversor" && reversorTab === "salvos" && (() => {
+            const previewAf = filteredAirfoils.find((a) => a.id === previewAirfoilId) ?? null;
+            return (
+              <div className="space-y-3">
+                {filteredAirfoils.length === 0 ? (
+                  <div className="rounded-xs border border-border bg-surface-2 p-6 text-center text-xs text-neutral-muted">
+                    Nenhum perfil de estator/reversor salvo no banco.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xs border border-border">
+                    <table className="w-full text-[11px]">
+                      <thead>
+                        <tr className="border-b border-border bg-surface-2 text-neutral-muted">
+                          <th className="py-1.5 px-2 text-left font-semibold">Código</th>
+                          <th className="py-1.5 px-2 text-left font-semibold">Designação</th>
+                          <th className="py-1.5 px-2 text-right font-semibold">Corda b (mm)</th>
+                          <th className="py-1.5 px-2 text-right font-semibold">Δ_kr (mm)</th>
+                          <th className="py-1.5 px-2 text-center font-semibold">Pontos / Arcos</th>
+                          <th className="py-1.5 px-2 text-right font-semibold">Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {filteredAirfoils.map((af) => {
+                          const isSelected = previewAirfoilId === af.id;
+                          const isPendingDel = pendingDeleteId === af.id;
+                          return (
+                            <tr
+                              key={af.id}
+                              onClick={() => setPreviewAirfoilId(af.id)}
+                              className={`cursor-pointer transition-colors ${
+                                isSelected
+                                  ? "bg-primary-soft/60"
+                                  : "hover:bg-surface-2"
+                              }`}
+                            >
+                              <td className="py-1.5 px-2 font-mono font-semibold text-primary">
+                                {af.code}
+                              </td>
+                              <td className="py-1.5 px-2 text-foreground">
+                                {af.fullDesignation}
+                              </td>
+                              <td className="py-1.5 px-2 text-right font-mono text-neutral">
+                                {af.axialChordMm != null ? af.axialChordMm.toFixed(1) : "—"}
+                              </td>
+                              <td className="py-1.5 px-2 text-right font-mono text-neutral">
+                                {af.trailingEdgeMm != null ? af.trailingEdgeMm.toFixed(2) : "—"}
+                              </td>
+                              <td className="py-1.5 px-2 text-center text-neutral-muted">
+                                {af.points?.length ?? 0} pts · {af.arcs?.length ?? 0} arcos
+                              </td>
+                              <td
+                                className="py-1.5 px-2 text-right whitespace-nowrap space-x-1"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewAirfoilId(af.id)}
+                                  className="rounded-xs border border-border bg-surface px-1.5 py-0.5 text-[10px] hover:bg-surface-3 cursor-pointer"
+                                >
+                                  Ver
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditAirfoil(af)}
+                                  className="rounded-xs border border-border bg-surface px-1.5 py-0.5 text-[10px] text-primary hover:bg-surface-3 cursor-pointer"
+                                >
+                                  Editar
+                                </button>
+                                {isPendingDel ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteAirfoil(af.id, af.code)}
+                                      className="rounded-xs bg-[#fee2e2] text-[#991b1b] dark:bg-[#EF444426] dark:text-[#f87171] px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer"
+                                    >
+                                      Confirmar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPendingDeleteId(null)}
+                                      className="rounded-xs border border-border bg-surface px-1.5 py-0.5 text-[10px] cursor-pointer"
+                                    >
+                                      Não
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPendingDeleteId(af.id)}
+                                    className="rounded-xs border border-border bg-surface px-1.5 py-0.5 text-[10px] text-[#991b1b] dark:text-[#f87171] hover:bg-surface-3 cursor-pointer"
+                                  >
+                                    Excluir
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {previewAf && previewAf.points && previewAf.points.length >= 3 && (
+                  <AirfoilCrossSection
+                    customAirfoil={{
+                      code: previewAf.code,
+                      points: previewAf.points,
+                      arcs: previewAf.arcs ?? [],
+                      closingArcId:
+                        previewAf.extraSpecs &&
+                        typeof previewAf.extraSpecs.closingArcId === "string"
+                          ? previewAf.extraSpecs.closingArcId
+                          : "R16",
+                      areaMm2: previewAf.areaMm2,
+                      weightKgPerM: previewAf.weightKgPerM,
+                    }}
+                    showR16Guide={true}
+                  />
+                )}
+              </div>
+            );
+          })()}
+
+          {activeTab === "airfoil" && (mode !== "reversor" || reversorTab === "cadastrar") && (
             <div className="space-y-3">
+              {mode === "reversor" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xs border border-border bg-surface-2 p-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                      <span>Corda axial b (mm)</span>
+                      <FieldHelp
+                        title="Corda Axial (b)"
+                        description="Dimensão intrínseca do perfil isolado no desenho. Usada automaticamente no estágio para calcular passo relativo (t/b), altura relativa (l/b) e Reynolds."
+                        example="ex: 45"
+                      />
+                    </div>
+                    <input
+                      value={axialChordMm}
+                      onChange={(e) => setAxialChordMm(e.target.value)}
+                      placeholder="ex: 45"
+                      className="h-8 w-full rounded-xs border border-border bg-surface px-2 text-xs text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                      <span>Bordo de fuga Δ_kr (mm)</span>
+                      <FieldHelp
+                        title="Espessura do Bordo de Fuga (Δ_kr)"
+                        description="Espessura do bordo de fuga no desenho do perfil. Garganta (O₁) e ângulos (α₁) dependem do estágio montado (Dm e Z₁) e são calculados na Cascata do estágio."
+                        example="ex: 0,8"
+                        align="right"
+                      />
+                    </div>
+                    <input
+                      value={trailingEdgeMm}
+                      onChange={(e) => setTrailingEdgeMm(e.target.value)}
+                      placeholder="ex: 0,8"
+                      className="h-8 w-full rounded-xs border border-border bg-surface px-2 text-xs text-foreground"
+                    />
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
@@ -452,7 +732,7 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
             </div>
           )}
 
-          {tab === "root" && (
+          {activeTab === "root" && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div className="space-y-1 min-w-0">
@@ -604,7 +884,7 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
             </div>
           )}
 
-          {tab === "combo" && (
+          {activeTab === "combo" && (
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <label className="space-y-1 min-w-0">
@@ -617,7 +897,7 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground focus:outline-none focus:border-primary-solid"
                   >
                     <option value="">Selecione...</option>
-                    {(catalog?.airfoils ?? []).map((a) => (
+                    {filteredAirfoils.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.code}
                       </option>

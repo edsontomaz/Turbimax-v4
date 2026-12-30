@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 
 import {
   computeCombinedRootStressMPa,
+  computeExhaustLoss,
   computeRadialEquilibrium,
   computeShaftTorsion,
   computeStageAeroForces,
   CycleBalance,
   evaluateBladeRootStressFromCatalog,
+  evaluateGlandSeals,
+  evaluateGoodmanFatigue,
+  evaluateGoverningAllowable,
   evaluateHG20RootDetails,
   evaluateSafetyFactor,
   evaluateTB25RootDetails,
@@ -91,6 +95,15 @@ export async function POST(request: Request) {
           section_leakage_kg_s[sec_idx] += leak;
         }
       }
+    }
+
+    const glandSealsSummary =
+      req.gland_seals && req.gland_seals.length > 0
+        ? evaluateGlandSeals(req.gland_seals, inlet_pre)
+        : undefined;
+
+    if (glandSealsSummary && req.deduct_gland_leakage && section_leakage_kg_s.length > 0) {
+      section_leakage_kg_s[0] += glandSealsSummary.externalLossKgS;
     }
 
     const res = TurbineSolver.solve_full_turbine({
@@ -241,11 +254,29 @@ export async function POST(request: Request) {
             neckStressMPa
           );
 
+          const bladeMatId = req.blade_material_id ?? "X20CrMo13";
+          const stageTempC = st.outlet_state.T - 273.15;
+
           const safety = evaluateSafetyFactor({
-            materialId: req.blade_material_id ?? "X20CrMo13",
-            tempC: st.outlet_state.T - 273.15,
+            materialId: bladeMatId,
+            tempC: stageTempC,
             stressMPa: criticalStressMPa,
             mode: "tension",
+          });
+
+          const governing = evaluateGoverningAllowable({
+            materialId: bladeMatId,
+            tempC: stageTempC,
+            stressMPa: criticalStressMPa,
+            designLifeHours: req.design_life_hours ?? 100_000,
+          });
+
+          const fatigue = evaluateGoodmanFatigue({
+            steadyStressMPa:
+              combined?.combinedStressMPa ?? baseStress.airfoilRootStressMPa ?? 0,
+            bendingStressMPa: combined?.bendingStressMPa ?? 0,
+            materialId: bladeMatId,
+            tempC: stageTempC,
           });
 
           bladeStress = {
@@ -254,7 +285,24 @@ export async function POST(request: Request) {
             shearStressMPa,
             bendingStressMPa: combined?.bendingStressMPa,
             combinedStressMPa: combined?.combinedStressMPa,
-            safety,
+            safety: {
+              ...safety,
+              allowableMPa: governing.effectiveAllowableMPa,
+              safetyFactor: governing.safetyFactor,
+              status: governing.status,
+            },
+            governingMode: governing.governingMode,
+            creep: {
+              allowableCreepMPa: governing.allowableCreepMPa,
+              ruptureHours: governing.ruptureHours,
+              lifeFractionPct: governing.lifeFractionPct,
+              status: governing.status,
+            },
+            fatigue: {
+              alternatingStressMPa: fatigue.alternatingStressMPa,
+              goodmanSafetyFactor: fatigue.goodmanSafetyFactor,
+              status: fatigue.status,
+            },
           };
         }
 
@@ -312,16 +360,47 @@ export async function POST(request: Request) {
     }
 
     const last_ch = res.sections_channel[res.sections_channel.length - 1];
-    const last_state = last_ch.stages[last_ch.stages.length - 1].outlet_state;
+    const last_stage = last_ch.stages[last_ch.stages.length - 1];
+    const last_state = last_stage.outlet_state;
     const max_err = Math.max(...res.sections_channel.map((ch) => ch.energy_balance_error_pct));
 
+    let exhaustLoss;
+    let total_power_mw_net = res.total_power_mw;
+    let exhaust_T_c = last_state.T - 273.15;
+    let exhaust_x = last_state.x;
+
+    if (req.exhaust_loss?.enabled) {
+      const c2zMs = Math.abs(
+        last_stage.c2 * Math.sin((last_stage.alpha2_deg * Math.PI) / 180.0)
+      );
+      const lastSecMassFlow =
+        res.macro_balance.sections[res.macro_balance.sections.length - 1]?.mass_flow ??
+        req.m_dot_in_kg_s;
+      exhaustLoss = computeExhaustLoss({
+        c2zMs,
+        massFlowKgS: lastSecMassFlow,
+        outletEnthalpyJkg: last_state.h,
+        config: req.exhaust_loss,
+      });
+      total_power_mw_net = Math.max(res.total_power_mw - exhaustLoss.exhaustLossKw / 1000, 0);
+      const effExhaustState = SteamProperties.from_ph(
+        last_state.P,
+        exhaustLoss.effectiveOutletEnthalpyJkg
+      );
+      exhaust_T_c = effExhaustState.T - 273.15;
+      exhaust_x = effExhaustState.x;
+    }
+
+    let drum_steps_thrust_kn = 0.0;
     for (const step of req.drum_steps ?? []) {
-      total_axial_thrust_kn += StageMechanics.drum_step_thrust_kn(
+      const stepKn = StageMechanics.drum_step_thrust_kn(
         step.d_from_m,
         step.d_to_m,
         step.P_step_pa,
         step.P_ref_pa ?? 0.0
       );
+      drum_steps_thrust_kn += stepKn;
+      total_axial_thrust_kn += stepKn;
     }
 
     const inlet_state = res.macro_balance.sections[0].inlet;
@@ -374,11 +453,17 @@ export async function POST(request: Request) {
       };
     }
 
-    const bearingMaxThrustN = 120_000;
+    const bearingMaxThrustN =
+      req.bearing_max_thrust_kn && req.bearing_max_thrust_kn > 0
+        ? req.bearing_max_thrust_kn * 1000
+        : 120_000;
     const netThrustN = residual_axial_thrust_kn * 1000;
     const thrustUtilPct = (Math.abs(netThrustN) / bearingMaxThrustN) * 100;
     const axialThrust = {
-      stagesAxialThrustN: total_axial_thrust_kn * 1000,
+      stagesAxialThrustN: (total_axial_thrust_kn - drum_steps_thrust_kn) * 1000,
+      ...(req.drum_steps && req.drum_steps.length > 0
+        ? { drumStepsThrustN: drum_steps_thrust_kn * 1000 }
+        : {}),
       balancePistonForceN: -piston_relief_kn * 1000,
       netThrustN,
       utilizationPct: thrustUtilPct,
@@ -405,10 +490,10 @@ export async function POST(request: Request) {
     });
 
     const response: FullTurbineResponse = {
-      total_power_mw: res.total_power_mw,
+      total_power_mw: total_power_mw_net,
       macro_power_mw: res.macro_balance.total_internal_power_mw,
-      exhaust_T_c: last_state.T - 273.15,
-      exhaust_x: last_state.x,
+      exhaust_T_c,
+      exhaust_x,
       max_energy_balance_error_pct: max_err,
       total_axial_thrust_kn,
       max_centrifugal_stress_mpa: max_stress_mpa,
@@ -422,6 +507,8 @@ export async function POST(request: Request) {
         shaftSafety,
         bearingMaxThrustN,
       },
+      ...(exhaustLoss ? { exhaustLoss } : {}),
+      ...(glandSealsSummary ? { glandSealsSummary } : {}),
       stages: stages_out,
       mollier_points: res.mollier_points,
       alerts: combined_alerts,

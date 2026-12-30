@@ -4,15 +4,27 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 import { computeCampbellDiagram } from "./campbell";
+import {
+  computeAllowableCreepStressMPa,
+  estimateCreepRuptureHours,
+  evaluateGoverningAllowable,
+} from "./creep";
 import { CurtisStageSolver } from "./curtisStage";
 import { CycleBalance } from "./cycleBalance";
+import { computeExhaustLoss } from "./exhaustLoss";
+import { evaluateGoodmanFatigue } from "./fatigue";
+import { evaluateGlandSeals } from "./glandSeals";
 import { FIXATIONS_TB, getFixationTB } from "./fixations";
 import { FIXATIONS_HG, getFixationHG } from "./fixationsHG";
 import { FIXATION_TB25_32A115 } from "./fixationsTB25";
 import { FIXATION_TB32_36A115 } from "./fixationsTB32";
 import { FIXATION_TB40_50A127 } from "./fixationsTB40";
 import { pSat, tSat } from "./iapwsIf97";
-import { StageLosses } from "./losses";
+import {
+  computeCascadeProfileAndSecondaryLoss,
+  reynoldsLossFactor,
+  StageLosses,
+} from "./losses";
 import { evaluateSafetyFactor, interpolateMaterialAtTemp } from "./materials";
 import {
   computeNetAxialThrust,
@@ -522,6 +534,21 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
       highStressTaper.summary.maxEstimatedStressMPa <
         highStressFull.summary.maxEstimatedStressMPa
     );
+
+    // 4. Modo Ø colar (Dc constante na seção)
+    const collarDesign = generatePreliminaryDesign({
+      P_in_pa: 65e5,
+      T_in_k: 485 + 273.15,
+      P_ex_pa: 2.5e5,
+      m_dot_in_kg_s: 20,
+      rpm: 6000,
+      architecture: "action",
+      diameterMode: "collar",
+    });
+    assert.equal(collarDesign.sections_geometry[0].diameter_mode, "collar");
+    const dcs = collarDesign.sections_geometry[0].d_mean_m;
+    assert.ok(dcs.length >= 2);
+    assert.ok(dcs.every((d) => d === dcs[0]));
   });
 
   it("calcula α1 via O1/t1, perda de bordo de fuga ζ_kr e mantém retrocompatibilidade sem cascata", () => {
@@ -610,5 +637,243 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     // Com ρ_m = 0.25 e l/Dm = 0.35, rm/rk = 0.4/0.26 = 1.538 => ρ_raiz < 0
     assert.ok(eq.root.reaction < 0);
     assert.ok(eq.warnings.some((w) => w.includes("Reação negativa na raiz")));
+  });
+
+  it("valida fluência Larson-Miller, transição escoamento->fluência, fadiga Goodman e drumSteps", () => {
+    // 1. Monotonicidade de Larson-Miller (T ou σ maior => t_r menor)
+    const trLowT = estimateCreepRuptureHours({
+      materialId: "X20CrMo13",
+      tempC: 450,
+      stressMPa: 180,
+    })!;
+    const trHighT = estimateCreepRuptureHours({
+      materialId: "X20CrMo13",
+      tempC: 520,
+      stressMPa: 180,
+    })!;
+    const trHighS = estimateCreepRuptureHours({
+      materialId: "X20CrMo13",
+      tempC: 450,
+      stressMPa: 260,
+    })!;
+    assert.ok(trHighT < trLowT);
+    assert.ok(trHighS < trLowT);
+
+    // 2. Transição escoamento -> fluência
+    const govLowT = evaluateGoverningAllowable({
+      materialId: "X20CrMo13",
+      tempC: 200,
+      stressMPa: 150,
+      designLifeHours: 100_000,
+    });
+    const govHighT = evaluateGoverningAllowable({
+      materialId: "X20CrMo13",
+      tempC: 500,
+      stressMPa: 150,
+      designLifeHours: 100_000,
+    });
+    assert.equal(govLowT.governingMode, "yield");
+    assert.equal(govHighT.governingMode, "creep");
+    assert.ok(govHighT.effectiveAllowableMPa < govHighT.allowableYieldMPa);
+    assert.ok(
+      (computeAllowableCreepStressMPa({
+        materialId: "X20CrMo13",
+        tempC: 500,
+        designLifeHours: 200_000,
+      }) ?? 0) <
+        (computeAllowableCreepStressMPa({
+          materialId: "X20CrMo13",
+          tempC: 500,
+          designLifeHours: 100_000,
+        }) ?? 0)
+    );
+
+    // 3. Critério de Goodman (HCF)
+    const fatBase = evaluateGoodmanFatigue({
+      steadyStressMPa: 180,
+      bendingStressMPa: 60,
+      stimulusFactor: 0.15,
+      materialId: "X20CrMo13",
+      tempC: 400,
+    });
+    const fatHighBend = evaluateGoodmanFatigue({
+      steadyStressMPa: 180,
+      bendingStressMPa: 140,
+      stimulusFactor: 0.15,
+      materialId: "X20CrMo13",
+      tempC: 400,
+    });
+    const fatHighStim = evaluateGoodmanFatigue({
+      steadyStressMPa: 180,
+      bendingStressMPa: 60,
+      stimulusFactor: 0.45,
+      materialId: "X20CrMo13",
+      tempC: 400,
+    });
+    assert.ok(fatHighBend.goodmanSafetyFactor < fatBase.goodmanSafetyFactor);
+    assert.ok(fatHighStim.goodmanSafetyFactor < fatBase.goodmanSafetyFactor);
+
+    // 4. Empuxo axial com drumSteps vs. sem drumSteps
+    const thrustBase = computeNetAxialThrust({
+      stageAxialForcesN: [15_000, 12_000],
+      bearingMaxThrustN: 120_000,
+    });
+    const thrustWithStep = computeNetAxialThrust({
+      stageAxialForcesN: [15_000, 12_000],
+      drumSteps: [
+        { label: "Degrau AP", dOuterM: 0.4, dInnerM: 0.3, pressurePa: 10e5, direction: 1 },
+      ],
+      bearingMaxThrustN: 120_000,
+    });
+    const expectedStepN = 10e5 * (Math.PI / 4) * (0.4 ** 2 - 0.3 ** 2);
+    assert.equal(thrustBase.drumStepsThrustN, undefined);
+    assert.ok(Math.abs((thrustWithStep.drumStepsThrustN ?? 0) - expectedStepN) < 1e-3);
+    assert.ok(
+      Math.abs(thrustWithStep.netThrustN - (thrustBase.netThrustN + expectedStepN)) < 1e-3
+    );
+  });
+
+  it("valida Fase 4: acoplamento ΔP/P0 em NozzleGoverning, perda de escape e selagens de eixo", () => {
+    // 1. NozzleGoverning: reduzir valve_dp_rel_full_open aumenta P pós-válvula e altera T_ch
+    const baseCfg = {
+      P_in_design_pa: 42.68e5,
+      T_in_design_k: 450 + 273.15,
+      P_chamber_design_pa: 22.58e5,
+      P_ex_design_pa: 2.5e5,
+      m_dot_design_kg_s: 50,
+      valves: [
+        { name: "V1", max_flow_kg_s: 20, n_nozzles: 14 },
+        { name: "V2", max_flow_kg_s: 20, n_nozzles: 14 },
+        { name: "V3", max_flow_kg_s: 10, n_nozzles: 8 },
+      ],
+      d_mean_reg_m: 0.67,
+      rpm: 6000,
+    };
+    const ptDefault = NozzleGoverningSolver.solve_point(
+      { ...baseCfg, valve_dp_rel_full_open: 0.03 },
+      35
+    );
+    const ptRealDp = NozzleGoverningSolver.solve_point(
+      { ...baseCfg, valve_dp_rel_full_open: 0.0163 },
+      35
+    );
+    assert.ok(
+      ptRealDp.valves_state[0].P_after_valve_bar >
+        ptDefault.valves_state[0].P_after_valve_bar
+    );
+    // Mistura térmica na câmara varia em carga parcial
+    const ptPartLoad = NozzleGoverningSolver.solve_point(
+      { ...baseCfg, valve_dp_rel_full_open: 0.0163 },
+      15
+    );
+    assert.ok(Math.abs(ptPartLoad.T_chamber_c - ptRealDp.T_chamber_c) > 0.1);
+
+    // 2. ExhaustLoss: monotonicidade com c2z e interpolação em curve_points
+    const exLow = computeExhaustLoss({
+      c2zMs: 120,
+      massFlowKgS: 20,
+      outletEnthalpyJkg: 2_500_000,
+      config: { enabled: true, diffuser_recovery_efficiency: 0.3 },
+    });
+    const exHigh = computeExhaustLoss({
+      c2zMs: 220,
+      massFlowKgS: 20,
+      outletEnthalpyJkg: 2_500_000,
+      config: { enabled: true, diffuser_recovery_efficiency: 0.3 },
+    });
+    assert.ok(exHigh.exhaustLossKjKg > exLow.exhaustLossKjKg);
+    assert.ok(exHigh.effectiveOutletEnthalpyJkg > 2_500_000);
+
+    const exCurve = computeExhaustLoss({
+      c2zMs: 150,
+      massFlowKgS: 20,
+      outletEnthalpyJkg: 2_500_000,
+      config: {
+        enabled: true,
+        curve_points: [
+          { c2zMs: 100, lossKjKg: 10 },
+          { c2zMs: 200, lossKjKg: 30 },
+        ],
+      },
+    });
+    assert.ok(Math.abs(exCurve.exhaustLossKjKg - 20) < 1e-6);
+
+    // 3. GlandSeals: vazão > 0 e separação perda externa vs. reinjeção
+    const inletRef = SteamProperties.from_pt(42.68e5, 450 + 273.15);
+    const gland = evaluateGlandSeals(
+      [
+        {
+          name: "Selagem AP",
+          d_shaft_m: 0.22,
+          n_teeth: 24,
+          radial_clearance_m: 0.0004,
+          P_high_pa: 22e5,
+          P_low_pa: 1.2e5,
+        },
+        {
+          name: "Selagem Intermediária",
+          d_shaft_m: 0.22,
+          n_teeth: 16,
+          radial_clearance_m: 0.0004,
+          P_high_pa: 12e5,
+          P_low_pa: 3e5,
+          return_stage_index: 4,
+        },
+      ],
+      inletRef
+    );
+    assert.ok(gland.totalLeakageKgS > 0);
+    assert.ok(gland.externalLossKgS > 0);
+    assert.ok((gland.reinjectionByStage[4] ?? 0) > 0);
+    assert.ok(
+      Math.abs(
+        gland.externalLossKgS + (gland.reinjectionByStage[4] ?? 0) - gland.totalLeakageKgS
+      ) < 1e-9
+    );
+  });
+
+  it("valida Fase 5B: Reynolds, deflexão/geometria e umidade enhanced vs. baumann", () => {
+    // 1. Monotonicidade de reynoldsLossFactor
+    const fLow = reynoldsLossFactor({ re: 5e4 });
+    const fRef = reynoldsLossFactor({ re: 2e5 });
+    const fHigh = reynoldsLossFactor({ re: 2e6 });
+    assert.ok(fLow > fRef);
+    assert.equal(fRef, 1.0);
+    assert.ok(fHigh <= fRef);
+
+    // 2. Deflexão e altura relativa (Δβ maior ou l̄ menor eleva perda)
+    const baseLoss = computeCascadeProfileAndSecondaryLoss({
+      zeta_profile_base: 0.04,
+      chord_b: 0.04,
+      blade_height_l: 0.08,
+      deflection_deg: 65,
+      reynolds_number: 2e5,
+    });
+    const highDefl = computeCascadeProfileAndSecondaryLoss({
+      zeta_profile_base: 0.04,
+      chord_b: 0.04,
+      blade_height_l: 0.08,
+      deflection_deg: 115,
+      reynolds_number: 2e5,
+    });
+    const shortBlade = computeCascadeProfileAndSecondaryLoss({
+      zeta_profile_base: 0.04,
+      chord_b: 0.04,
+      blade_height_l: 0.03,
+      deflection_deg: 65,
+      reynolds_number: 2e5,
+    });
+    assert.ok(highDefl.zeta_friction > baseLoss.zeta_friction);
+    assert.ok(highDefl.zeta_secondary > baseLoss.zeta_secondary);
+    assert.ok(shortBlade.zeta_secondary > baseLoss.zeta_secondary);
+
+    // 3. Umidade enhanced: igual a baumann em x >= 0.95 e maior em x = 0.88
+    const w96Baumann = StageLosses.wetness_loss(0.96, 0.96, 0.85, "baumann");
+    const w96Enh = StageLosses.wetness_loss(0.96, 0.96, 0.85, "enhanced");
+    assert.equal(w96Enh, w96Baumann);
+
+    const w88Baumann = StageLosses.wetness_loss(0.88, 0.88, 0.85, "baumann");
+    const w88Enh = StageLosses.wetness_loss(0.88, 0.88, 0.85, "enhanced");
+    assert.ok(w88Enh > w88Baumann);
   });
 });

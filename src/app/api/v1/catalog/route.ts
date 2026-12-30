@@ -13,10 +13,17 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const url = new URL(request.url);
+    const compFilter = url.searchParams.get("componentType");
+    const validCompFilter =
+      compFilter === "rotor" || compFilter === "reversor" ? compFilter : null;
+
     const [afRows, rtRows, cbRows, matRows] = await Promise.all([
-      db.select().from(airfoils),
+      validCompFilter
+        ? db.select().from(airfoils).where(eq(airfoils.component_type, validCompFilter))
+        : db.select().from(airfoils),
       db.select().from(bladeRoots),
       db.select().from(bladeCombos),
       db.select().from(materials),
@@ -31,8 +38,14 @@ export async function GET() {
         code: a.code,
         fullDesignation: a.full_designation,
         kind: a.kind,
+        componentType: a.component_type ?? "rotor",
         areaMm2: a.area_mm2,
         weightKgPerM: a.weight_kg_per_m,
+        axialChordMm: a.axial_chord_mm,
+        throatMm: a.throat_mm,
+        trailingEdgeMm: a.trailing_edge_mm,
+        inletAngleDeg: a.inlet_angle_deg,
+        outletAngleDeg: a.outlet_angle_deg,
         points: safeJsonParse(a.points_json, null),
         arcs: safeJsonParse(a.arcs_json, null),
         extraSpecs: safeJsonParse(a.extra_specs_json, null),
@@ -105,15 +118,27 @@ export async function POST(request: Request) {
         );
       }
 
+      const componentType =
+        body.data.componentType === "reversor" ? "reversor" : "rotor";
       const [inserted] = await db
         .insert(airfoils)
         .values({
           code,
           full_designation: fullDesignation,
           kind: airfoilKind,
+          component_type: componentType,
           area_mm2: typeof body.data.areaMm2 === "number" ? body.data.areaMm2 : null,
           weight_kg_per_m:
             typeof body.data.weightKgPerM === "number" ? body.data.weightKgPerM : null,
+          axial_chord_mm:
+            typeof body.data.axialChordMm === "number" ? body.data.axialChordMm : null,
+          throat_mm: typeof body.data.throatMm === "number" ? body.data.throatMm : null,
+          trailing_edge_mm:
+            typeof body.data.trailingEdgeMm === "number" ? body.data.trailingEdgeMm : null,
+          inlet_angle_deg:
+            typeof body.data.inletAngleDeg === "number" ? body.data.inletAngleDeg : null,
+          outlet_angle_deg:
+            typeof body.data.outletAngleDeg === "number" ? body.data.outletAngleDeg : null,
           points_json: body.data.points ? JSON.stringify(body.data.points) : null,
           arcs_json: body.data.arcs ? JSON.stringify(body.data.arcs) : null,
           extra_specs_json: body.data.extraSpecs ? JSON.stringify(body.data.extraSpecs) : null,

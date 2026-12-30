@@ -21,6 +21,8 @@ interface Props {
   defaultPinBar?: number;
   defaultTinC?: number;
   defaultFlowTH?: number;
+  hasSolverData?: boolean;
+  onSizingResultChange?: (result: ValveSizingResponse | null) => void;
 }
 
 type ValveProfile = "auto" | "modelo_1_ap" | "modelo_1_bp" | "modelo_2" | "custom";
@@ -142,6 +144,8 @@ export function ValveSizingPanel({
   defaultPinBar,
   defaultTinC,
   defaultFlowTH,
+  hasSolverData = true,
+  onSizingResultChange,
 }: Props) {
   const [profileMode, setProfileMode] = useState<ValveProfile>("auto");
   const [mode, setMode] = useState<ValveSizingMode>("evaluate");
@@ -156,17 +160,17 @@ export function ValveSizingPanel({
     return "custom";
   }, [profileMode, projectName, stageType]);
 
-  const [pInBar, setPInBar] = useState(42.68);
-  const [tInC, setTInC] = useState(460.0);
-  const [pDownBar, setPDownBar] = useState<number | null>(22.58);
+  const [pInBar, setPInBar] = useState(0);
+  const [tInC, setTInC] = useState(0);
+  const [pDownBar, setPDownBar] = useState<number | null>(null);
   const [cTarget, setCTarget] = useState(55.0);
   const [cWarn, setCWarn] = useState(70.0);
   const [maxDpPct, setMaxDpPct] = useState(5.0);
   const [valves, setValves] = useState<ValveRowState[]>([]);
 
-  const [nozzleEnabled, setNozzleEnabled] = useState(true);
-  const [nozzleName, setNozzleName] = useState("Admissão DN12 (600#)");
-  const [nozzleIdMm, setNozzleIdMm] = useState(300);
+  const [nozzleEnabled, setNozzleEnabled] = useState(false);
+  const [nozzleName, setNozzleName] = useState("Admissão");
+  const [nozzleIdMm, setNozzleIdMm] = useState(250);
   const [nozzleVelLimit, setNozzleVelLimit] = useState(55.0);
 
   const [result, setResult] = useState<ValveSizingResponse | null>(null);
@@ -174,6 +178,16 @@ export function ValveSizingPanel({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (effectiveProfile === "custom" && !hasSolverData) {
+      setPInBar(0);
+      setTInC(0);
+      setPDownBar(null);
+      setValves([]);
+      setNozzleEnabled(false);
+      setResult(null);
+      setError(null);
+      return;
+    }
     const bundle = buildPreset(effectiveProfile, req);
     setPInBar(
       defaultPinBar !== undefined && Number.isFinite(defaultPinBar) && defaultPinBar > 0
@@ -211,6 +225,7 @@ export function ValveSizingPanel({
     setNozzleVelLimit(bundle.nozzleVelLimit);
   }, [
     effectiveProfile,
+    hasSolverData,
     req.P_in_pa,
     req.T_in_k,
     req.P_ex_pa,
@@ -278,9 +293,11 @@ export function ValveSizingPanel({
     try {
       const res = await sizeOrEvaluateValves(payload);
       setResult(res);
+      onSizingResultChange?.(res);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao calcular válvulas.");
       setResult(null);
+      onSizingResultChange?.(null);
     } finally {
       setLoading(false);
     }

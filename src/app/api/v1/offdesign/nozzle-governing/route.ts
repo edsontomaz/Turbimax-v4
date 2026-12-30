@@ -22,6 +22,7 @@ export async function POST(request: Request) {
       valves,
       d_mean_reg_m: req.d_mean_reg_m,
       rpm: req.rpm,
+      valve_dp_rel_full_open: req.valve_dp_rel_full_open,
       eta_reg_design: req.eta_reg_design,
       eta_downstream_design: req.eta_downstream_design,
       power_train: req.power_train ?? null,

@@ -12,7 +12,8 @@
     {
       "d_mean_m": [0.402, 0.2724, 0.2743, 0.2763, 0.2782],
       "reaction": [0.05, 0.48, 0.50, 0.50, 0.50],
-      "delta_tip_m": [0.0004, 0.0003, 0.0003, 0.0003, 0.0003]
+      "delta_tip_m": [0.0004, 0.0003, 0.0003, 0.0003, 0.0003],
+      "cascade": [{ "blade_count_nozzle": 33 }, null, null, null, null]
     },
     {
       "d_mean_m": [0.270, 0.2739, 0.2778, 0.2817, 0.2856, 0.2895, 0.2934, 0.2973],
@@ -63,6 +64,24 @@
       "d_to_m": 0.250,
       "P_step_pa": 6330000,
       "P_ref_pa": 7200
+    }
+  ],
+  "gland_seals": [
+    {
+      "name": "Selagem Dianteira AP",
+      "d_shaft_m": 0.200,
+      "n_teeth": 32,
+      "radial_clearance_m": 0.0003,
+      "P_high_pa": 6330000,
+      "P_low_pa": 101325
+    },
+    {
+      "name": "Selagem Traseira BP",
+      "d_shaft_m": 0.200,
+      "n_teeth": 20,
+      "radial_clearance_m": 0.00035,
+      "P_high_pa": 101325,
+      "P_low_pa": 7200
     }
   ]
 }

@@ -1,9 +1,18 @@
+import type { ExhaustLossConfig, ExhaustLossResult } from "@/lib/turbine/exhaustLoss";
+import type { GlandSealIn, GlandSealsSummary } from "@/lib/turbine/glandSeals";
 import type { MaterialId, SafetyEvaluation } from "@/lib/turbine/materials";
 import type { AxialThrustResult, ShaftTorsionResult } from "@/lib/turbine/mechanics";
 import type { RadialEquilibriumResult } from "@/lib/turbine/radialEquilibrium";
 import type { StageCascadeIn } from "@/lib/turbine/stage1d";
 
-export type { StageCascadeIn, RadialEquilibriumResult };
+export type {
+  StageCascadeIn,
+  RadialEquilibriumResult,
+  ExhaustLossConfig,
+  ExhaustLossResult,
+  GlandSealIn,
+  GlandSealsSummary,
+};
 
 export interface ExtractionIn {
   pressure_pa: number;
@@ -92,6 +101,15 @@ export interface FullTurbineRequest {
   drum_steps?: DrumStepIn[];
   blade_material_id?: MaterialId;
   shaft_material_id?: MaterialId;
+  /** Vida de projeto para fluência [h] (padrão: 100000) */
+  design_life_hours?: number;
+  /** Capacidade máxima do mancal axial [kN] (padrão: 120) */
+  bearing_max_thrust_kn?: number;
+  /** Curva opcional de perda de escape (Fase 4) */
+  exhaust_loss?: ExhaustLossConfig;
+  /** Selagens de eixo / gland steam opcionais (Fase 4) */
+  gland_seals?: GlandSealIn[];
+  deduct_gland_leakage?: boolean;
 }
 
 export interface StageBladeStress {
@@ -107,6 +125,18 @@ export interface StageBladeStress {
   bendingStressMPa?: number;
   combinedStressMPa?: number;
   safety?: SafetyEvaluation;
+  governingMode?: "yield" | "creep";
+  creep?: {
+    allowableCreepMPa: number | null;
+    ruptureHours: number | null;
+    lifeFractionPct: number | null;
+    status: "ok" | "warning" | "fail";
+  };
+  fatigue?: {
+    alternatingStressMPa: number;
+    goodmanSafetyFactor: number;
+    status: "ok" | "warning" | "fail";
+  };
 }
 
 export interface StageSummaryOut {
@@ -167,6 +197,8 @@ export interface FullTurbineResponse {
   residual_axial_thrust_kn?: number;
   total_piston_leakage_kg_s?: number;
   mechanicalSummary?: MechanicalSummaryOut;
+  exhaustLoss?: ExhaustLossResult;
+  glandSealsSummary?: GlandSealsSummary;
   stages: StageSummaryOut[];
   mollier_points: MollierPoint[];
   alerts: string[];
@@ -254,6 +286,7 @@ export interface NozzleGoverningRequest {
   valves: ValveGroupIn[];
   d_mean_reg_m: number;
   rpm: number;
+  valve_dp_rel_full_open?: number;
   eta_reg_design: number;
   eta_downstream_design: number;
   power_train?: PowerTrainIn | null;
