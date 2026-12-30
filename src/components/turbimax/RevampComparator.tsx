@@ -58,13 +58,13 @@ function BladeStressComparisonTable({
   if (rows.length === 0) return null;
 
   return (
-    <div className="border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 border-b border-gray-300 dark:border-[#303842] bg-[#f4f6f8] dark:bg-[#222830] text-[11px] font-bold uppercase tracking-wider">
+    <div className="border border-border bg-surface rounded-[3px] overflow-hidden">
+      <div className="px-3 py-1.5 border-b border-border bg-surface-2 text-[11px] font-bold uppercase tracking-wider">
         Comparação de Tensões na Raiz (Catálogo Série A / HG-20)
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-[11px] tabular-nums border-collapse">
-          <thead className="bg-[#f8f9fa] dark:bg-[#222830] text-gray-600 dark:text-gray-300 border-b border-gray-300 dark:border-[#303842]">
+          <thead className="bg-[#f8f9fa] dark:bg-[#222830] text-neutral border-b border-border">
             <tr>
               <th className="py-1.5 px-3 text-left font-sans font-semibold">Est.</th>
               <th className="py-1.5 px-3 text-left font-sans font-semibold">Perfil / Pé</th>
@@ -76,7 +76,7 @@ function BladeStressComparisonTable({
               <th className="py-1.5 px-3 text-right font-semibold">Δ%</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200 dark:divide-[#303842]">
+          <tbody className="divide-y divide-border">
             {rows.map(({ stageNumber, nom, rev }) => {
               const label = rev?.airfoilCode
                 ? `${rev.airfoilCode} / ${rev.fixationCode}`
@@ -124,7 +124,7 @@ export function RevampComparator({
 }: Props) {
   if (!baseline) {
     return (
-      <div className="border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] rounded-[3px] p-6 text-center space-y-3">
+      <div className="border border-border bg-surface rounded-[3px] p-6 text-center space-y-3">
         <LockIcon className="w-7 h-7 mx-auto opacity-50" />
         <div className="space-y-1">
           <h3 className="text-xs font-bold uppercase tracking-wider">
@@ -139,7 +139,7 @@ export function RevampComparator({
         <button
           onClick={onFreezeBaseline}
           disabled={!currentData}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[#0f4c81] hover:bg-[#145e9e] disabled:opacity-40 text-white rounded-[3px] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-primary-solid hover:bg-primary-strong disabled:opacity-40 text-white rounded-[3px] cursor-pointer"
         >
           <LockIcon className="w-3.5 h-3.5" /> Congelar Caso Base Atual
         </button>
@@ -149,7 +149,7 @@ export function RevampComparator({
 
   if (!currentData) {
     return (
-      <div className="border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] rounded-[3px] p-4 text-xs">
+      <div className="border border-border bg-surface rounded-[3px] p-4 text-xs">
         Caso base congelado ({baseline.label}). Clique em <strong>Executar Solver</strong> para
         comparar.
       </div>
@@ -309,10 +309,10 @@ export function RevampComparator({
 
   return (
     <div className="space-y-3">
-      <div className="border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] rounded-[3px] overflow-hidden">
-        <div className="px-3 py-2 border-b border-gray-300 dark:border-[#303842] bg-[#f4f6f8] dark:bg-[#222830] flex flex-wrap items-center justify-between gap-2">
+      <div className="border border-border bg-surface rounded-[3px] overflow-hidden">
+        <div className="px-3 py-2 border-b border-border bg-surface-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[11px]">
-            <LockIcon className="w-3.5 h-3.5 text-[#0f4c81] dark:text-blue-400" />
+            <LockIcon className="w-3.5 h-3.5 text-primary" />
             <span className="font-bold uppercase tracking-wider">
               Caso Base: {baseline.label}
             </span>
@@ -322,7 +322,7 @@ export function RevampComparator({
           </div>
           <div className="flex items-center gap-1.5 print:hidden">
             <button
-              onClick={() => exportRevampCsv(baseline.label || "turbimax", exportRows)}
+              onClick={() => exportRevampCsv(baseline.label || "steamsize", exportRows)}
               className="inline-flex items-center gap-1 px-2 py-1 text-[11px] border border-gray-400/50 rounded-[3px] hover:bg-gray-500/10 cursor-pointer"
             >
               <DownloadIcon className="w-3 h-3" /> CSV
@@ -356,7 +356,7 @@ export function RevampComparator({
 
         <div className="overflow-x-auto">
           <table className="w-full text-[11px] tabular-nums border-collapse">
-            <thead className="bg-[#f8f9fa] dark:bg-[#222830] text-gray-600 dark:text-gray-300 border-b border-gray-300 dark:border-[#303842]">
+            <thead className="bg-[#f8f9fa] dark:bg-[#222830] text-neutral border-b border-border">
               <tr>
                 <th className="py-1.5 px-3 text-left font-sans font-semibold">Parâmetro</th>
                 <th className="py-1.5 px-3 text-right font-semibold">Nominal (Base)</th>
@@ -365,7 +365,7 @@ export function RevampComparator({
                 <th className="py-1.5 px-3 text-right font-semibold">Δ Relativo (%)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-[#303842]">
+            <tbody className="divide-y divide-border">
               {rows.map((r) => {
                 const diff = r.cur - r.base;
                 const pct = Math.abs(r.base) > 1e-9 ? (diff / r.base) * 100 : 0;
@@ -402,11 +402,11 @@ export function RevampComparator({
         </div>
       </div>
 
-      <div className="border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] rounded-[3px] overflow-hidden">
-        <div className="px-3 py-1.5 border-b border-gray-300 dark:border-[#303842] bg-[#f4f6f8] dark:bg-[#222830] text-[11px] font-bold uppercase tracking-wider">
+      <div className="border border-border bg-surface rounded-[3px] overflow-hidden">
+        <div className="px-3 py-1.5 border-b border-border bg-surface-2 text-[11px] font-bold uppercase tracking-wider">
           Semáforo de Limites — Cenário Atual
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-gray-200 dark:divide-[#303842]">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border">
           {checks.map((ck) => {
             const Icon =
               ck.status === "ok"

@@ -43,9 +43,9 @@ export function MechanicalSummaryBar({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {/* Card 1 — Empuxo Axial Líquido (Estágios + Pistões) */}
       {axialThrust && (
-        <div className="rounded-[3px] border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] p-3 text-xs">
+        <div className="rounded-[3px] border border-border bg-surface p-3 text-xs">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
               <CalculationHelp label="Empuxo Axial Líquido (Estágios + Pistões)" text={`Estágios (${fmtKn(axialThrust.stagesAxialThrustN)}) + pistões (${fmtKn(axialThrust.balancePistonForceN)}) = ${fmtKn(axialThrust.netThrustN)}. A utilização é o módulo da carga líquida dividido pela capacidade do mancal, em porcentagem.`} />
             </span>
             {thrustStatus && (
@@ -62,26 +62,26 @@ export function MechanicalSummaryBar({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+              <div className="text-[10px] uppercase text-neutral-muted">
                 Estágios (Σ Rₐ)
               </div>
-              <div className="font-mono font-medium text-gray-900 dark:text-gray-100">
+              <div className="font-mono font-medium text-foreground">
                 {fmtKn(axialThrust.stagesAxialThrustN)}
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+              <div className="text-[10px] uppercase text-neutral-muted">
                 Pistões (AK)
               </div>
-              <div className="font-mono font-medium text-gray-900 dark:text-gray-100">
+              <div className="font-mono font-medium text-foreground">
                 {fmtKn(axialThrust.balancePistonForceN)}
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+              <div className="text-[10px] uppercase text-neutral-muted">
                 Líquido mancal
               </div>
-              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+              <div className="font-mono font-semibold text-foreground">
                 {fmtKn(axialThrust.netThrustN)}
               </div>
             </div>
@@ -103,7 +103,7 @@ export function MechanicalSummaryBar({
                     style={{ width: `${Math.min(axialThrust.utilizationPct, 100)}%` }}
                   />
                 </div>
-                <div className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+                <div className="mt-1 text-[10px] text-neutral-muted">
                   Capacidade do mancal axial: {fmtKn(bearingMaxThrustN)}
                 </div>
               </div>
@@ -113,9 +113,9 @@ export function MechanicalSummaryBar({
 
       {/* Card 2 — Torção do Eixo */}
       {shaftTorsion && (
-        <div className="rounded-[3px] border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] p-3 text-xs">
+        <div className="rounded-[3px] border border-border bg-surface p-3 text-xs">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
               <CalculationHelp label="Torção do Eixo" text="Torque = potência interna ÷ velocidade angular. A tensão nominal é o torque dividido pelo módulo de resistência polar do eixo. A tensão máxima inclui o fator de concentração Kₜ." />
             </span>
             {shaftSafety && (
@@ -129,31 +129,31 @@ export function MechanicalSummaryBar({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">Torque</div>
-              <div className="font-mono font-medium text-gray-900 dark:text-gray-100">
+              <div className="text-[10px] uppercase text-neutral-muted">Torque</div>
+              <div className="font-mono font-medium text-foreground">
                 {(shaftTorsion.torqueNm / 1000).toFixed(2)} kN·m
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+              <div className="text-[10px] uppercase text-neutral-muted">
                 τ₀ nominal
               </div>
-              <div className="font-mono font-medium text-gray-900 dark:text-gray-100">
+              <div className="font-mono font-medium text-foreground">
                 {shaftTorsion.nominalShearMPa.toFixed(1)} MPa
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+              <div className="text-[10px] uppercase text-neutral-muted">
                 τ máx. (com Kₜ)
               </div>
-              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+              <div className="font-mono font-semibold text-foreground">
                 {shaftTorsion.peakShearMPa.toFixed(1)} MPa
               </div>
             </div>
           </div>
 
           {shaftSafety && (
-            <div className="mt-2 text-[10px] text-gray-500 dark:text-gray-400">
+            <div className="mt-2 text-[10px] text-neutral-muted">
               {shaftSafety.materialId} @ {shaftSafety.tempC.toFixed(0)} °C · limite torcional τ₀,₂
               ≈ {shaftSafety.yieldMPa.toFixed(0)} MPa
             </div>

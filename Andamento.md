@@ -16,7 +16,8 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
     - `fixationsHG.ts`: catálogo tipado `FIXATIONS_HG` (`HG-16` e `HG-20`) e `getFixationHG`.
     - `fixationsTB25.ts`, `fixationsTB32.ts` e `fixationsTB40.ts`: catálogos detalhados dos pés em pinheiro de 2 dentes `TB25` (`25 h6`), `TB32` (`32 h6`) e `TB40` (`40 h6`) + verificações `evaluateTB25RootDetails`/`evaluateTB32RootDetails`/`evaluateTB40RootDetails` em `mechanics.ts` e opções `32A115 / TB-25`, `36A115 / TB-32` e `50A127 / TB-40` em `GeometryEditor.tsx`.
     - `profiles20R60.ts`: catálogo tipado `PROFILES_20R60` (12 tamanhos `16..100`) e `getProfile20R60`.
-    - `profiles25A115.ts`, `profiles32A115.ts`, `profiles36A115.ts` e `profiles50A127.ts`: perfis `25A115/78°R`, `32A115`, `36A115/82° A.H.` (fechamento `R16`) e `50A127` (20 pontos, fechamento `R18`, área/peso calculados pelo Teorema de Green).
+    - `profiles20A115.ts`, `profiles25A115.ts`, `profiles32A115.ts`, `profiles36A115.ts` e `profiles50A127.ts`: perfis `20A115/78° - AH`, `25A115/78°R`, `32A115`, `36A115/82° A.H.` (fechamento `R16`) e `50A127` (20 pontos, fechamento `R18`).
+    - `fixationsST20_2.ts`: pé garfo/cavalete `ST20,2` (`20,2 × 31,5 mm`, rasgo escalonado) migrado ao SQLite com combinação `20A115 / ST20,2`.
   - **Mecânica Avançada e Materiais**:
     - `materials.ts`: catálogo de materiais (`X20CrMo13`, `X22CrMoV12-1`, `GENERIC_STEEL`), interpolação por temperatura e semáforo de fator de segurança (`ok | warning | fail`).
     - `sectionProperties.ts`: integração geométrica pelo Teorema de Green (`I_min`, `I_max`, `W_min`, `W_max` com arco `R16` discretizado) e tensão combinada na raiz (`computeCombinedRootStressMPa`).
@@ -29,7 +30,7 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
   - `MollierChart.tsx`: `<clipPath>`, linha isentrópica (`s = const`) e legenda inferior completa.
   - `OffDesignChart.tsx`, `NozzleGoverningChart.tsx` (Vazão por Válvula `t/h` + Ponto Inspecionado) e `ValveSizingPanel.tsx` (duplo painel automático **AP + BP** quando há extração regulada).
   - `RevampComparator.tsx`: comparativo Nominal vs. Repotenciamento incluindo `BladeStressComparisonTable` (`σ raiz` e `σ HG-20`).
-  - `AirfoilCrossSection.tsx`, `TB25RootSketch.tsx`, `TB32RootSketch.tsx`, `TB40RootSketch.tsx`, `HG16RootSketch.tsx` e `HG20RootSketch.tsx`: seção fechada do aerofólio em SVG (arco dinâmico `R16`/`R18`) e croquis paramétricos simétricos dos pés `TB25`, `TB32`, `TB40` (2 dentes a `14°`), `HG-16` e `HG-20` exibidos lado a lado no `Dashboard.tsx`.
+  - `AirfoilCrossSection.tsx`, `TB25RootSketch.tsx`, `TB32RootSketch.tsx`, `TB40RootSketch.tsx`, `HG16RootSketch.tsx`, `HG20RootSketch.tsx` e `ST20_2RootSketch.tsx`: seção fechada do aerofólio em SVG (arco dinâmico `R16`/`R18`) e croquis paramétricos simétricos dos pés `TB25`, `TB32`, `TB40`, `HG-16`, `HG-20` e `ST20,2` exibidos lado a lado no `Dashboard.tsx`.
 
 ---
 
@@ -43,6 +44,7 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] Módulos de materiais (`materials.ts`), propriedades de seção (`sectionProperties.ts`) e verificações mecânicas avançadas (`mechanics.ts`) integrados ao `/api/v1/turbine/solve`, card **Tensão na Raiz (Catálogo)** e barra `MechanicalSummaryBar.tsx` (Empuxo Axial Líquido + Torção do Eixo) no `Dashboard.tsx`.
 - [x] Seletores separados **Material da palheta** (`BLADE_MATERIALS`) e **Material do eixo / rotor** (`ROTOR_MATERIALS`: `28CrMoNiV4-9`, `30CrMoNiV5-11`, `21CrMoV5-7`, `26NiCrMoV14-5`) no Inspector do `Dashboard.tsx` e rotas de exemplo herdadas (`products`, `todos`, `simple-form`) removidas junto com seus links na `Sidebar.tsx`.
 - [x] Módulo de análise modal básica e Diagrama de Campbell (`src/lib/turbine/campbell.ts`) + componente SVG `src/components/turbimax/charts/CampbellChart.tsx` integrado ao `Dashboard.tsx` logo abaixo de `AirfoilCrossSection`.
+- [x] Banco local SQLite (`data/SteamSizedb.db`) com Drizzle ORM + `better-sqlite3` (tabelas `dt_airfoils`, `dt_blade_roots`, `dt_blade_combos`, `dt_materials` e `projects`), APIs REST `/api/v1/catalog` e `/api/v1/projects` (`Novo`, `Abrir`, `Salvar`, `Excluir`), `catalogRegistry.ts` e modal `+ Perfil / Pé` (`src/components/steamsize/CatalogManagerModal.tsx`) no padrão WEG Design System.
 - [x] Suíte de testes automatizados (`npm test` — **18/18 passed**) e validação de tipos (`npx tsc --noEmit` — **0 erros**).
 - [x] Repositório publicado no GitHub (`https://github.com/edsontomaz/Turbimax-v4.git`, branch `main`).
 
@@ -50,5 +52,5 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 
 ## 3. Pendências
 
-- [ ] Criar `profiles20A115.ts` (assim que a tabela de pontos for fornecida) e plugá-lo em `index.ts`, `mechanics.ts`, `sectionProperties.ts` e `AirfoilCrossSection.tsx`.
+- [x] Criar `profiles20A115.ts` e plugá-lo em `index.ts`, `catalogRegistry.ts`, `mechanics.ts`, `sectionProperties.ts`, `AirfoilCrossSection.tsx` e `src/db/seed.ts`.
 - [ ] Fazer commit e push da última limpeza (`Dashboard.tsx`, `Sidebar.tsx`, remoção das rotas de exemplo) para `origin/main`.

@@ -81,12 +81,12 @@ export function TB32RootSketch({
   }, [spec]);
 
   return (
-    <div className="rounded-[3px] border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] p-3">
+    <div className="rounded-[3px] border border-border bg-surface p-3">
       <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="font-semibold text-gray-800 dark:text-gray-200">
+        <span className="font-semibold text-foreground">
           Fixação {spec.code} (Pinheiro 2 dentes)
         </span>
-        <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
+        <span className="font-mono text-[11px] text-neutral-muted">
           {spec.topWidthMm} h6 · H = {spec.totalHeightMm} mm
           {rootAxialWidthMm ? ` · L_ax = ${rootAxialWidthMm} mm` : ""}
         </span>
@@ -94,7 +94,7 @@ export function TB32RootSketch({
 
       <svg
         viewBox="-30 -7 60 49"
-        className="h-56 w-full rounded border border-gray-200 dark:border-[#303842] bg-slate-50 dark:bg-[#14181d]"
+        className="h-56 w-full rounded border border-border bg-surface-2"
         preserveAspectRatio="xMidYMid meet"
       >
         <defs>
@@ -261,7 +261,7 @@ export function TB32RootSketch({
         )}
       </svg>
 
-      <div className="mt-1.5 text-[10px] text-gray-500 dark:text-gray-400">
+      <div className="mt-1.5 text-[10px] text-neutral-muted">
         Croqui frontal simétrico (mm) — ombros a {spec.flankAngleDeg}° e raios R
         {spec.radii.upperGrooveBottom} / R{spec.radii.lowerGrooveBottom}.
       </div>

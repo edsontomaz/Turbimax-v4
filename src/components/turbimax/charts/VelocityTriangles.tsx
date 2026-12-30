@@ -31,12 +31,12 @@ export function VelocityTriangles({ stage }: Props) {
   const pW2 = { x: ox + (c2u + u) * scale, y: oy + c2a * scale };
 
   return (
-    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between">
-        <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+    <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+      <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between">
+        <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
           Triângulos de Velocidades — Estágio {stage.stage_global}
         </h3>
-        <span className="text-[10px] text-gray-600 dark:text-gray-400 tabular-nums">
+        <span className="text-[10px] text-neutral-muted tabular-nums">
           u = {u.toFixed(1)} m/s | u/C₀ = {stage.u_over_c0.toFixed(3)} | M₁ ={" "}
           {stage.mach1.toFixed(2)}
         </span>
@@ -44,7 +44,7 @@ export function VelocityTriangles({ stage }: Props) {
       <div className="p-2">
         <svg
           viewBox="0 0 480 155"
-          className="w-full h-44 bg-[#fafbfc] dark:bg-[#14181d] border border-gray-200 dark:border-[#303842] rounded-xs"
+          className="w-full h-44 bg-surface-2 border border-border rounded-xs"
         >
           <line x1={ox} y1={oy} x2={pC1.x} y2={pC1.y} stroke="#0f4c81" strokeWidth="2.2" />
           <line x1={ox} y1={oy} x2={pW1.x} y2={pW1.y} stroke="#047857" strokeWidth="2.2" />

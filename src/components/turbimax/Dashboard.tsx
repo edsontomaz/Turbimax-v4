@@ -5,8 +5,10 @@ import { CalculationHelp } from "./CalculationHelp";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  type CatalogSnapshot,
   computeCampbellDiagram,
   getSerieASectionProperties,
+  setCatalogSnapshot,
 } from "@/lib/turbine";
 import {
   BLADE_MATERIALS,
@@ -26,11 +28,11 @@ import type {
   RevampBaseline,
 } from "@/types/turbine";
 import {
-  downloadProjectJson,
   exportStagesCsv,
   readProjectJson,
 } from "@/utils/exportProject";
 
+import { CatalogManagerModal } from "../steamsize/CatalogManagerModal";
 import { AirfoilCrossSection } from "./charts/AirfoilCrossSection";
 import { CampbellChart } from "./charts/CampbellChart";
 import { HG16RootSketch } from "./charts/HG16RootSketch";
@@ -39,6 +41,7 @@ import { MeridionalProfile } from "./charts/MeridionalProfile";
 import { MollierChart } from "./charts/MollierChart";
 import { NozzleGoverningChart } from "./charts/NozzleGoverningChart";
 import { OffDesignChart } from "./charts/OffDesignChart";
+import { ST20_2RootSketch } from "./charts/ST20_2RootSketch";
 import { TB25RootSketch } from "./charts/TB25RootSketch";
 import { TB32RootSketch } from "./charts/TB32RootSketch";
 import { TB40RootSketch } from "./charts/TB40RootSketch";
@@ -89,12 +92,215 @@ export function TurbimaxDashboard() {
   const [baseline, setBaseline] = useState<RevampBaseline | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<CatalogSnapshot | null>(null);
+  const [catalogModalOpen, setCatalogModalOpen] = useState(false);
+  const [openModalOpen, setOpenModalOpen] = useState(false);
+  const [dbProjects, setDbProjects] = useState<
+    Array<{
+      id: number;
+      code: string;
+      docRef: string | null;
+      model: string | null;
+      client: string | null;
+      topology: string | null;
+      updatedAt: string;
+    }>
+  >([]);
+  const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveCode, setSaveCode] = useState("");
+  const [saveModel, setSaveModel] = useState("");
+  const [saveClient, setSaveClient] = useState("");
+  const [savingProject, setSavingProject] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function refreshProjects() {
+    try {
+      const res = await fetch("/api/v1/projects");
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        projects?: typeof dbProjects;
+      };
+      setDbProjects(json.projects ?? []);
+    } catch {
+      // ignora erro de rede local
+    }
+  }
+
+  async function handleOpenDbProject(id: number) {
+    setError(null);
+    setSaveFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/projects/${id}`);
+      if (!res.ok) throw new Error("Falha ao carregar projeto do banco.");
+      const proj = (await res.json()) as {
+        id: number;
+        code: string;
+        model: string | null;
+        payload: FullTurbineRequest | null;
+      };
+      if (!proj.payload) throw new Error("Payload do projeto está inválido.");
+      setReq(proj.payload);
+      setActiveProjectId(proj.id);
+      setProjectName(proj.model || proj.code);
+      setSelectedPreset("");
+      setData(null);
+      setSelectedStage(null);
+      setOpenModalOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao abrir projeto.");
+    }
+  }
+
+  async function handleDeleteDbProject(id: number, code: string) {
+    try {
+      const res = await fetch(`/api/v1/projects/${id}`, { method: "DELETE" });
+      if (!res.ok) return;
+      if (activeProjectId === id) {
+        setActiveProjectId(null);
+      }
+      await refreshProjects();
+      setSaveFeedback({ type: "ok", msg: `Projeto '${code}' excluído.` });
+    } catch {
+      // ignora
+    }
+  }
+
+  async function handleQuickSaveProject() {
+    setSaveFeedback(null);
+    if (activeProjectId !== null) {
+      setSavingProject(true);
+      try {
+        const res = await fetch(`/api/v1/projects/${activeProjectId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            payload: req,
+            topology:
+              req.extractions.length > 0
+                ? `Extração (${req.extractions.length})`
+                : "Condensação / Contrapressão",
+          }),
+        });
+        const json = (await res.json()) as { detail?: string; code?: string };
+        if (!res.ok) throw new Error(json.detail ?? "Falha ao atualizar projeto.");
+        await refreshProjects();
+        setSaveFeedback({ type: "ok", msg: `Projeto '${json.code ?? projectName}' salvo no banco.` });
+      } catch (e) {
+        setSaveFeedback({
+          type: "err",
+          msg: e instanceof Error ? e.message : "Erro ao salvar projeto.",
+        });
+      } finally {
+        setSavingProject(false);
+      }
+      return;
+    }
+    setSaveCode(projectName === "Novo Projeto" ? "" : projectName);
+    setSaveModel(projectName === "Novo Projeto" ? "" : projectName);
+    setSaveClient("");
+    setSaveModalOpen(true);
+  }
+
+  async function handleCreateDbProject() {
+    setSaveFeedback(null);
+    setSavingProject(true);
+    try {
+      const res = await fetch("/api/v1/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: saveCode.trim(),
+          model: (saveModel || saveCode).trim(),
+          client: saveClient.trim() || null,
+          topology:
+            req.extractions.length > 0
+              ? `Extração (${req.extractions.length})`
+              : "Condensação / Contrapressão",
+          payload: req,
+        }),
+      });
+      const json = (await res.json()) as {
+        id?: number;
+        code?: string;
+        model?: string | null;
+        detail?: string;
+      };
+      if (!res.ok) throw new Error(json.detail ?? "Falha ao salvar novo projeto.");
+      if (json.id) setActiveProjectId(json.id);
+      setProjectName(json.model || json.code || saveCode.trim());
+      setSaveModalOpen(false);
+      await refreshProjects();
+      setSaveFeedback({ type: "ok", msg: `Projeto '${json.code}' salvo em SteamSizedb.db.` });
+    } catch (e) {
+      setSaveFeedback({
+        type: "err",
+        msg: e instanceof Error ? e.message : "Erro ao salvar projeto.",
+      });
+    } finally {
+      setSavingProject(false);
+    }
+  }
+
+  async function refreshCatalog() {
+    try {
+      const res = await fetch("/api/v1/catalog");
+      if (!res.ok) return;
+      const snap = (await res.json()) as CatalogSnapshot;
+      setCatalogSnapshot(snap);
+      setCatalog(snap);
+    } catch {
+      // mantém fallback estático
+    }
+  }
 
   useEffect(() => {
     listPresets().then(setPresets).catch(() => {});
     fetchSaturationDome().then(setDome).catch(() => {});
+    refreshCatalog();
+    refreshProjects();
+  }, []);
+
+  const quickSaveRef = useRef(handleQuickSaveProject);
+  quickSaveRef.current = handleQuickSaveProject;
+
+  useEffect(() => {
+    const onMenuAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      if (!action) return;
+      if (action === "new") {
+        setSelectedPreset("");
+        setActiveProjectId(null);
+        setError(null);
+        setSaveFeedback(null);
+        setData(null);
+        setSelectedStage(null);
+        setReq(EMPTY_REQ);
+        setProjectName("Novo Projeto");
+      } else if (action === "open") {
+        refreshProjects();
+        setOpenModalOpen(true);
+      } else if (action === "save") {
+        quickSaveRef.current();
+      } else if (action === "catalog") {
+        setCatalogModalOpen(true);
+      } else if (action === "valve-hp" || action === "valve-bp") {
+        setActiveTab("offdesign");
+        setTimeout(() => {
+          const el = document.getElementById(
+            action === "valve-hp" ? "steamsize-valve-hp" : "steamsize-valve-bp"
+          );
+          el?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      } else if (action === "materials") {
+        const el = document.getElementById("steamsize-materials-section");
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    };
+    window.addEventListener("steamsize:menu-action", onMenuAction);
+    return () => window.removeEventListener("steamsize:menu-action", onMenuAction);
   }, []);
 
   async function handleSelectPreset(filename: string) {
@@ -194,46 +400,20 @@ export function TurbimaxDashboard() {
   }, [currentStageObj, nominalRpm, tripRpm, req.blade_material_id]);
 
   return (
-    <div className="flex flex-col gap-3 p-3 text-gray-900 dark:text-gray-100">
+    <div className="flex flex-col gap-3 p-3 text-foreground">
       {/* Toolbar CAE */}
-      <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] px-3 py-2 flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <div className="bg-surface border border-border rounded-xs px-3 py-2 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#0f4c81] dark:text-blue-400">
-            Turbimax v4 CAE
+          <span className="text-xs font-bold uppercase tracking-wider text-primary">
+            SteamSize CAE
           </span>
-          <span className="text-gray-300 dark:text-gray-600">|</span>
-          <select
-            value={selectedPreset}
-            onChange={(e) => handleSelectPreset(e.target.value)}
-            className="text-xs bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-[3px] px-2 py-1"
-          >
-            <option value="">Novo Projeto (do zero)</option>
-            {presets.map((p) => (
-              <option key={p} value={p}>
-                {presetDisplayName(p)}
-              </option>
-            ))}
-          </select>
-
-          <button
-            onClick={handleRunSolver}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 bg-[#0f4c81] hover:bg-[#145e9e] disabled:opacity-50 text-white font-semibold px-3 py-1 rounded-[3px] text-xs cursor-pointer"
-          >
-            <PlayIcon className="w-3 h-3" />
-            {loading ? "Calculando..." : "Executar Solver"}
-          </button>
-
-          <button
-            onClick={handleFreezeBaseline}
-            disabled={!data}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] disabled:opacity-40 cursor-pointer"
-          >
-            <LockIcon className="w-3 h-3" /> Congelar Base
-          </button>
+          <span className="text-neutral-muted">|</span>
+          <span className="text-xs font-medium text-foreground">
+            {projectName || "Novo Projeto"}
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <input
             ref={fileInputRef}
             type="file"
@@ -242,32 +422,32 @@ export function TurbimaxDashboard() {
             className="hidden"
           />
           <button
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] cursor-pointer"
+            onClick={handleRunSolver}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 bg-primary-solid hover:bg-primary-strong disabled:opacity-50 text-primary-on font-semibold px-3 py-1 rounded-xs text-xs cursor-pointer"
           >
-            <UploadIcon className="w-3 h-3" /> Abrir JSON
+            <PlayIcon className="w-3 h-3" />
+            {loading ? "Calculando..." : "Executar Solver"}
           </button>
+
           <button
-            onClick={() =>
-              downloadProjectJson(
-                req,
-                `${projectName.toLowerCase().replace(/\s+/g, "_")}.tmx.json`
-              )
-            }
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] cursor-pointer"
+            onClick={handleFreezeBaseline}
+            disabled={!data}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-border bg-surface-2 rounded-xs hover:bg-surface-3 disabled:opacity-40 cursor-pointer"
           >
-            <DownloadIcon className="w-3 h-3" /> Salvar JSON
+            <LockIcon className="w-3 h-3" /> Congelar Base
           </button>
+
           <button
             onClick={() => data && exportStagesCsv(data)}
             disabled={!data}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-border rounded-[3px] hover:bg-surface-3 disabled:opacity-40 cursor-pointer"
           >
             <DownloadIcon className="w-3 h-3" /> Excel (CSV)
           </button>
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-gray-300 dark:border-[#36404d] rounded-[3px] hover:bg-gray-100 dark:hover:bg-[#2a323c] cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-border rounded-[3px] hover:bg-surface-3 cursor-pointer"
           >
             <PrinterIcon className="w-3 h-3" /> PDF
           </button>
@@ -284,10 +464,10 @@ export function TurbimaxDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-[310px_1fr] gap-3 items-start">
         {/* Inspector lateral */}
         <aside className="space-y-3 print:hidden">
-          <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-            <div className="px-2.5 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842]">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
-                Condições de Contorno
+          <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+            <div className="px-2.5 py-1.5 bg-surface-2 border-b border-border">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                Dados do Projeto
               </h3>
             </div>
             <div className="px-2.5 py-1.5 divide-y divide-gray-100 dark:divide-[#2a323c]">
@@ -335,7 +515,7 @@ export function TurbimaxDashboard() {
                 onChange={(v) => setReq({ ...req, e_partial_first_stage: v })}
               />
               <div className="flex items-center justify-between gap-2 py-1.5">
-                <label className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate">
+                <label className="text-[11px] font-medium text-neutral truncate">
                   Material da palheta
                 </label>
                 <select
@@ -343,7 +523,7 @@ export function TurbimaxDashboard() {
                   onChange={(e) =>
                     setReq({ ...req, blade_material_id: e.target.value as MaterialId })
                   }
-                  className="w-32 shrink-0 border border-gray-300 dark:border-[#36404d] bg-white dark:bg-[#14181d] rounded-[3px] px-1.5 py-1 text-[11px] text-gray-900 dark:text-gray-100 outline-none"
+                  className="w-32 shrink-0 border border-border bg-surface-2 rounded-[3px] px-1.5 py-1 text-[11px] text-foreground outline-none"
                 >
                   {BLADE_MATERIALS.map((mat) => (
                     <option key={mat.id} value={mat.id}>
@@ -353,7 +533,7 @@ export function TurbimaxDashboard() {
                 </select>
               </div>
               <div className="flex items-center justify-between gap-2 py-1.5">
-                <label className="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate">
+                <label className="text-[11px] font-medium text-neutral truncate">
                   Material do eixo / rotor
                 </label>
                 <select
@@ -361,7 +541,7 @@ export function TurbimaxDashboard() {
                   onChange={(e) =>
                     setReq({ ...req, shaft_material_id: e.target.value as MaterialId })
                   }
-                  className="w-32 shrink-0 border border-gray-300 dark:border-[#36404d] bg-white dark:bg-[#14181d] rounded-[3px] px-1.5 py-1 text-[11px] text-gray-900 dark:text-gray-100 outline-none"
+                  className="w-32 shrink-0 border border-border bg-surface-2 rounded-[3px] px-1.5 py-1 text-[11px] text-foreground outline-none"
                 >
                   {ROTOR_MATERIALS.map((mat) => (
                     <option key={mat.id} value={mat.id}>
@@ -373,19 +553,19 @@ export function TurbimaxDashboard() {
             </div>
           </div>
 
-          <GeometryEditor req={req} onChange={setReq} />
+          <GeometryEditor req={req} onChange={setReq} catalog={catalog} />
         </aside>
 
         {/* Área de resultados */}
         <main className="space-y-3 min-w-0">
           {/* KPI Strip */}
           {data && (
-            <div className="bg-gray-200 dark:bg-[#303842] border border-gray-300 dark:border-[#303842] rounded-[3px] grid grid-cols-2 md:grid-cols-5 gap-px overflow-hidden">
-              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+            <div className="bg-gray-200 dark:bg-[#303842] border border-border rounded-[3px] grid grid-cols-2 md:grid-cols-5 gap-px overflow-hidden">
+              <div className="px-3 py-2 bg-surface">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                   <CalculationHelp label="Potência Interna 1D" text="Soma das potências dos estágios de todas as seções, convertida de kW para MW. A potência nos bornes considera as perdas e margens configuradas." />
                 </div>
-                <div className="text-base font-bold tabular-nums text-[#0f4c81] dark:text-blue-400">
+                <div className="text-base font-bold tabular-nums text-primary">
                   {data.total_power_mw.toFixed(2)} MW
                 </div>
                 {data.power_train && (
@@ -394,7 +574,7 @@ export function TurbimaxDashboard() {
                   </div>
                 )}
               </div>
-              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+              <div className="px-3 py-2 bg-surface">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                   <CalculationHelp label="Exaustão (T / x)" text="O estado na saída do último estágio fornece a temperatura em °C e a fração de vapor em massa (x). Para vapor superaquecido, x não se aplica." />
                 </div>
@@ -405,7 +585,7 @@ export function TurbimaxDashboard() {
                   x = {data.exhaust_x !== null ? data.exhaust_x.toFixed(3) : "Superaq."}
                 </div>
               </div>
-              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+              <div className="px-3 py-2 bg-surface">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                   <CalculationHelp label="Empuxo Axial" text="O empuxo bruto soma as forças de pressão e de variação da velocidade axial do vapor nos estágios. Desconta-se o alívio dos pistões. O sinal negativo indica inversão do sentido da carga." />
                 </div>
@@ -416,7 +596,7 @@ export function TurbimaxDashboard() {
                   Bruto: {data.total_axial_thrust_kn.toFixed(1)} kN
                 </div>
               </div>
-              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+              <div className="px-3 py-2 bg-surface">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                   <CalculationHelp label="Tensão Máx. Raiz" text="Maior tensão centrífuga entre os estágios. O cálculo usa a densidade do material, a rotação ao quadrado, a área anular e a razão entre as áreas da ponta e da raiz." />
                 </div>
@@ -429,7 +609,7 @@ export function TurbimaxDashboard() {
                 </div>
                 <div className="text-[10px] text-gray-500">Limite: 450 MPa</div>
               </div>
-              <div className="px-3 py-2 bg-white dark:bg-[#1c2127]">
+              <div className="px-3 py-2 bg-surface">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                   <CalculationHelp label="Balanço de Energia" text="Maior erro percentual entre as seções. Em cada seção, divide-se a diferença absoluta entre a soma das potências dos estágios e a potência do balanço de entalpia pelo módulo desta última e multiplica-se por 100." />
                 </div>
@@ -451,7 +631,7 @@ export function TurbimaxDashboard() {
           )}
 
           {/* Abas */}
-          <div className="flex flex-wrap gap-1 border-b border-gray-300 dark:border-[#303842] print:hidden">
+          <div className="flex flex-wrap gap-1 border-b border-border print:hidden">
             {(
               [
                 ["analysis", "Análise 1D & Diagramas"],
@@ -466,8 +646,8 @@ export function TurbimaxDashboard() {
                 onClick={() => setActiveTab(id)}
                 className={`px-3 py-1.5 text-xs font-semibold border-b-2 -mb-px cursor-pointer ${
                   activeTab === id
-                    ? "border-[#0f4c81] text-[#0f4c81] dark:text-blue-400 dark:border-blue-400"
-                    : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                    ? "border-[#0f4c81] text-primary dark:border-blue-400"
+                    : "border-transparent text-neutral-muted hover:text-gray-900 dark:hover:text-gray-200"
                 }`}
               >
                 {label}
@@ -479,7 +659,7 @@ export function TurbimaxDashboard() {
           {activeTab === "analysis" && (
             <div className="space-y-3">
               {!data ? (
-                <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] p-8 text-center text-xs text-gray-500">
+                <div className="bg-surface border border-border rounded-[3px] p-8 text-center text-xs text-gray-500">
                   Selecione um preset na barra superior (ex.: <strong>Modelo 1</strong> ou{" "}
                   <strong>Modelo 2</strong>) ou preencha os parâmetros à esquerda e clique em{" "}
                   <strong>Executar Solver</strong>.
@@ -496,9 +676,9 @@ export function TurbimaxDashboard() {
                       />
                       <VelocityTriangles stage={currentStageObj} />
                       {currentStageObj?.bladeStress?.usedCatalog && (
-                        <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden text-xs">
-                          <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                        <div className="bg-surface border border-border rounded-[3px] overflow-hidden text-xs">
+                          <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
                               Tensão na Raiz (Catálogo) — Estágio {currentStageObj.stage_global}
                             </span>
                             <div className="flex items-center gap-2">
@@ -515,57 +695,57 @@ export function TurbimaxDashboard() {
                                   n = {currentStageObj.bladeStress.safety.safetyFactor.toFixed(2)}
                                 </span>
                               )}
-                              <span className="font-mono text-[11px] text-[#0f4c81] dark:text-blue-400 font-semibold">
+                              <span className="font-mono text-[11px] text-primary font-semibold">
                                 {currentStageObj.bladeStress.airfoilCode} /{" "}
                                 {currentStageObj.bladeStress.fixationCode}
                               </span>
                             </div>
                           </div>
 
-                          <div className="p-3 grid grid-cols-2 md:grid-cols-4 gap-3 text-gray-600 dark:text-gray-300">
+                          <div className="p-3 grid grid-cols-2 md:grid-cols-4 gap-3 text-neutral">
                             <div>
-                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                              <div className="text-[10px] uppercase text-neutral-muted">
                                 Massa da palheta
                               </div>
-                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                              <div className="font-mono font-semibold text-foreground">
                                 {(currentStageObj.bladeStress.bladeMassKg * 1000).toFixed(1)} g
                               </div>
                             </div>
 
                             <div>
-                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                              <div className="text-[10px] uppercase text-neutral-muted">
                                 Força centrífuga
                               </div>
-                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                              <div className="font-mono font-semibold text-foreground">
                                 {(currentStageObj.bladeStress.centrifugalForceN / 1000).toFixed(2)}{" "}
                                 kN
                               </div>
                             </div>
 
                             <div>
-                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                              <div className="text-[10px] uppercase text-neutral-muted">
                                 Tensão raiz aerofólio
                               </div>
-                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                              <div className="font-mono font-semibold text-foreground">
                                 {currentStageObj.bladeStress.airfoilRootStressMPa?.toFixed(1)} MPa
                               </div>
                             </div>
 
                             <div>
-                              <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                              <div className="text-[10px] uppercase text-neutral-muted">
                                 Tensão pescoço {currentStageObj.bladeStress.fixationCode ?? "HG"}
                               </div>
-                              <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                              <div className="font-mono font-semibold text-foreground">
                                 {currentStageObj.bladeStress.neckStressMPa?.toFixed(1)} MPa
                               </div>
                             </div>
 
                             {currentStageObj.bladeStress.combinedStressMPa !== undefined && (
                               <div>
-                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                <div className="text-[10px] uppercase text-neutral-muted">
                                   Combinada (Centr.+Flex.)
                                 </div>
-                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                <div className="font-mono font-semibold text-foreground">
                                   {currentStageObj.bladeStress.combinedStressMPa.toFixed(1)} MPa
                                 </div>
                               </div>
@@ -573,10 +753,10 @@ export function TurbimaxDashboard() {
 
                             {currentStageObj.bladeStress.bearingStressMPa !== undefined && (
                               <div>
-                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                <div className="text-[10px] uppercase text-neutral-muted">
                                   Esmagamento {currentStageObj.bladeStress.fixationCode ?? "HG"}
                                 </div>
-                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                <div className="font-mono font-semibold text-foreground">
                                   {currentStageObj.bladeStress.bearingStressMPa.toFixed(1)} MPa
                                 </div>
                               </div>
@@ -584,10 +764,10 @@ export function TurbimaxDashboard() {
 
                             {currentStageObj.bladeStress.shearStressMPa !== undefined && (
                               <div>
-                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                <div className="text-[10px] uppercase text-neutral-muted">
                                   Cisalhamento {currentStageObj.bladeStress.fixationCode ?? "HG"}
                                 </div>
-                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                <div className="font-mono font-semibold text-foreground">
                                   {currentStageObj.bladeStress.shearStressMPa.toFixed(1)} MPa
                                 </div>
                               </div>
@@ -595,10 +775,10 @@ export function TurbimaxDashboard() {
 
                             {currentStageObj.bladeStress.safety && (
                               <div>
-                                <div className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
+                                <div className="text-[10px] uppercase text-neutral-muted">
                                   Admissível ({currentStageObj.bladeStress.safety.materialId})
                                 </div>
-                                <div className="font-mono font-semibold text-gray-900 dark:text-gray-100">
+                                <div className="font-mono font-semibold text-foreground">
                                   {currentStageObj.bladeStress.safety.allowableMPa.toFixed(1)} MPa
                                 </div>
                               </div>
@@ -613,7 +793,8 @@ export function TurbimaxDashboard() {
                             currentStageObj.bladeStress.fixationCode === "TB32" ||
                             currentStageObj.bladeStress.fixationCode === "TB40" ||
                             currentStageObj.bladeStress.fixationCode === "HG-16" ||
-                            currentStageObj.bladeStress.fixationCode === "HG-20"
+                            currentStageObj.bladeStress.fixationCode === "HG-20" ||
+                            currentStageObj.bladeStress.fixationCode === "ST20,2"
                               ? "lg:grid-cols-2"
                               : ""
                           }`}
@@ -647,6 +828,10 @@ export function TurbimaxDashboard() {
 
                           {currentStageObj.bladeStress.fixationCode === "HG-20" && (
                             <HG20RootSketch />
+                          )}
+
+                          {currentStageObj.bladeStress.fixationCode === "ST20,2" && (
+                            <ST20_2RootSketch />
                           )}
                         </div>
                       )}
@@ -690,14 +875,14 @@ export function TurbimaxDashboard() {
           )}
 
           {activeTab === "table" && (
-            <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-x-auto">
+            <div className="bg-surface border border-border rounded-[3px] overflow-x-auto">
               {!data ? (
                 <div className="p-6 text-center text-xs text-gray-500">
                   Execute o solver para visualizar a planilha de estágios.
                 </div>
               ) : (
                 <table className="w-full text-[11px] tabular-nums">
-                  <thead className="bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842]">
+                  <thead className="bg-surface-2 border-b border-border">
                     <tr>
                       <th className="py-1.5 px-2 text-left">Est.</th>
                       <th className="py-1.5 px-2 text-center">Seç.</th>
@@ -722,7 +907,7 @@ export function TurbimaxDashboard() {
                       <th className="py-1.5 px-2 text-right">σ_raiz (MPa)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-[#303842]">
+                  <tbody className="divide-y divide-border">
                     {data.stages.map((st) => {
                       const mode = st.diameter_mode ?? "mean";
                       const dmMm = st.d_mean_m * 1000;
@@ -732,7 +917,7 @@ export function TurbimaxDashboard() {
                         <tr
                           key={st.stage_global}
                           onClick={() => setSelectedStage(st.stage_global)}
-                          className="hover:bg-blue-50/50 dark:hover:bg-blue-950/20 cursor-pointer"
+                          className="hover:bg-surface-3 cursor-pointer"
                         >
                           <td className="py-1 px-2 font-semibold">E{st.stage_global}</td>
                           <td className="py-1 px-2 text-center">{st.section}</td>
@@ -741,7 +926,7 @@ export function TurbimaxDashboard() {
                               className={`rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold border ${
                                 mode === "collar"
                                   ? "bg-[#fef3c7] text-[#b45309] border-[#f59e0b]"
-                                  : "bg-gray-100 dark:bg-[#222830] text-gray-600 dark:text-gray-300 border-gray-300 dark:border-[#36404d]"
+                                  : "bg-surface-2 text-neutral border-border"
                               }`}
                             >
                               {mode === "collar" ? "Dc" : "Dm"}
@@ -749,19 +934,19 @@ export function TurbimaxDashboard() {
                           </td>
                           <td
                             className={`py-1 px-2 text-right ${
-                              mode === "collar" ? "font-semibold" : "text-gray-500 dark:text-gray-400"
+                              mode === "collar" ? "font-semibold" : "text-neutral-muted"
                             }`}
                           >
                             {dcMm.toFixed(1)}
                           </td>
                           <td
                             className={`py-1 px-2 text-right ${
-                              mode === "mean" ? "font-semibold" : "text-gray-500 dark:text-gray-400"
+                              mode === "mean" ? "font-semibold" : "text-neutral-muted"
                             }`}
                           >
                             {dmMm.toFixed(1)}
                           </td>
-                          <td className="py-1 px-2 text-right font-mono font-medium text-[#0f4c81] dark:text-blue-400">
+                          <td className="py-1 px-2 text-right font-mono font-medium text-primary">
                             {st.l2_mm.toFixed(1)}
                           </td>
                           <td className="py-1 px-2 text-right">{st.l1_mm.toFixed(1)}</td>
@@ -804,41 +989,45 @@ export function TurbimaxDashboard() {
               <div className="space-y-4">
                 <OffDesignChart req={req} />
                 <NozzleGoverningChart req={req} projectName={projectName} />
-                <ValveSizingPanel
-                  key="valve-sizing-hp"
-                  req={req}
-                  projectName={projectName}
-                  title="Válvulas de Alta Pressão (AP) — Admissão"
-                  stageType="HP"
-                  defaultPinBar={
-                    req.P_in_pa > 0 ? Number((req.P_in_pa / 1e5).toFixed(2)) : undefined
-                  }
-                  defaultTinC={
-                    req.T_in_k > 273.15 ? Number((req.T_in_k - 273.15).toFixed(1)) : undefined
-                  }
-                  defaultFlowTH={
-                    req.m_dot_in_kg_s > 0
-                      ? Number((req.m_dot_in_kg_s * 3.6).toFixed(2))
-                      : undefined
-                  }
-                />
-                {hasExtraction && firstExt && (
+                <div id="steamsize-valve-hp">
                   <ValveSizingPanel
-                    key="valve-sizing-lp"
+                    key="valve-sizing-hp"
                     req={req}
                     projectName={projectName}
-                    title={`Válvulas de Baixa Pressão (BP) — Após Extração (${(firstExt.pressure_pa / 1e5).toFixed(2)} bar)`}
-                    stageType="LP"
+                    title="Válvulas de Alta Pressão (AP) — Admissão"
+                    stageType="HP"
                     defaultPinBar={
-                      firstExt.pressure_pa > 0
-                        ? Number((firstExt.pressure_pa / 1e5).toFixed(2))
+                      req.P_in_pa > 0 ? Number((req.P_in_pa / 1e5).toFixed(2)) : undefined
+                    }
+                    defaultTinC={
+                      req.T_in_k > 273.15 ? Number((req.T_in_k - 273.15).toFixed(1)) : undefined
+                    }
+                    defaultFlowTH={
+                      req.m_dot_in_kg_s > 0
+                        ? Number((req.m_dot_in_kg_s * 3.6).toFixed(2))
                         : undefined
                     }
-                    defaultTinC={bpTinC}
-                    defaultFlowTH={
-                      bpFlowKgS > 0 ? Number((bpFlowKgS * 3.6).toFixed(2)) : undefined
-                    }
                   />
+                </div>
+                {hasExtraction && firstExt && (
+                  <div id="steamsize-valve-bp">
+                    <ValveSizingPanel
+                      key="valve-sizing-lp"
+                      req={req}
+                      projectName={projectName}
+                      title={`Válvulas de Baixa Pressão (BP) — Após Extração (${(firstExt.pressure_pa / 1e5).toFixed(2)} bar)`}
+                      stageType="LP"
+                      defaultPinBar={
+                        firstExt.pressure_pa > 0
+                          ? Number((firstExt.pressure_pa / 1e5).toFixed(2))
+                          : undefined
+                      }
+                      defaultTinC={bpTinC}
+                      defaultFlowTH={
+                        bpFlowKgS > 0 ? Number((bpFlowKgS * 3.6).toFixed(2)) : undefined
+                      }
+                    />
+                  </div>
                 )}
               </div>
             );
@@ -862,6 +1051,182 @@ export function TurbimaxDashboard() {
           {activeTab === "curtis" && <CurtisPanel />}
         </main>
       </div>
+
+      <CatalogManagerModal
+        open={catalogModalOpen}
+        onClose={() => setCatalogModalOpen(false)}
+        catalog={catalog}
+        onSaved={refreshCatalog}
+      />
+
+      {saveFeedback && (
+        <div
+          className={`rounded-xs border px-3 py-1.5 text-xs flex items-center justify-between ${
+            saveFeedback.type === "ok"
+              ? "bg-positive-soft border-positive-strong text-positive"
+              : "bg-negative-soft border-negative-strong text-negative"
+          }`}
+        >
+          <span>{saveFeedback.msg}</span>
+          <button
+            type="button"
+            onClick={() => setSaveFeedback(null)}
+            className="text-[11px] underline cursor-pointer"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
+
+      {openModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay-background p-4">
+          <div className="w-full max-w-lg rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
+              <span className="font-bold uppercase tracking-wider text-primary">
+                Abrir Projeto (SteamSizedb.db)
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpenModalOpen(false)}
+                className="rounded-xs border border-border bg-surface px-2.5 py-1 text-[11px] text-foreground hover:bg-surface-3 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase text-neutral-muted">
+                  Projetos salvos no banco ({dbProjects.length})
+                </div>
+                <div className="space-y-1 max-h-64 overflow-y-auto">
+                  {dbProjects.map((p) => (
+                    <div
+                      key={p.id}
+                      className={`px-3 py-2 rounded-xs border transition-colors flex items-center justify-between gap-2 ${
+                        activeProjectId === p.id
+                          ? "border-primary-solid bg-primary-soft text-primary"
+                          : "border-border bg-surface-2 hover:bg-surface-3 text-foreground"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDbProject(p.id)}
+                        className="flex-1 text-left cursor-pointer min-w-0"
+                      >
+                        <div className="font-semibold truncate">
+                          {p.model || p.code}
+                          {p.client ? ` — ${p.client}` : ""}
+                        </div>
+                        <div className="text-[10px] text-neutral-muted font-mono truncate">
+                          {p.code} · {p.updatedAt?.slice(0, 16).replace("T", " ")}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDbProject(p.id, p.code)}
+                        className="px-2 py-0.5 text-[10px] rounded-xs border border-border hover:bg-negative-soft hover:text-negative cursor-pointer shrink-0"
+                        title="Excluir projeto"
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  ))}
+                  {dbProjects.length === 0 && (
+                    <div className="text-[11px] text-neutral-muted py-3 text-center">
+                      Nenhum projeto salvo no banco.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-border flex justify-between items-center">
+                <span className="text-[11px] text-neutral-muted">Importar arquivo local:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenModalOpen(false);
+                    fileInputRef.current?.click();
+                  }}
+                  className="inline-flex items-center gap-1.5 border border-border bg-surface-2 hover:bg-surface-3 text-foreground font-medium px-3 py-1 rounded-xs text-xs cursor-pointer"
+                >
+                  <UploadIcon className="w-3.5 h-3.5" /> Abrir arquivo .json
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {saveModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay-background p-4">
+          <div className="w-full max-w-md rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
+              <span className="font-bold uppercase tracking-wider text-primary">
+                Salvar Novo Projeto
+              </span>
+              <button
+                type="button"
+                onClick={() => setSaveModalOpen(false)}
+                className="rounded-xs border border-border bg-surface px-2.5 py-1 text-[11px] text-foreground hover:bg-surface-3 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <label className="block space-y-1">
+                <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
+                  Código do Projeto *
+                </span>
+                <input
+                  value={saveCode}
+                  onChange={(e) => setSaveCode(e.target.value)}
+                  placeholder="ex: 1202600300"
+                  className="h-8 w-full rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
+                  Modelo / Descrição
+                </span>
+                <input
+                  value={saveModel}
+                  onChange={(e) => setSaveModel(e.target.value)}
+                  placeholder="ex: TM 35000A"
+                  className="h-8 w-full rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
+                  Cliente
+                </span>
+                <input
+                  value={saveClient}
+                  onChange={(e) => setSaveClient(e.target.value)}
+                  placeholder="Opcional"
+                  className="h-8 w-full rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
+                />
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSaveModalOpen(false)}
+                  className="px-3 py-1.5 rounded-xs border border-border bg-surface-2 hover:bg-surface-3 text-foreground cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={savingProject || !saveCode.trim()}
+                  onClick={handleCreateDbProject}
+                  className="bg-primary-solid hover:bg-primary-strong disabled:opacity-50 text-primary-on font-semibold px-4 py-1.5 rounded-xs cursor-pointer"
+                >
+                  {savingProject ? "Salvando..." : "Salvar no Banco"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { FullTurbineRequest, FullTurbineResponse } from "@/types/turbine";
 
 export function downloadProjectJson(
   req: FullTurbineRequest,
-  filename = "turbimax-projeto.json"
+  filename = "steamsize-projeto.json"
 ) {
   const blob = new Blob([JSON.stringify(req, null, 2)], { type: "application/json" });
   triggerDownload(blob, filename);
@@ -15,7 +15,7 @@ export function readProjectJson(file: File): Promise<FullTurbineRequest> {
       try {
         const parsed = JSON.parse(String(reader.result)) as FullTurbineRequest;
         if (!parsed.P_in_pa || !Array.isArray(parsed.sections_geometry)) {
-          throw new Error("Arquivo JSON não corresponde a um projeto Turbimax válido.");
+          throw new Error("Arquivo JSON não corresponde a um projeto SteamSize válido.");
         }
         resolve(parsed);
       } catch (err) {
@@ -29,7 +29,7 @@ export function readProjectJson(file: File): Promise<FullTurbineRequest> {
 
 export function exportStagesCsv(
   data: FullTurbineResponse,
-  filename = "turbimax-estagios.csv"
+  filename = "steamsize-estagios.csv"
 ) {
   const header = [
     "Estagio",
@@ -120,6 +120,6 @@ export function exportRevampCsv(projectName: string, rows: RevampExportRow[]): v
 
   const csvContent = "\uFEFF" + [header, ...body].join("\r\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const safeName = (projectName || "turbimax").replace(/[^\w-]+/g, "_");
+  const safeName = (projectName || "steamsize").replace(/[^\w-]+/g, "_");
   triggerDownload(blob, `${safeName}_comparativo_repotenciamento.csv`);
 }

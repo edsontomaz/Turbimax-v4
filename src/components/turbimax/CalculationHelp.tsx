@@ -12,7 +12,7 @@ export function CalculationHelp({ label, text }: { label: string; text: string }
         popoverTarget={id}
         aria-label={`Como se calcula ${label}?`}
         title={text}
-        className="ml-1 inline-flex size-5 cursor-help items-center justify-center rounded-full border border-current text-xs font-bold tracking-normal hover:text-blue-500 focus-visible:outline-2"
+        className="ml-1 inline-flex size-4 cursor-help items-center justify-center rounded-full border border-current text-[10px] leading-none font-bold tracking-normal hover:text-blue-500 focus-visible:outline-2"
       >
         ?
       </button>

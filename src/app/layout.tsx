@@ -13,7 +13,7 @@ import ApplicationThemeConfig from "./ApplicationThemeConfig";
 import Loading from "./loading";
 
 export const metadata: Metadata = {
-    title: "Turbimax",
+    title: "SteamSize",
 };
 
 const LayoutWrapper = async ({ children }: { children: React.ReactNode }) => {

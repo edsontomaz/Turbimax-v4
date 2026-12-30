@@ -1,9 +1,11 @@
+import { getAirfoilByCode, getRootByCode } from "./catalogRegistry";
 import { getFixationTB, type FixationTBSpec } from "./fixations";
 import { getFixationHG, type FixationHGSpec } from "./fixationsHG";
 import { FIXATION_TB25_32A115, type FixationTB25Spec } from "./fixationsTB25";
 import { FIXATION_TB32_36A115, type FixationTB32Spec } from "./fixationsTB32";
 import { FIXATION_TB40_50A127, type FixationTB40Spec } from "./fixationsTB40";
 import { getProfile20R60, type Profile20R60Spec } from "./profiles20R60";
+import { PROFILE_20A115 } from "./profiles20A115";
 import { PROFILE_25A115 } from "./profiles25A115";
 import { PROFILE_32A115 } from "./profiles32A115";
 import { PROFILE_36A115 } from "./profiles36A115";
@@ -16,10 +18,17 @@ export type StageProfileRef =
   | { type: "25A115"; size: number; fixationHG: 16 | 20 }
   | { type: "32A115"; size: number; fixationHG?: 20; fixationTB25?: 25 }
   | { type: "36A115"; size: number; fixationTB32: 32 }
-  | { type: "50A127"; size: number; fixationTB40: 40 };
+  | { type: "50A127"; size: number; fixationTB40: 40 }
+  | {
+      type: "CUSTOM_COMBO";
+      label: string;
+      airfoilCode: string;
+      rootCode: string;
+      defaultRootAxialWidthMm?: number;
+    };
 
 export interface AirfoilCatalogSummary {
-  code: "20A115" | "25A115" | "32A115" | "36A115" | "50A127";
+  code: string;
   areaMm2: number;
   weightKgPerM: number;
 }
@@ -39,6 +48,11 @@ const AREA_50A127_MM2 = getSerieASectionProperties("50A127").areaMm2;
 const SERIE_A_MAP: Partial<
   Record<"20A115" | "25A115" | "32A115" | "36A115" | "50A127", AirfoilCatalogSummary>
 > = {
+  "20A115": {
+    code: PROFILE_20A115.code,
+    areaMm2: PROFILE_20A115.areaMm2,
+    weightKgPerM: PROFILE_20A115.weightKgPerM,
+  },
   "25A115": {
     code: PROFILE_25A115.code,
     areaMm2: PROFILE_25A115.areaMm2,
@@ -69,6 +83,51 @@ export function resolveStageCatalog(ref?: StageProfileRef | null): ResolvedStage
   }
   if (ref.type === "20R60") {
     return { profile20R60: getProfile20R60(ref.size) };
+  }
+  if (ref.type === "CUSTOM_COMBO") {
+    const af = getAirfoilByCode(ref.airfoilCode);
+    const rt = getRootByCode(ref.rootCode);
+    const areaMm2 =
+      af?.areaMm2 ??
+      (af?.points && af.points.length >= 3
+        ? getSerieASectionProperties(af.code).areaMm2
+        : undefined);
+    const weightKgPerM =
+      af?.weightKgPerM ?? (areaMm2 ? areaMm2 * 1e-6 * 7850 : undefined);
+    return {
+      ...(af && areaMm2 && weightKgPerM
+        ? { airfoil: { code: af.code, areaMm2, weightKgPerM } }
+        : {}),
+      ...(rt && rt.family === "HG"
+        ? {
+            fixationHG: {
+              size: Math.round(rt.topWidthMm),
+              baseWidth: rt.topWidthMm,
+              baseWidthTol: "",
+              bottomFlatWidth: rt.topWidthMm * 0.7,
+              sideChamferWidth: rt.topWidthMm * 0.15,
+              neckWidth: rt.neck1WidthMm,
+              neckWidthTol: "",
+              topTransitionWidth: rt.topWidthMm * 0.78,
+              totalHeight: rt.totalHeightMm,
+              lowerHeight: rt.totalHeightMm * 0.52,
+              lowerHeightTol: "",
+              upperHeight: rt.totalHeightMm * 0.48,
+              upperHeightTol: "",
+              chamferHeight: 3,
+              neckToShoulderHeight: 5,
+              flankAngleDeg: rt.flankAngleDeg ?? 21.5,
+              flankAngleLabel: `${rt.flankAngleDeg ?? 21.5}°`,
+              filletTop: 1.6,
+              filletNeck: 1.6,
+              filletShoulder: 1.6,
+              filletCorner: 0.6,
+              symmetryTol: 0.05,
+              originDrawing: "Catálogo SQLite",
+            },
+          }
+        : {}),
+    };
   }
 
   const airfoil = SERIE_A_MAP[ref.type];

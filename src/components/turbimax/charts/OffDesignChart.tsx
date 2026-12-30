@@ -81,9 +81,9 @@ export function OffDesignChart({ req }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-        <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+      <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+        <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
             Lei de Stodola-Flügel — Pressão de Admissão vs. Carga (30%–100%)
           </h3>
           <div className="flex items-center gap-2 text-[11px]">
@@ -103,7 +103,7 @@ export function OffDesignChart({ req }: Props) {
         <div className="p-2">
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-48 bg-[#fafbfc] dark:bg-[#14181d] border border-gray-200 dark:border-[#303842] rounded-xs"
+            className="w-full h-48 bg-surface-2 border border-border rounded-xs"
           >
             <path d={pathD} fill="none" stroke="#0f4c81" strokeWidth="2.4" />
             {curve.map((pt) => (
@@ -132,8 +132,8 @@ export function OffDesignChart({ req }: Props) {
       {loading && <p className="text-xs text-gray-500">Calculando off-design por estágio...</p>}
 
       {stageOd && (
-        <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-          <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between text-[11px]">
+        <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+          <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between text-[11px]">
             <span className="font-bold uppercase tracking-wider">
               Off-Design Estágio a Estágio ({Math.round(stageOd.load_ratio * 100)}% carga)
             </span>
@@ -143,7 +143,7 @@ export function OffDesignChart({ req }: Props) {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] tabular-nums">
-              <thead className="bg-[#f8f9fa] dark:bg-[#222830] border-b border-gray-200 dark:border-[#303842]">
+              <thead className="bg-[#f8f9fa] dark:bg-[#222830] border-b border-border">
                 <tr>
                   <th className="py-1.5 px-2 text-left">Est.</th>
                   <th className="py-1.5 px-2 text-center">Seç.</th>
@@ -155,7 +155,7 @@ export function OffDesignChart({ req }: Props) {
                   <th className="py-1.5 px-2 text-right">ρ raiz</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-[#303842]">
+              <tbody className="divide-y divide-border">
                 {stageOd.stages.map((st) => (
                   <tr key={st.stage_global}>
                     <td className="py-1 px-2 font-semibold">E{st.stage_global}</td>

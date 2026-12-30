@@ -1,6 +1,6 @@
 "use client";
 
-import { FIXATIONS_TB, PROFILES_20R60 } from "@/lib/turbine";
+import { type CatalogSnapshot, FIXATIONS_TB, PROFILES_20R60 } from "@/lib/turbine";
 import type { DiameterRefMode, FullTurbineRequest, StageProfileRef } from "@/types/turbine";
 
 import { PlusIcon, TrashIcon } from "./Icons";
@@ -17,6 +17,7 @@ const mmToM = (valMm: number) => (Number.isFinite(valMm) ? valMm / 1000 : 0);
 
 function getDefaultRootWidthMm(ref?: StageProfileRef | null): number {
   if (!ref) return 20;
+  if (ref.type === "CUSTOM_COMBO") return ref.defaultRootAxialWidthMm ?? 20;
   if ("fixationTB40" in ref && ref.fixationTB40) return ref.fixationTB40;
   if ("fixationTB32" in ref && ref.fixationTB32) return ref.fixationTB32;
   if ("fixationTB25" in ref && ref.fixationTB25) return ref.fixationTB25;
@@ -27,9 +28,10 @@ function getDefaultRootWidthMm(ref?: StageProfileRef | null): number {
 interface Props {
   req: FullTurbineRequest;
   onChange: (next: FullTurbineRequest) => void;
+  catalog?: CatalogSnapshot | null;
 }
 
-export function GeometryEditor({ req, onChange }: Props) {
+export function GeometryEditor({ req, onChange, catalog }: Props) {
   function addExtraction() {
     const midP = (req.P_in_pa + req.P_ex_pa) / 2;
     const nextExtractions = [
@@ -110,8 +112,24 @@ export function GeometryEditor({ req, onChange }: Props) {
     onChange({ ...req, sections_geometry: next });
   }
 
+  const BUILTIN_COMBO_LABELS = new Set([
+    "20A115 / HG-20",
+    "25A115 / HG-16",
+    "25A115 / HG-20",
+    "32A115 / HG-20",
+    "32A115 / TB-25",
+    "36A115 / TB-32",
+    "50A127 / TB-40",
+  ]);
+  const customCombos = (catalog?.combos ?? []).filter(
+    (c) => !BUILTIN_COMBO_LABELS.has(c.label) && c.airfoilCode && c.rootCode
+  );
+
   const toSelectValue = (ref?: StageProfileRef | null): string => {
     if (!ref) return "";
+    if (ref.type === "CUSTOM_COMBO") {
+      return `CUSTOM_COMBO:${ref.label}`;
+    }
     if ("fixationTB40" in ref && ref.fixationTB40 === 40) {
       return `${ref.type}:${ref.size}:TB40`;
     }
@@ -129,6 +147,20 @@ export function GeometryEditor({ req, onChange }: Props) {
 
   const fromSelectValue = (value: string): StageProfileRef | null => {
     if (!value) return null;
+    if (value.startsWith("CUSTOM_COMBO:")) {
+      const label = value.slice("CUSTOM_COMBO:".length);
+      const found = customCombos.find((c) => c.label === label);
+      if (found && found.airfoilCode && found.rootCode) {
+        return {
+          type: "CUSTOM_COMBO",
+          label: found.label,
+          airfoilCode: found.airfoilCode,
+          rootCode: found.rootCode,
+          defaultRootAxialWidthMm: found.defaultRootAxialWidthMm ?? undefined,
+        };
+      }
+      return null;
+    }
     const [type, sizeStr, fixTag] = value.split(":");
     const size = Number(sizeStr);
     if (fixTag === "TB40" && type === "50A127") {
@@ -186,15 +218,15 @@ export function GeometryEditor({ req, onChange }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-        <div className="px-2.5 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+      <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+        <div className="px-2.5 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
             Extrações ({req.extractions.length})
           </h3>
           <button
             type="button"
             onClick={addExtraction}
-            className="inline-flex items-center gap-1 text-[10px] font-semibold bg-white dark:bg-[#14181d] hover:bg-gray-100 dark:hover:bg-[#2a323c] border border-gray-300 dark:border-[#3a4452] text-[#0f4c81] dark:text-blue-400 px-2 py-0.5 rounded-xs cursor-pointer"
+            className="inline-flex items-center gap-1 text-[10px] font-semibold bg-surface-2 hover:bg-surface-3 border border-gray-300 dark:border-[#3a4452] text-primary px-2 py-0.5 rounded-xs cursor-pointer"
           >
             <PlusIcon className="w-3 h-3" /> Add
           </button>
@@ -202,14 +234,14 @@ export function GeometryEditor({ req, onChange }: Props) {
 
         <div className="p-2 space-y-1.5">
           {req.extractions.length === 0 && (
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+            <p className="text-[11px] text-neutral-muted">
               Nenhuma extração (seção única).
             </p>
           )}
 
           {req.extractions.map((ext, i) => (
             <div key={i} className="flex items-center gap-1.5 text-[11px]">
-              <span className="text-gray-500 dark:text-gray-400 tabular-nums w-8 shrink-0">
+              <span className="text-neutral-muted tabular-nums w-8 shrink-0">
                 E{i + 1}
               </span>
               <input
@@ -217,19 +249,19 @@ export function GeometryEditor({ req, onChange }: Props) {
                 step="0.5"
                 value={Number((ext.pressure_pa / 1e5).toFixed(2))}
                 onChange={(e) => updateExtraction(i, "pressure_pa", Number(e.target.value) * 1e5)}
-                className="w-16 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1.5 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                className="w-16 bg-surface-2 border border-border rounded-xs px-1.5 py-0.5 text-right tabular-nums text-foreground"
                 title="Pressão (bar)"
               />
-              <span className="text-[10px] text-gray-500 dark:text-gray-400">bar</span>
+              <span className="text-[10px] text-neutral-muted">bar</span>
               <input
                 type="number"
                 step="0.5"
                 value={ext.mass_flow_kg_s}
                 onChange={(e) => updateExtraction(i, "mass_flow_kg_s", Number(e.target.value))}
-                className="w-20 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1.5 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                className="w-20 bg-surface-2 border border-border rounded-xs px-1.5 py-0.5 text-right tabular-nums text-foreground"
                 title="Vazão (kg/s)"
               />
-              <span className="text-[10px] text-gray-500 dark:text-gray-400">kg/s</span>
+              <span className="text-[10px] text-neutral-muted">kg/s</span>
               <button
                 type="button"
                 onClick={() => removeExtraction(i)}
@@ -243,9 +275,9 @@ export function GeometryEditor({ req, onChange }: Props) {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-        <div className="px-2.5 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842]">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+      <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+        <div className="px-2.5 py-1.5 bg-surface-2 border-b border-border">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
             Geometria do Canal (<span className="normal-case">Dm / ρ</span>)
           </h3>
         </div>
@@ -259,15 +291,15 @@ export function GeometryEditor({ req, onChange }: Props) {
             return (
               <div
                 key={sIdx}
-                className="border border-gray-200 dark:border-[#303842] rounded-xs bg-[#fafbfc] dark:bg-[#161a20]"
+                className="border border-border rounded-xs bg-surface-2"
               >
-                <div className="px-2 py-1 bg-[#f1f3f5] dark:bg-[#222830] border-b border-gray-200 dark:border-[#303842] flex items-center justify-between gap-1 text-[11px]">
-                  <span className="font-semibold text-[#0f4c81] dark:text-blue-400">
+                <div className="px-2 py-1 bg-surface-2 border-b border-border flex items-center justify-between gap-1 text-[11px]">
+                  <span className="font-semibold text-primary">
                     Seção {sIdx + 1} ({sec.d_mean_m.length} est.)
                   </span>
                   <div className="flex items-center gap-1.5">
                     <div
-                      className="inline-flex overflow-hidden rounded-xs border border-gray-300 dark:border-[#36404d] bg-gray-100 dark:bg-[#14181d] p-0.5 text-[9px]"
+                      className="inline-flex overflow-hidden rounded-xs border border-border bg-surface-2 p-0.5 text-[9px]"
                       role="group"
                       aria-label="Referência de diâmetro da seção"
                     >
@@ -276,8 +308,8 @@ export function GeometryEditor({ req, onChange }: Props) {
                         onClick={() => updateSectionDiameterMode(sIdx, "mean")}
                         className={`rounded-xs px-1.5 py-0.5 font-medium transition-colors cursor-pointer ${
                           (sec.diameter_mode ?? "mean") === "mean"
-                            ? "bg-white dark:bg-[#222830] text-[#0f4c81] dark:text-blue-400 shadow-xs"
-                            : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                            ? "bg-white dark:bg-[#222830] text-primary shadow-xs"
+                            : "text-neutral-muted hover:text-gray-900 dark:hover:text-gray-200"
                         }`}
                         title="Diâmetro informado em cada estágio é o diâmetro médio (Dm)"
                       >
@@ -288,8 +320,8 @@ export function GeometryEditor({ req, onChange }: Props) {
                         onClick={() => updateSectionDiameterMode(sIdx, "collar")}
                         className={`rounded-xs px-1.5 py-0.5 font-medium transition-colors cursor-pointer ${
                           sec.diameter_mode === "collar"
-                            ? "bg-white dark:bg-[#222830] text-[#0f4c81] dark:text-blue-400 shadow-xs"
-                            : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                            ? "bg-white dark:bg-[#222830] text-primary shadow-xs"
+                            : "text-neutral-muted hover:text-gray-900 dark:hover:text-gray-200"
                         }`}
                         title="Diâmetro informado em cada estágio é o diâmetro do colar/base (Dc)"
                       >
@@ -299,7 +331,7 @@ export function GeometryEditor({ req, onChange }: Props) {
                     <button
                       type="button"
                       onClick={() => addStage(sIdx)}
-                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0f4c81] dark:text-blue-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary hover:underline cursor-pointer"
                     >
                       <PlusIcon className="w-3 h-3" /> Estágio
                     </button>
@@ -311,8 +343,9 @@ export function GeometryEditor({ req, onChange }: Props) {
                     const stageRef = sec.profile_ref?.[stIdx];
                     const hasSerieAFixation = Boolean(
                       stageRef &&
-                        (("fixationHG" in stageRef &&
-                          (stageRef.fixationHG === 16 || stageRef.fixationHG === 20)) ||
+                        (stageRef.type === "CUSTOM_COMBO" ||
+                          ("fixationHG" in stageRef &&
+                            (stageRef.fixationHG === 16 || stageRef.fixationHG === 20)) ||
                           ("fixationTB25" in stageRef && stageRef.fixationTB25 === 25) ||
                           ("fixationTB32" in stageRef && stageRef.fixationTB32 === 32) ||
                           ("fixationTB40" in stageRef && stageRef.fixationTB40 === 40))
@@ -320,7 +353,7 @@ export function GeometryEditor({ req, onChange }: Props) {
                     return (
                       <div key={stIdx} className="space-y-1">
                         <div className="flex items-center gap-1 text-[11px]">
-                          <span className="text-gray-500 dark:text-gray-400 tabular-nums w-6 shrink-0">
+                          <span className="text-neutral-muted tabular-nums w-6 shrink-0">
                             E{globalStageNumber}
                           </span>
                           <input
@@ -331,14 +364,14 @@ export function GeometryEditor({ req, onChange }: Props) {
                             onChange={(e) =>
                               updateStage(sIdx, stIdx, "d_mean_m", mmToM(Number(e.target.value)))
                             }
-                            className="w-14 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                            className="w-14 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground"
                             title={
                               sec.diameter_mode === "collar"
                                 ? "Diâmetro do colar / base da palheta Dc (mm)"
                                 : "Diâmetro médio Dm (mm)"
                             }
                           />
-                          <span className="text-[10px] text-gray-500 dark:text-gray-400">mm</span>
+                          <span className="text-[10px] text-neutral-muted">mm</span>
                           <input
                             type="number"
                             step="0.01"
@@ -348,14 +381,14 @@ export function GeometryEditor({ req, onChange }: Props) {
                             onChange={(e) =>
                               updateStage(sIdx, stIdx, "reaction", Number(e.target.value))
                             }
-                            className="w-11 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                            className="w-11 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground"
                             title="Grau de reação ρ"
                           />
-                          <span className="text-[10px] text-gray-500 dark:text-gray-400">ρ</span>
+                          <span className="text-[10px] text-neutral-muted">ρ</span>
                           <select
                             value={toSelectValue(stageRef)}
                             onChange={(e) => handleProfileChange(sIdx, stIdx, e.target.value)}
-                            className="flex-1 min-w-0 text-[10px] bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-gray-800 dark:text-gray-200"
+                            className="flex-1 min-w-0 text-[10px] bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-foreground"
                             title="Perfil / Fixação"
                           >
                             <option value="">Perfil —</option>
@@ -385,6 +418,15 @@ export function GeometryEditor({ req, onChange }: Props) {
                               <option value="36A115:36:TB32">36A115 / TB-32</option>
                               <option value="50A127:50:TB40">50A127 / TB-40</option>
                             </optgroup>
+                            {customCombos.length > 0 && (
+                              <optgroup label="Catálogo SQLite">
+                                {customCombos.map((c) => (
+                                  <option key={`custom-${c.id}`} value={`CUSTOM_COMBO:${c.label}`}>
+                                    {c.label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
                           </select>
                           {sec.d_mean_m.length > 1 && (
                             <button
@@ -399,7 +441,7 @@ export function GeometryEditor({ req, onChange }: Props) {
                         </div>
                         {hasSerieAFixation && (
                           <div className="flex items-center gap-1.5 pl-7 text-[10px]">
-                            <label className="text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                            <label className="text-neutral-muted whitespace-nowrap">
                               Larg. axial raiz:
                             </label>
                             <input
@@ -411,10 +453,10 @@ export function GeometryEditor({ req, onChange }: Props) {
                               onChange={(e) =>
                                 handleRootAxialWidthChange(sIdx, stIdx, e.target.value)
                               }
-                              className="w-16 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1.5 py-0.5 text-right tabular-nums text-gray-900 dark:text-gray-100"
+                              className="w-16 bg-surface-2 border border-border rounded-xs px-1.5 py-0.5 text-right tabular-nums text-foreground"
                               title="Largura axial da raiz no disco (mm)"
                             />
-                            <span className="text-gray-500 dark:text-gray-400">mm</span>
+                            <span className="text-neutral-muted">mm</span>
                           </div>
                         )}
                       </div>

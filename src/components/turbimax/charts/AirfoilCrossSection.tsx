@@ -3,25 +3,46 @@
 import { useMemo } from "react";
 
 import {
+  computeAirfoilSectionFromCoords,
+  getAirfoilByCode,
+  getClosingArcIdForAirfoil,
   getSerieASectionProperties,
+  PROFILE_20A115,
   PROFILE_25A115,
   PROFILE_32A115,
   PROFILE_36A115,
   PROFILE_50A127,
   type AirfoilProfile50A127Spec,
+  type Profile20A115Spec,
   type Profile25A115Spec,
   type Profile32A115Spec,
   type Profile36A115Spec,
+  type ProfileArc,
+  type ProfilePoint,
 } from "@/lib/turbine";
 
-export type AirfoilCode = "20A115" | "25A115" | "32A115" | "36A115" | "50A127";
+export type AirfoilCode = string;
+
+export interface CustomAirfoilPreview {
+  code: string;
+  points: readonly ProfilePoint[];
+  arcs: readonly ProfileArc[];
+  closingArcId?: string;
+  areaMm2?: number | null;
+  weightKgPerM?: number | null;
+}
 
 const AIRFOIL_MAP: Partial<
   Record<
-    AirfoilCode,
-    Profile25A115Spec | Profile32A115Spec | Profile36A115Spec | AirfoilProfile50A127Spec
+    string,
+    | Profile20A115Spec
+    | Profile25A115Spec
+    | Profile32A115Spec
+    | Profile36A115Spec
+    | AirfoilProfile50A127Spec
   >
 > = {
+  "20A115": PROFILE_20A115,
   "25A115": PROFILE_25A115,
   "32A115": PROFILE_32A115,
   "36A115": PROFILE_36A115,
@@ -57,17 +78,33 @@ function computeSvgArcFlags(
 
 export function AirfoilCrossSection({
   code,
+  customAirfoil,
   showPoints = true,
   showR16Guide = false,
 }: {
-  code: AirfoilCode;
+  code?: AirfoilCode;
+  customAirfoil?: CustomAirfoilPreview;
   showPoints?: boolean;
   showR16Guide?: boolean;
 }) {
-  const airfoil = AIRFOIL_MAP[code];
+  const dynamic = code ? getAirfoilByCode(code) : undefined;
+  const airfoil = customAirfoil
+    ? customAirfoil
+    : dynamic && dynamic.points && dynamic.points.length >= 3
+      ? {
+          code: dynamic.code,
+          points: dynamic.points,
+          arcs: dynamic.arcs ?? [],
+          closingArcId: getClosingArcIdForAirfoil(dynamic),
+          areaMm2: dynamic.areaMm2,
+          weightKgPerM: dynamic.weightKgPerM,
+        }
+      : code
+        ? AIRFOIL_MAP[code]
+        : undefined;
 
   const geom = useMemo(() => {
-    if (!airfoil) return null;
+    if (!airfoil || airfoil.points.length < 3) return null;
 
     const xs = airfoil.points.map((p) => p.x);
     const ys = airfoil.points.map((p) => -p.y);
@@ -82,15 +119,27 @@ export function AirfoilCrossSection({
 
     const first = airfoil.points[0];
     const last = airfoil.points[airfoil.points.length - 1];
-    const closingArcId = "closingArcId" in airfoil ? airfoil.closingArcId : "R16";
+    const closingArcId =
+      "closingArcId" in airfoil && airfoil.closingArcId ? airfoil.closingArcId : "R16";
     const arcR16 = airfoil.arcs.find((a) => a.id === closingArcId);
 
-    const areaMm2 =
-      "areaMm2" in airfoil
+    const computedArea =
+      "areaMm2" in airfoil && typeof airfoil.areaMm2 === "number"
         ? airfoil.areaMm2
-        : Number(getSerieASectionProperties(code).areaMm2.toFixed(1));
+        : customAirfoil
+          ? Number(
+              computeAirfoilSectionFromCoords(
+                airfoil.points,
+                airfoil.arcs,
+                closingArcId
+              ).areaMm2.toFixed(1)
+            )
+          : code
+            ? Number(getSerieASectionProperties(code).areaMm2.toFixed(1))
+            : 0;
+    const areaMm2 = computedArea;
     const weightKgPerM =
-      "weightKgPerM" in airfoil
+      "weightKgPerM" in airfoil && typeof airfoil.weightKgPerM === "number"
         ? airfoil.weightKgPerM
         : Number((areaMm2 * 1e-6 * 7850).toFixed(2));
 
@@ -128,12 +177,12 @@ export function AirfoilCrossSection({
   if (!airfoil || !geom) return null;
 
   return (
-    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between text-[11px]">
-        <span className="font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+    <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+      <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between text-[11px]">
+        <span className="font-bold uppercase tracking-wider text-foreground">
           Seção do Perfil {airfoil.code}
         </span>
-        <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
+        <span className="font-mono text-[10px] text-neutral-muted">
           Área: {geom.areaMm2} mm² · Peso: {geom.weightKgPerM} kg/m
         </span>
       </div>
@@ -141,7 +190,7 @@ export function AirfoilCrossSection({
       <div className="p-2">
         <svg
           viewBox={geom.viewBox}
-          className="h-56 w-full rounded-xs border border-gray-200 dark:border-[#303842] bg-[#fafbfc] dark:bg-[#14181d]"
+          className="h-56 w-full rounded-xs border border-border bg-surface-2"
           preserveAspectRatio="xMidYMid meet"
         >
           <line
@@ -222,7 +271,7 @@ export function AirfoilCrossSection({
             ))}
         </svg>
 
-        <div className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+        <div className="mt-1 text-[10px] text-neutral-muted">
           Seção fechada (mm): extradorso pelos pontos A–Q e intradorso pelo arco R16
           {geom.r16 ? ` (R = ${geom.r16.radius} mm)` : ""}.
         </div>

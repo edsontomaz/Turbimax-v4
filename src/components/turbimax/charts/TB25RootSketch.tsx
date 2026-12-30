@@ -89,12 +89,12 @@ export function TB25RootSketch({
   }, [spec]);
 
   return (
-    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between text-[11px]">
-        <span className="font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+    <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+      <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between text-[11px]">
+        <span className="font-bold uppercase tracking-wider text-foreground">
           Fixação {spec.code} (Pinheiro 2 dentes)
         </span>
-        <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
+        <span className="font-mono text-[10px] text-neutral-muted">
           {spec.topWidthMm} h6 · H = {spec.totalHeightMm} mm
           {rootAxialWidthMm ? ` · L_ax = ${rootAxialWidthMm} mm` : ""}
         </span>
@@ -103,7 +103,7 @@ export function TB25RootSketch({
       <div className="p-2">
         <svg
           viewBox="-24 -6 48 39"
-          className="h-56 w-full rounded-xs border border-gray-200 dark:border-[#303842] bg-[#fafbfc] dark:bg-[#14181d]"
+          className="h-56 w-full rounded-xs border border-border bg-surface-2"
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
@@ -208,7 +208,7 @@ export function TB25RootSketch({
           )}
         </svg>
 
-        <div className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+        <div className="mt-1 text-[10px] text-neutral-muted">
           Croqui frontal simétrico (mm) — ombros a {spec.flankAngleDeg}° e raios R
           {spec.radii.upperGrooveBottom} / R{spec.radii.lowerGrooveBottom}.
         </div>

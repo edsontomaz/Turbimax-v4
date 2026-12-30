@@ -80,10 +80,10 @@ export function HG20RootSketch({
   }, [spec]);
 
   return (
-    <div className="rounded-[3px] border border-gray-300 dark:border-[#303842] bg-white dark:bg-[#1c2127] p-3">
+    <div className="rounded-[3px] border border-border bg-surface p-3">
       <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="font-semibold text-gray-800 dark:text-gray-200">Fixação HG-20</span>
-        <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
+        <span className="font-semibold text-foreground">Fixação HG-20</span>
+        <span className="font-mono text-[11px] text-neutral-muted">
           Base {geom.baseW} · H = {geom.totalH} mm
           {rootAxialWidthMm ? ` · L_ax = ${rootAxialWidthMm} mm` : ""}
         </span>
@@ -91,7 +91,7 @@ export function HG20RootSketch({
 
       <svg
         viewBox="-18 -6 36 35"
-        className="h-56 w-full rounded border border-gray-200 dark:border-[#303842] bg-slate-50 dark:bg-[#14181d]"
+        className="h-56 w-full rounded border border-border bg-surface-2"
         preserveAspectRatio="xMidYMid meet"
       >
         <defs>
@@ -221,7 +221,7 @@ export function HG20RootSketch({
         )}
       </svg>
 
-      <div className="mt-1.5 text-[10px] text-gray-500 dark:text-gray-400">
+      <div className="mt-1.5 text-[10px] text-neutral-muted">
         Croqui frontal simétrico (mm) — cotas lidas de <span className="font-mono">fixationsHG.ts</span>.
       </div>
     </div>

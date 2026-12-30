@@ -21,7 +21,7 @@ export const Topbar = () => {
     return (
         <WEGTopbar variant="solid">
             <WEGTopbar.SidebarTrigger />
-            <WEGTopbar.Logo title="Turbimax" onClick={handleOnLogoClick} />
+            <WEGTopbar.Logo title="SteamSize" onClick={handleOnLogoClick} />
             <WEGTopbar.ActionContainer>
                 <ActionChangeTheme />
                 <WEGTopbar.Action icon={HelpCircleIcon} tooltip="Help" onClick={handleOnHelpClick} />

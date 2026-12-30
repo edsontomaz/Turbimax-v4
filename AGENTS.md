@@ -3,6 +3,28 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-30 — Persistência completa de projetos em `data/SteamSizedb.db` via `/api/v1/projects` (`GET`/`POST`) e `/api/v1/projects/[id]` (`GET`/`PATCH`/`DELETE`), integração de **Novo / Abrir / Salvar** no menu lateral `Sidebar.tsx` e `Dashboard.tsx` (com exclusão e diálogo de novo projeto) e remoção do botão **Salvar JSON** — workspace local — `npm test` (18/18 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Renomeação das tabelas de catálogo em `src/db/schema.ts` para o prefixo `dt_` (`dt_airfoils`, `dt_blade_roots`, `dt_blade_combos`, `dt_materials`, mantendo `projects`) e recriação/seed do `data/SteamSizedb.db` — workspace local — `drizzle-kit push --force`, `db:seed` (17 perfis, 28 pés, 8 combinações, 7 materiais, 3 projetos) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Limpeza da toolbar superior em `Dashboard.tsx` (removidos `<select>` de presets, `+ Perfil / Pé` e `Abrir JSON`, exibindo `STEAMSIZE CAE | {projectName}`) e criação do modal **Abrir Projeto / Modelo** acionado pelo item **Abrir** do menu lateral — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Padronização dos temas Light/Dark usando os tokens semânticos oficiais do WEG Design System (`bg-surface`, `bg-surface-2`, `bg-surface-3`, `border-border`, `text-foreground`, `text-neutral`, `text-neutral-muted`, `text-primary`, `bg-primary-solid`) em `CatalogManagerModal.tsx` e 20 componentes de `src/components/turbimax/` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Criação do menu **SteamSize** na `Sidebar.tsx` com subitens (`Novo`, `Abrir`, `Perfil / Pé`, `Válvula HP`, `Válvula BP`, `Materiais`) integrados via evento `steamsize:menu-action` ao `Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Criação do croqui paramétrico SVG `src/components/turbimax/charts/ST20_2RootSketch.tsx` (pé garfo/cavalete `ST20,2` com rasgo escalonado, cotas e raios `R1,60`) e integração lado a lado no `Dashboard.tsx` quando `fixationCode === "ST20,2"` — workspace local — `npm test` (18/18 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Atualização visual do `MollierChart.tsx` para o padrão WEG Design System (`Line / Area Custom Color Chart`: gradiente de área WEG `#00579d`, zona de erosão sombreada, grade horizontal tracejada, crosshair vertical, tooltip flutuante e legenda interativa) — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Renomeação da aplicação de `Turbimax` para `SteamSize` em `Topbar.tsx`, `Sidebar.tsx`, `Dashboard.tsx`, `RevampComparator.tsx`, `exportProject.ts` e `package.json` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Ajuste do botão `?` em `src/components/turbimax/CalculationHelp.tsx` para 16×16 px (`size-4 text-[10px] leading-none`) — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Criação dos catálogos `src/lib/turbine/profiles20A115.ts` (`PROFILE_20A115`, desenho `10006924753`, 16 pontos, 16 arcos, área `107,282 mm²`, peso `0,842 kg/m`) e `src/lib/turbine/fixationsST20_2.ts` (`FIXATION_ST20_2`), integração em `index.ts`, `catalogRegistry.ts`, `mechanics.ts`, `sectionProperties.ts`, `AirfoilCrossSection.tsx` e `src/db/seed.ts` (`20A115 / HG-20` e `20A115 / ST20,2`) — workspace local — `db:seed`, `npm test` (18/18 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Criação do banco SQLite `data/SteamSizedb.db` com Drizzle ORM + `better-sqlite3` (`drizzle.config.ts`, `src/db/schema.ts`, `src/db/index.ts`, `src/db/seed.ts`), API REST `/api/v1/catalog` (`GET`/`POST`/`PATCH`/`DELETE`), registry dinâmico `catalogRegistry.ts` e modal de cadastro rápido `CatalogManagerModal.tsx` integrado ao `Dashboard.tsx` e `GeometryEditor.tsx` — workspace local — `db:push`, `db:seed` (2x idempotente), `npm test` (18/18 passed) e `npx tsc --noEmit` (0 erros)
+
 - 2026-12-29 — Ajuda de cálculo nos cinco indicadores e dois cartões mecânicos com CalculationHelp — workspace local — renderização React e git diff --check OK, tsc com erros fora dos arquivos alterados
 
 - 2026-12-29 — Desativação do cache persistente do Turbopack em desenvolvimento em next.config.mjs — workspace local — sem panic no teste, HTTP 500 por módulos @weg-react-ui ausentes, versão offline HTTP 200 em /

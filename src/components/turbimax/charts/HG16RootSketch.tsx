@@ -62,12 +62,12 @@ export function HG16RootSketch({
   }, []);
 
   return (
-    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between text-[11px]">
-        <span className="font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+    <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+      <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between text-[11px]">
+        <span className="font-bold uppercase tracking-wider text-foreground">
           Fixação HG-16
         </span>
-        <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
+        <span className="font-mono text-[10px] text-neutral-muted">
           Base 16 · H = 19 mm
           {rootAxialWidthMm ? ` · L_ax = ${rootAxialWidthMm} mm` : ""}
         </span>
@@ -76,7 +76,7 @@ export function HG16RootSketch({
       <div className="p-2">
         <svg
           viewBox="-15 -5 30 28"
-          className="h-56 w-full rounded-xs border border-gray-200 dark:border-[#303842] bg-[#fafbfc] dark:bg-[#14181d]"
+          className="h-56 w-full rounded-xs border border-border bg-surface-2"
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
@@ -167,7 +167,7 @@ export function HG16RootSketch({
           )}
         </svg>
 
-        <div className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+        <div className="mt-1 text-[10px] text-neutral-muted">
           Croqui frontal simétrico (mm) — flanco a 21°20&apos;, chanfro 2,5×2,5 mm e raios R1,6 /
           R0,6.
         </div>

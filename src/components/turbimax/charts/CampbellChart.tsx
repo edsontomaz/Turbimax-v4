@@ -112,18 +112,18 @@ export function CampbellChart({
     .slice(0, 6);
 
   return (
-    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden text-xs">
-      <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex flex-wrap items-center justify-between gap-2">
+    <div className="bg-surface border border-border rounded-[3px] overflow-hidden text-xs">
+      <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
             Diagrama de Campbell — {data.stageName}
           </span>
-          <span className="ml-2 font-mono text-[10px] text-gray-500 dark:text-gray-400">
+          <span className="ml-2 font-mono text-[10px] text-neutral-muted">
             1F_min: {data.f1MinNominalHz.toFixed(0)} Hz · 1F_max: {data.f1MaxNominalHz.toFixed(0)}{" "}
             Hz
           </span>
         </div>
-        <span className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
+        <span className="font-mono text-[10px] text-neutral-muted">
           Faixa: {nominalRpm.toFixed(0)}–{tripRpm.toFixed(0)} rpm
         </span>
       </div>
@@ -131,7 +131,7 @@ export function CampbellChart({
       <div className="p-2.5">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full rounded-xs border border-gray-200 dark:border-[#303842] bg-[#fafbfc] dark:bg-[#14181d]"
+          className="w-full rounded-xs border border-border bg-surface-2"
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
@@ -293,7 +293,7 @@ export function CampbellChart({
           </text>
         </svg>
 
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-gray-600 dark:text-gray-400">
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-neutral-muted">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-4 bg-[#0f766e]" /> 1F_min (I_min)
           </span>
@@ -316,13 +316,13 @@ export function CampbellChart({
         </div>
 
         {criticalRisks.length > 0 && (
-          <div className="mt-3 overflow-x-auto border-t border-gray-200 dark:border-[#303842] pt-2">
-            <div className="mb-1 text-[11px] font-medium text-gray-600 dark:text-gray-300">
+          <div className="mt-3 overflow-x-auto border-t border-border pt-2">
+            <div className="mb-1 text-[11px] font-medium text-neutral">
               Menores margens de separação em {nominalRpm.toFixed(0)} rpm
             </div>
             <table className="w-full border-collapse text-left font-mono text-[10.5px]">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-[#303842] text-gray-500 dark:text-gray-400">
+                <tr className="border-b border-border text-neutral-muted">
                   <th className="py-1 pr-2">Modo</th>
                   <th className="py-1 pr-2">Excitação</th>
                   <th className="py-1 pr-2 text-right">f_exc (Hz)</th>
@@ -335,10 +335,10 @@ export function CampbellChart({
                 {criticalRisks.map((r) => (
                   <tr
                     key={`${r.mode}-${r.excitationLabel}`}
-                    className="border-b border-gray-100 dark:border-[#2a323c] last:border-0"
+                    className="border-b border-border last:border-0"
                   >
-                    <td className="py-1 pr-2 text-gray-800 dark:text-gray-200">{r.mode}</td>
-                    <td className="py-1 pr-2 text-gray-600 dark:text-gray-300">
+                    <td className="py-1 pr-2 text-foreground">{r.mode}</td>
+                    <td className="py-1 pr-2 text-neutral">
                       {r.excitationLabel}
                     </td>
                     <td className="py-1 pr-2 text-right">{r.excitationHz.toFixed(1)}</td>

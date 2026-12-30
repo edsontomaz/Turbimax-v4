@@ -48,7 +48,14 @@ export type StageProfileRef =
   | { type: "25A115"; size: number; fixationHG: 16 | 20 }
   | { type: "32A115"; size: number; fixationHG?: 20; fixationTB25?: 25 }
   | { type: "36A115"; size: number; fixationTB32: 32 }
-  | { type: "50A127"; size: number; fixationTB40: 40 };
+  | { type: "50A127"; size: number; fixationTB40: 40 }
+  | {
+      type: "CUSTOM_COMBO";
+      label: string;
+      airfoilCode: string;
+      rootCode: string;
+      defaultRootAxialWidthMm?: number;
+    };
 
 export type DiameterRefMode = "mean" | "collar";
 

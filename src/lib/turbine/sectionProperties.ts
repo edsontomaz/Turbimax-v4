@@ -1,3 +1,5 @@
+import { getAirfoilByCode, getClosingArcIdForAirfoil } from "./catalogRegistry";
+import { PROFILE_20A115, type Profile20A115Spec } from "./profiles20A115";
 import {
   PROFILE_25A115,
   type Profile25A115Spec,
@@ -27,9 +29,14 @@ export interface SectionProperties {
 const SERIE_A: Partial<
   Record<
     SerieACode,
-    Profile25A115Spec | Profile32A115Spec | Profile36A115Spec | AirfoilProfile50A127Spec
+    | Profile20A115Spec
+    | Profile25A115Spec
+    | Profile32A115Spec
+    | Profile36A115Spec
+    | AirfoilProfile50A127Spec
   >
 > = {
+  "20A115": PROFILE_20A115,
   "25A115": PROFILE_25A115,
   "32A115": PROFILE_32A115,
   "36A115": PROFILE_36A115,
@@ -129,20 +136,38 @@ export function computePolygonSectionProperties(
   };
 }
 
-export function getSerieASectionProperties(code: SerieACode): SectionProperties {
-  const profile = SERIE_A[code];
+export function computeAirfoilSectionFromCoords(
+  points: readonly ProfilePoint[],
+  arcs: readonly ProfileArc[] = [],
+  closingArcId = "R16"
+): SectionProperties {
+  const closingArc = arcs.find((a) => a.id === closingArcId);
+  const basePts = points.map((p) => ({ x: p.x, y: p.y }));
+  if (closingArc && points.length >= 2) {
+    const q = points[points.length - 1];
+    const a = points[0];
+    basePts.push(...discretizeArc(q, a, closingArc, 36));
+  }
+  return computePolygonSectionProperties(basePts);
+}
+
+export function getSerieASectionProperties(code: string): SectionProperties {
+  const dynamic = getAirfoilByCode(code);
+  if (dynamic && dynamic.points && dynamic.points.length >= 3) {
+    const closingArcId = getClosingArcIdForAirfoil(dynamic);
+    return computeAirfoilSectionFromCoords(
+      dynamic.points,
+      dynamic.arcs ?? [],
+      closingArcId
+    );
+  }
+
+  const profile = SERIE_A[code as SerieACode];
   if (!profile) {
     throw new Error(`Perfil Série A ainda não cadastrado para propriedades de seção: ${code}`);
   }
   const closingArcId = "closingArcId" in profile ? profile.closingArcId : "R16";
-  const closingArc = profile.arcs.find((a) => a.id === closingArcId);
-  const basePts = profile.points.map((p) => ({ x: p.x, y: p.y }));
-  if (closingArc && profile.points.length >= 2) {
-    const q = profile.points[profile.points.length - 1];
-    const a = profile.points[0];
-    basePts.push(...discretizeArc(q, a, closingArc, 36));
-  }
-  return computePolygonSectionProperties(basePts);
+  return computeAirfoilSectionFromCoords(profile.points, profile.arcs, closingArcId);
 }
 
 /** Tensão combinada conservadora (tração centrífuga + flexão aerodinâmica) [MPa] */

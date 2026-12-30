@@ -44,19 +44,19 @@ export function MeridionalProfile({ stages, selectedStage, onSelectStage }: Prop
     .join(" ");
 
   return (
-    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
-      <div className="px-3 py-1.5 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex items-center justify-between">
-        <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+    <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
+      <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between">
+        <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
           Perfil Meridional do Canal (Clique no estágio)
         </h3>
-        <span className="text-[10px] text-gray-500 dark:text-gray-400 tabular-nums">
+        <span className="text-[10px] text-neutral-muted tabular-nums">
           Vermelho: l₂/Dm &gt; 0,25 ou l₂ &lt; 12 mm
         </span>
       </div>
       <div className="p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-48 bg-[#fafbfc] dark:bg-[#14181d] border border-gray-200 dark:border-[#303842] rounded-xs"
+          className="w-full h-48 bg-surface-2 border border-border rounded-xs"
         >
           <line
             x1={padX / 2}

@@ -255,11 +255,11 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
   }, [points, baseConfig.valves]);
 
   return (
-    <div className="bg-white dark:bg-[#1c2127] border border-gray-300 dark:border-[#303842] rounded-[3px] overflow-hidden">
+    <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
       {/* Cabeçalho + Perfil + Condições Operacionais */}
-      <div className="px-3 py-2 bg-[#f4f6f8] dark:bg-[#222830] border-b border-gray-300 dark:border-[#303842] flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 py-2 bg-surface-2 border-b border-border flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
             Regulação por Grupos de Bocais (V1–V{baseConfig.valves.length} — Eqs. 2.98 e 6.29)
           </h3>
           {loading && <span className="text-[10px] text-blue-600">Simulando...</span>}
@@ -268,7 +268,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
           <select
             value={profileMode}
             onChange={(e) => setProfileMode(e.target.value as MachineProfile)}
-            className="bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-[3px] px-2 py-0.5"
+            className="bg-surface-2 border border-border rounded-[3px] px-2 py-0.5"
           >
             <option value="auto">Perfil: Auto ({effectiveProfile})</option>
             <option value="modelo_1">Modelo 1 (V1–V3)</option>
@@ -282,7 +282,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
               step={0.5}
               value={pOpBar}
               onChange={(e) => setPOpBar(Number(e.target.value))}
-              className="w-16 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums"
+              className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
             />
             <span className="text-[10px] text-gray-500">bar</span>
           </label>
@@ -293,7 +293,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
               step={1}
               value={tOpC}
               onChange={(e) => setTOpC(Number(e.target.value))}
-              className="w-16 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums"
+              className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
             />
             <span className="text-[10px] text-gray-500">°C</span>
           </label>
@@ -304,7 +304,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
               step={0.05}
               value={pExOpBar}
               onChange={(e) => setPExOpBar(Number(e.target.value))}
-              className="w-16 bg-white dark:bg-[#14181d] border border-gray-300 dark:border-[#36404d] rounded-xs px-1 py-0.5 text-right tabular-nums"
+              className="w-16 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums"
             />
             <span className="text-[10px] text-gray-500">bar</span>
           </label>
@@ -323,11 +323,11 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
             {/* Dois gráficos lado a lado: Potência/Câmara + Vazão por Válvula (t/h) */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
               {/* Gráfico 1: Potência & Pressão na Câmara */}
-              <div className="border border-gray-200 dark:border-[#303842] rounded-xs p-2 bg-[#fafbfc] dark:bg-[#14181d]">
-                <div className="flex items-center justify-between text-[10px] font-semibold mb-1 text-gray-600 dark:text-gray-300">
+              <div className="border border-border rounded-xs p-2 bg-surface-2">
+                <div className="flex items-center justify-between text-[10px] font-semibold mb-1 text-neutral">
                   <span>Potência (MW) &amp; Pressão na Câmara (bar)</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-[#0f4c81] dark:text-blue-400">― Interna</span>
+                    <span className="text-primary">― Interna</span>
                     <span className="text-emerald-700 dark:text-emerald-400">- - Bornes</span>
                     <span className="text-amber-700 dark:text-amber-400">― P_ch</span>
                   </div>
@@ -387,8 +387,8 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
               </div>
 
               {/* Gráfico 2: Vazão por Válvula (t/h) empilhado */}
-              <div className="border border-gray-200 dark:border-[#303842] rounded-xs p-2 bg-[#fafbfc] dark:bg-[#14181d]">
-                <div className="flex items-center justify-between text-[10px] font-semibold mb-1 text-gray-600 dark:text-gray-300">
+              <div className="border border-border rounded-xs p-2 bg-surface-2">
+                <div className="flex items-center justify-between text-[10px] font-semibold mb-1 text-neutral">
                   <span>Vazão por Válvula (t/h)</span>
                   <div className="flex items-center gap-2">
                     {stackedAreas.map((a) => (
@@ -458,13 +458,13 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
 
             {/* Ponto Inspecionado + Estado de cada Válvula (Aberta, Estrangulando, Fechada) */}
             {selectedPt && (
-              <div className="border border-gray-200 dark:border-[#303842] rounded-[3px] p-2.5 bg-[#fafbfc] dark:bg-[#161a20] space-y-2.5">
+              <div className="border border-border rounded-[3px] p-2.5 bg-surface-2 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="font-bold uppercase tracking-wider text-[#0f4c81] dark:text-blue-400">
+                  <span className="font-bold uppercase tracking-wider text-primary">
                     Ponto Inspecionado: {selectedPt.flow_t_h.toFixed(2)} t/h (
                     {selectedPt.flow_kg_s.toFixed(2)} kg/s)
                   </span>
-                  <div className="flex flex-wrap gap-3 tabular-nums text-gray-700 dark:text-gray-300">
+                  <div className="flex flex-wrap gap-3 tabular-nums text-neutral">
                     <span>
                       Pot. Interna: <strong>{(selectedPt.power_internal_kw / 1000).toFixed(2)} MW</strong>
                     </span>
@@ -500,7 +500,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
                     return (
                       <div
                         key={vs.name}
-                        className="bg-white dark:bg-[#1c2127] border border-gray-200 dark:border-[#303842] rounded-[3px] p-2 space-y-1"
+                        className="bg-surface border border-border rounded-[3px] p-2 space-y-1"
                       >
                         <div className="flex items-center justify-between">
                           <span
