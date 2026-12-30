@@ -26,6 +26,7 @@ import {
   resolveStageCatalog,
 } from "./mechanics";
 import { NozzleGoverningSolver } from "./nozzleGoverning";
+import { generatePreliminaryDesign } from "./preliminaryDesign";
 import { getProfile20R60, PROFILES_20R60 } from "./profiles20R60";
 import { PROFILE_25A115 } from "./profiles25A115";
 import { PROFILE_32A115 } from "./profiles32A115";
@@ -447,5 +448,77 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.ok(Math.abs(byCollar.bladeHeightM - 0.05) < 1e-9);
     assert.ok(Math.abs(byCollar.dMeanM - 0.65) < 1e-9);
     assert.ok(Math.abs(byCollar.dTipM - 0.7) < 1e-9);
+  });
+
+  it("gera pré-projeto automático (ação, reação, curtis+ação, tensão centrífuga e válvulas AP/BP)", () => {
+    // 1. Contrapressão sem extração (action e reaction)
+    const backAction = generatePreliminaryDesign({
+      P_in_pa: 65e5,
+      T_in_k: 485 + 273.15,
+      P_ex_pa: 2.5e5,
+      m_dot_in_kg_s: 20,
+      rpm: 6000,
+      architecture: "action",
+      valveMaxDpRel: 0.04,
+    });
+    assert.equal(backAction.sections_geometry.length, 1);
+    assert.ok(backAction.sections_geometry[0].d_mean_m.length >= 1);
+    assert.ok(backAction.suggestedValves?.hp);
+    assert.equal(backAction.suggestedValves?.lp, undefined);
+    assert.ok(backAction.suggestedValves!.hp.weightedDpRel <= 0.045);
+
+    const backReact = generatePreliminaryDesign({
+      P_in_pa: 65e5,
+      T_in_k: 485 + 273.15,
+      P_ex_pa: 2.5e5,
+      m_dot_in_kg_s: 20,
+      rpm: 6000,
+      architecture: "reaction",
+    });
+    assert.equal(backReact.sections_geometry.length, 1);
+    assert.ok(backReact.sections_geometry[0].reaction[0] >= 0.45);
+
+    // 2. Com 1 extração (curtis_action -> gera válvulas AP e BP)
+    const withExt = generatePreliminaryDesign({
+      P_in_pa: 65e5,
+      T_in_k: 485 + 273.15,
+      P_ex_pa: 0.1e5,
+      m_dot_in_kg_s: 30,
+      rpm: 6000,
+      extractions: [{ pressure_pa: 12e5, mass_flow_kg_s: 12 }],
+      architecture: "curtis_action",
+    });
+    assert.equal(withExt.sections_geometry.length, 2);
+    assert.ok(withExt.suggestedValves?.hp);
+    assert.ok(withExt.suggestedValves?.lp);
+    assert.ok(Math.abs(withExt.suggestedValves!.lp!.totalFlowKgS - 18) < 1e-6);
+
+    // 3. Alta tensão centrífuga + efeito proporcional de taperFactorK
+    const highStressFull = generatePreliminaryDesign({
+      P_in_pa: 65e5,
+      T_in_k: 485 + 273.15,
+      P_ex_pa: 0.08e5,
+      m_dot_in_kg_s: 55,
+      rpm: 12000,
+      architecture: "action",
+      maxCentrifugalStressMPa: 120,
+      taperFactorK: 1.0,
+    });
+    const highStressTaper = generatePreliminaryDesign({
+      P_in_pa: 65e5,
+      T_in_k: 485 + 273.15,
+      P_ex_pa: 0.08e5,
+      m_dot_in_kg_s: 55,
+      rpm: 12000,
+      architecture: "action",
+      maxCentrifugalStressMPa: 120,
+      taperFactorK: 0.55,
+    });
+    assert.equal(highStressFull.summary.stressStatus, "fail");
+    assert.ok(highStressFull.warnings.some((w) => w.includes("CRÍTICO")));
+    assert.ok(
+      highStressTaper.summary.maxEstimatedStressMPa <
+        highStressFull.summary.maxEstimatedStressMPa
+    );
   });
 });

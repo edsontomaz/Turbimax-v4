@@ -10,6 +10,15 @@ import {
 } from "@/lib/turbine";
 
 import { AirfoilCrossSection } from "../turbimax/charts/AirfoilCrossSection";
+import {
+  AirfoilPointsMiniSvg,
+  ClosingArcMiniSvg,
+  FieldHelp,
+  RootFlankAngleMiniSvg,
+  RootHeightMiniSvg,
+  RootNecksMiniSvg,
+  RootTopWidthMiniSvg,
+} from "./FieldHelp";
 
 interface Props {
   open: boolean;
@@ -222,10 +231,10 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay-background p-4">
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground">
+      <div className="w-full max-w-3xl max-h-[92vh] min-h-115 flex flex-col overflow-visible rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground">
         <div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
           <span className="font-bold uppercase tracking-wider text-primary">
-            Catálogo SQLite — Cadastro Rápido (+ Perfil / Pé)
+            Cadastro +Perfil / Pé
           </span>
           <button
             type="button"
@@ -262,7 +271,7 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
           ))}
         </div>
 
-        <div className="p-4 space-y-3">
+        <div className="p-4 space-y-3 flex-1">
           {feedback && (
             <div
               className={`rounded-xs border px-3 py-2 text-[11px] font-medium ${
@@ -278,32 +287,46 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
           {tab === "airfoil" && (
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
-                    Código
-                  </span>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Código</span>
+                    <FieldHelp
+                      title="Código do Perfil"
+                      description="Identificador curto e único usado no banco e nos seletores de estágio (sem espaços)."
+                      example="ex: 20A115, 36A115, 50A127"
+                    />
+                  </div>
                   <input
                     value={afCode}
                     onChange={(e) => setAfCode(e.target.value)}
                     placeholder="ex: 20A115"
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
                   />
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
-                    Designação
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Designação</span>
+                    <FieldHelp
+                      title="Designação"
+                      description="Texto livre opcional de identificação/catálogo (não interfere no cálculo; o ângulo do perfil não precisa ser informado aqui)."
+                      example="ex: 20A115"
+                    />
+                  </div>
                   <input
                     value={afDesignation}
                     onChange={(e) => setAfDesignation(e.target.value)}
-                    placeholder="ex: 20A115/78°R"
+                    placeholder="ex: 20A115"
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
                   />
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
-                    Tipo
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Tipo</span>
+                    <FieldHelp
+                      title="Tipo de Cadastro"
+                      description="Use 'Coordenadas (X, Y)' quando houver tabela de pontos do desenho; 'Paramétrico' para perfis tabulados por dimensões."
+                    />
+                  </div>
                   <select
                     value={afKind}
                     onChange={(e) =>
@@ -314,11 +337,18 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
                     <option value="airfoil_coords">Coordenadas (X, Y)</option>
                     <option value="parametric">Paramétrico</option>
                   </select>
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted truncate">
-                    Arco fech. / ρ (kg/m³)
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span className="truncate">Arco fech. / ρ (kg/m³)</span>
+                    <FieldHelp
+                      title="Arco de Fechamento e Densidade"
+                      description="ID do arco que fecha o contorno entre o último ponto (R) e o primeiro (A), mais a densidade do aço para cálculo do peso linear (kg/m)."
+                      example="R16 (ou R18) | 7850 kg/m³"
+                      illustration={<ClosingArcMiniSvg />}
+                      align="right"
+                    />
+                  </div>
                   <div className="flex gap-1 min-w-0">
                     <input
                       value={closingArcId}
@@ -334,14 +364,22 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
                       title="Densidade do aço (kg/m³)"
                     />
                   </div>
-                </label>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
-                    Pontos (ID X Y — colar do Excel, vírgula ou ponto) [{parsedPoints.length}]
-                  </span>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>
+                      Pontos (ID X Y — Excel) [{parsedPoints.length}]
+                    </span>
+                    <FieldHelp
+                      title="Tabela de Pontos"
+                      description="Cole 3 colunas por linha (ID, X e Y em mm). Aceita TAB/espaço e vírgula ou ponto decimal."
+                      example={"A  0,078  -9,703\nB  0,200  -9,995"}
+                      illustration={<AirfoilPointsMiniSvg />}
+                    />
+                  </div>
                   <textarea
                     rows={6}
                     value={pointsText}
@@ -349,12 +387,20 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
                     placeholder={"A\t0,097\t-12,129\nB\t0,250\t-12,494"}
                     className="w-full rounded-xs border border-border bg-surface-2 p-2 font-mono text-[11px] text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
                   />
-                </label>
+                </div>
 
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
-                    Arcos (ID R CX CY — opcional) [{parsedArcs.length}]
-                  </span>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>
+                      Arcos (ID R CX CY — opcional) [{parsedArcs.length}]
+                    </span>
+                    <FieldHelp
+                      title="Tabela de Arcos"
+                      description="Cole 4 colunas por linha (ID, Raio R, Centro X/I e Centro Y/J em mm). Necessário para desenhar e calcular o arco de fechamento corretamente."
+                      example="R16  13,437  -6,835  1,820"
+                      illustration={<ClosingArcMiniSvg />}
+                    />
+                  </div>
                   <textarea
                     rows={6}
                     value={arcsText}
@@ -362,7 +408,7 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
                     placeholder={"R16\t16,797\t-8,544\t2,275"}
                     className="w-full rounded-xs border border-border bg-surface-2 p-2 font-mono text-[11px] text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
                   />
-                </label>
+                </div>
               </div>
 
               {computedProps && (
@@ -409,21 +455,30 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
           {tab === "root" && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
-                    Código
-                  </span>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Código</span>
+                    <FieldHelp
+                      title="Código do Pé"
+                      description="Identificador único usado no banco (dt_blade_roots) e nas combinações com perfis."
+                      example="ex: HG-20, TB25, TB32, ST20,2"
+                    />
+                  </div>
                   <input
                     value={rootCode}
                     onChange={(e) => setRootCode(e.target.value)}
                     placeholder="ex: HG-25 ou TB50"
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
                   />
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted">
-                    Família
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Família</span>
+                    <FieldHelp
+                      title="Família da Fixação"
+                      description="HG: cabeça-de-martelo / T simples (1 pescoço). TB: pinheiro de 2 dentes (2 pescoços). CUSTOM: geometrias especiais como garfo/cavalete (ST20,2)."
+                    />
+                  </div>
                   <select
                     value={rootFamily}
                     onChange={(e) => setRootFamily(e.target.value as "HG" | "TB" | "CUSTOM")}
@@ -433,69 +488,108 @@ export function CatalogManagerModal({ open, onClose, catalog, onSaved }: Props) 
                     <option value="TB">TB (Pinheiro)</option>
                     <option value="CUSTOM">CUSTOM</option>
                   </select>
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted truncate">
-                    Larg. Topo (mm)
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span className="truncate">Larg. Topo (mm)</span>
+                    <FieldHelp
+                      title="Largura Nominal / Topo"
+                      description="Largura externa principal do pé na vista frontal. Em TB corresponde à cota nominal (ex.: 25 h6, 32 h6); em HG-20, à largura da base/cabeça (20 mm)."
+                      example="ex: 20 | 25 | 32 | 40"
+                      illustration={<RootTopWidthMiniSvg />}
+                      align="right"
+                    />
+                  </div>
                   <input
                     value={topWidthMm}
                     onChange={(e) => setTopWidthMm(e.target.value)}
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 font-mono text-xs text-right text-foreground focus:outline-none focus:border-primary-solid"
                   />
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted truncate">
-                    Altura Total (mm)
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span className="truncate">Altura Total (mm)</span>
+                    <FieldHelp
+                      title="Altura Total do Pé (H)"
+                      description="Distância vertical entre a face superior de transição do aerofólio e a base inferior do pé."
+                      example="HG-20: 24 | TB25: 27,1 | ST20,2: 31,5"
+                      illustration={<RootHeightMiniSvg />}
+                      align="right"
+                    />
+                  </div>
                   <input
                     value={totalHeightMm}
                     onChange={(e) => setTotalHeightMm(e.target.value)}
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 font-mono text-xs text-right text-foreground focus:outline-none focus:border-primary-solid"
                   />
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted truncate">
-                    Pescoço 1 (mm)
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span className="truncate">Pescoço 1 (mm)</span>
+                    <FieldHelp
+                      title="Pescoço Superior (Seção Crítica)"
+                      description="Menor largura resistente à tração no pescoço superior (ou pescoço único no HG). Em TB é o 1º pescoço logo abaixo do topo."
+                      example="HG-20: 11 | TB25: 15 | TB32: 19,2"
+                      illustration={<RootNecksMiniSvg />}
+                    />
+                  </div>
                   <input
                     value={neck1WidthMm}
                     onChange={(e) => setNeck1WidthMm(e.target.value)}
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 font-mono text-xs text-right text-foreground focus:outline-none focus:border-primary-solid"
                   />
-                </label>
+                </div>
                 {rootFamily !== "HG" && (
-                  <label className="space-y-1 min-w-0">
-                    <span className="block text-[10px] font-semibold uppercase text-neutral-muted truncate">
-                      Pescoço 2 (mm)
-                    </span>
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                      <span className="truncate">Pescoço 2 (mm)</span>
+                      <FieldHelp
+                        title="Pescoço Inferior (opcional)"
+                        description="Usado em pés de 2 dentes (família TB) para a largura do 2º pescoço. Deixe em branco para HG ou perfis de pescoço único."
+                        example="TB25: 8,75 | TB32: 11,2"
+                        illustration={<RootNecksMiniSvg />}
+                      />
+                    </div>
                     <input
                       value={neck2WidthMm}
                       onChange={(e) => setNeck2WidthMm(e.target.value)}
                       className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 font-mono text-xs text-right text-foreground focus:outline-none focus:border-primary-solid"
                     />
-                  </label>
+                  </div>
                 )}
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted truncate">
-                    Ângulo Flanco (°)
-                  </span>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span className="truncate">Ângulo Flanco (°)</span>
+                    <FieldHelp
+                      title="Ângulo do Flanco / Ombro"
+                      description="Inclinação das faces de apoio em relação à vertical/horizontal, em graus decimais (ex.: 22°14' = 22,23°)."
+                      example="TB25/TB32: 14 | HG-20: 22,23"
+                      illustration={<RootFlankAngleMiniSvg />}
+                      align="right"
+                    />
+                  </div>
                   <input
                     value={flankAngleDeg}
                     onChange={(e) => setFlankAngleDeg(e.target.value)}
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 font-mono text-xs text-right text-foreground focus:outline-none focus:border-primary-solid"
                   />
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase text-neutral-muted truncate">
-                    Rugos. Rmax (µm)
-                  </span>
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span className="truncate">Rugos. Rmax (µm)</span>
+                    <FieldHelp
+                      title="Acabamento nos Entalhes"
+                      description="Rugosidade máxima especificada no desenho para os entalhes/raios de alívio (opcional)."
+                      example="TB32: 16 µm | HG-20: 3,2 µm"
+                      align="right"
+                    />
+                  </div>
                   <input
                     value={grooveRoughness}
                     onChange={(e) => setGrooveRoughness(e.target.value)}
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 font-mono text-xs text-right text-foreground focus:outline-none focus:border-primary-solid"
                   />
-                </label>
+                </div>
               </div>
               <div className="flex justify-end">
                 <button

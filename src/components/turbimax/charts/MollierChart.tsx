@@ -89,12 +89,17 @@ export function MollierChart({ points, dome }: Props) {
   }
 
   function handleSvgMouseMove(e: React.MouseEvent<SVGSVGElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const svgX = ((e.clientX - rect.left) / rect.width) * width;
-    const svgY = ((e.clientY - rect.top) / rect.height) * height;
+    const svg = e.currentTarget;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const svgPt = pt.matrixTransform(ctm.inverse());
+    const svgX = svgPt.x;
+    const svgY = svgPt.y;
 
-    if (svgX < padL || svgX > width - padR || svgY < padT || svgY > plotBottom) {
+    if (svgX < padL - 8 || svgX > width - padR + 8 || svgY < padT - 8 || svgY > plotBottom + 8) {
       setHovered(null);
       return;
     }
@@ -114,7 +119,7 @@ export function MollierChart({ points, dome }: Props) {
   }
 
   return (
-    <div className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col">
+    <div className="self-start bg-surface border border-border rounded-sm overflow-hidden flex flex-col">
       <div className="px-3 py-2 bg-surface-2 border-b border-border flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span

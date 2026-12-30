@@ -46,24 +46,94 @@ export function VelocityTriangles({ stage }: Props) {
           viewBox="0 0 480 155"
           className="w-full h-44 bg-surface-2 border border-border rounded-xs"
         >
-          <line x1={ox} y1={oy} x2={pC1.x} y2={pC1.y} stroke="#0f4c81" strokeWidth="2.2" />
-          <line x1={ox} y1={oy} x2={pW1.x} y2={pW1.y} stroke="#047857" strokeWidth="2.2" />
-          <line x1={pC1.x} y1={pC1.y} x2={pW1.x} y2={pW1.y} stroke="#b45309" strokeWidth="1.8" />
+          <line
+            x1={ox}
+            y1={oy}
+            x2={pC1.x}
+            y2={pC1.y}
+            className="stroke-[#00579d] dark:stroke-[#60a5fa]"
+            strokeWidth="2.2"
+          />
+          <line
+            x1={ox}
+            y1={oy}
+            x2={pW1.x}
+            y2={pW1.y}
+            className="stroke-[#047857] dark:stroke-[#34d399]"
+            strokeWidth="2.2"
+          />
+          <line
+            x1={pC1.x}
+            y1={pC1.y}
+            x2={pW1.x}
+            y2={pW1.y}
+            className="stroke-[#b45309] dark:stroke-[#fbbf24]"
+            strokeWidth="1.8"
+          />
 
-          <line x1={ox} y1={oy} x2={pC2.x} y2={pC2.y} stroke="#6d28d9" strokeWidth="2.2" />
-          <line x1={ox} y1={oy} x2={pW2.x} y2={pW2.y} stroke="#c2410c" strokeWidth="2.2" />
-          <line x1={pC2.x} y1={pC2.y} x2={pW2.x} y2={pW2.y} stroke="#b45309" strokeWidth="1.8" />
+          <line
+            x1={ox}
+            y1={oy}
+            x2={pC2.x}
+            y2={pC2.y}
+            className="stroke-[#6d28d9] dark:stroke-[#c084fc]"
+            strokeWidth="2.2"
+          />
+          <line
+            x1={ox}
+            y1={oy}
+            x2={pW2.x}
+            y2={pW2.y}
+            className="stroke-[#c2410c] dark:stroke-[#fb923c]"
+            strokeWidth="2.2"
+          />
+          <line
+            x1={pC2.x}
+            y1={pC2.y}
+            x2={pW2.x}
+            y2={pW2.y}
+            className="stroke-[#b45309] dark:stroke-[#fbbf24]"
+            strokeWidth="1.8"
+          />
 
-          <text x={pC1.x - 4} y={pC1.y + 15} textAnchor="end" fill="#0f4c81" fontSize="11" fontWeight="600">
+          <text
+            x={pC1.x - 4}
+            y={pC1.y + 15}
+            textAnchor="end"
+            className="fill-[#00579d] dark:fill-[#60a5fa]"
+            fontSize="11"
+            fontWeight="600"
+          >
             c₁ ({stage.c1_m_s.toFixed(0)})
           </text>
-          <text x={pW1.x + 4} y={pW1.y + 15} textAnchor="start" fill="#047857" fontSize="11" fontWeight="600">
+          <text
+            x={pW1.x + 4}
+            y={pW1.y + 15}
+            textAnchor="start"
+            className="fill-[#047857] dark:fill-[#34d399]"
+            fontSize="11"
+            fontWeight="600"
+          >
             w₁ ({stage.w1_m_s.toFixed(0)})
           </text>
-          <text x={pC2.x - 10} y={pC2.y + 15} textAnchor="end" fill="#6d28d9" fontSize="11" fontWeight="600">
+          <text
+            x={pC2.x - 10}
+            y={pC2.y + 15}
+            textAnchor="end"
+            className="fill-[#6d28d9] dark:fill-[#c084fc]"
+            fontSize="11"
+            fontWeight="600"
+          >
             c₂ ({stage.c2_m_s.toFixed(0)})
           </text>
-          <text x={pW2.x + 4} y={pW2.y + 15} textAnchor="start" fill="#c2410c" fontSize="11" fontWeight="600">
+          <text
+            x={pW2.x + 4}
+            y={pW2.y + 15}
+            textAnchor="start"
+            className="fill-[#c2410c] dark:fill-[#fb923c]"
+            fontSize="11"
+            fontWeight="600"
+          >
             w₂ ({stage.w2_m_s.toFixed(0)})
           </text>
         </svg>

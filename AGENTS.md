@@ -3,6 +3,16 @@
 ##
 REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+- 2026-12-30 — Refinamentos de UI/UX: `OffDesignChart.tsx` no padrão WEG Line/Area com debounce 150 ms, `getScreenCTM().inverse()` e tooltip no cursor; padronização de badges pill Light/Dark (`Aberta`/`Estrangulando`/`Fechada`/`OK`/`Atenção`/`Crítico`) em `NozzleGoverningChart.tsx`, `MechanicalSummaryBar.tsx`, `CampbellChart.tsx` e `Dashboard.tsx`; ajuda `?` (`FieldHelp`) em todos os 9 campos do modal **Gerar Pré-Projeto Automático** — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Fase 1 (Pré-Projeto Automático): criação de `src/lib/turbine/preliminaryDesign.ts` (`generatePreliminaryDesign` com arquiteturas `action`/`reaction`/`curtis_action`, verificação de tensão centrífuga $\sigma_{\text{cf}} = k\rho\omega^2 r_m l_2$ e sugestão automática de válvulas AP/BP), endpoint `POST /api/v1/turbine/preliminary`, modal **Gerar Pré-Projeto** + resumo no `Dashboard.tsx`, ajuste de contraste Dark em `VelocityTriangles.tsx`/`MeridionalProfile.tsx` e testes em `turbine.test.ts` — workspace local — `npm test` (19/19 passed) e `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Ajustes de UX: modal **Abrir Projeto** em formato de tabela com clique para selecionar, duplo clique/botão para abrir e confirmação inline para excluir (`Dashboard.tsx`), altura mínima sem rolagem no `CatalogManagerModal.tsx`, refinamento do campo **Designação** e `self-start` no `MollierChart.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Adição da prop `align` (`left`/`right`) e das mini ilustrações SVG `RootTopWidthMiniSvg`, `RootNecksMiniSvg`, `RootHeightMiniSvg` e `RootFlankAngleMiniSvg` em `FieldHelp.tsx`, integradas aos 8 campos da aba **Pé (Fixação)** em `CatalogManagerModal.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
+- 2026-12-30 — Criação de `src/components/steamsize/FieldHelp.tsx` (botão `?` 16×16 com popover e mini ilustrações SVG `AirfoilPointsMiniSvg` e `ClosingArcMiniSvg`) integrado aos campos da aba **Perfil (Aerofólio)** em `CatalogManagerModal.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
+
 - 2026-12-30 — Persistência completa de projetos em `data/SteamSizedb.db` via `/api/v1/projects` (`GET`/`POST`) e `/api/v1/projects/[id]` (`GET`/`PATCH`/`DELETE`), integração de **Novo / Abrir / Salvar** no menu lateral `Sidebar.tsx` e `Dashboard.tsx` (com exclusão e diálogo de novo projeto) e remoção do botão **Salvar JSON** — workspace local — `npm test` (18/18 passed) e `npx tsc --noEmit` (0 erros)
 
 - 2026-12-30 — Renomeação das tabelas de catálogo em `src/db/schema.ts` para o prefixo `dt_` (`dt_airfoils`, `dt_blade_roots`, `dt_blade_combos`, `dt_materials`, mantendo `projects`) e recriação/seed do `data/SteamSizedb.db` — workspace local — `drizzle-kit push --force`, `db:seed` (17 perfis, 28 pés, 8 combinações, 7 materiais, 3 projetos) e `npx tsc --noEmit` (0 erros)

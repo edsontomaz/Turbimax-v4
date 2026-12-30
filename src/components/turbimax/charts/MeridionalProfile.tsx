@@ -63,18 +63,35 @@ export function MeridionalProfile({ stages, selectedStage, onSelectStage }: Prop
             y1={height - padY + 8}
             x2={width - padX / 2}
             y2={height - padY + 8}
-            stroke="#94a3b8"
+            className="stroke-[#94a3b8] dark:stroke-[#64748b]"
             strokeDasharray="6 4"
           />
-          <path d={tipPath} fill="none" stroke="#475569" strokeWidth="1.75" />
-          <path d={hubPath} fill="none" stroke="#475569" strokeWidth="1.75" />
+          <path
+            d={tipPath}
+            fill="none"
+            className="stroke-[#475569] dark:stroke-[#cbd5e1]"
+            strokeWidth="1.75"
+          />
+          <path
+            d={hubPath}
+            fill="none"
+            className="stroke-[#475569] dark:stroke-[#cbd5e1]"
+            strokeWidth="1.75"
+          />
 
           {radii.map((r, i) => {
             const cx = padX + i * stepX + stepX / 2;
             const yTip = mapY(r.rTip);
             const yHub = mapY(r.rHub);
             const isSelected = selectedStage === r.stage;
-            const fill = r.hasAlert ? "#dc2626" : isSelected ? "#0f4c81" : "#94a3b8";
+            const rectColorClass = r.hasAlert
+              ? "fill-[#dc2626] dark:fill-[#f87171] stroke-[#991b1b] dark:stroke-[#fca5a5]"
+              : isSelected
+                ? "fill-[#00579d] dark:fill-[#38bdf8] stroke-[#0a365c] dark:stroke-[#bae6fd]"
+                : "fill-[#94a3b8] dark:fill-[#64748b] stroke-[#475569] dark:stroke-[#cbd5e1]";
+            const textColorClass = isSelected
+              ? "fill-[#00579d] dark:fill-[#60a5fa]"
+              : "fill-[#64748b] dark:fill-[#cbd5e1]";
 
             return (
               <g key={r.stage} onClick={() => onSelectStage(r.stage)} className="cursor-pointer">
@@ -84,16 +101,15 @@ export function MeridionalProfile({ stages, selectedStage, onSelectStage }: Prop
                   width={Math.min(stepX * 0.56, 32)}
                   height={Math.max(yHub - yTip, 4)}
                   rx={1.5}
-                  fill={fill}
-                  fillOpacity={isSelected ? 0.95 : 0.8}
-                  stroke={isSelected ? "#0a365c" : "#475569"}
+                  className={rectColorClass}
+                  fillOpacity={isSelected ? 0.95 : 0.85}
                   strokeWidth={isSelected ? 1.75 : 1}
                 />
                 <text
                   x={cx}
                   y={height - 5}
                   textAnchor="middle"
-                  fill={isSelected ? "#0f4c81" : "#64748b"}
+                  className={textColorClass}
                   fontWeight={isSelected ? "700" : "500"}
                   fontSize="11"
                 >

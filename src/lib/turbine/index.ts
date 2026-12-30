@@ -25,3 +25,4 @@ export * from "./materials";
 export * from "./sectionProperties";
 export * from "./campbell";
 export * from "./catalogRegistry";
+export * from "./preliminaryDesign";

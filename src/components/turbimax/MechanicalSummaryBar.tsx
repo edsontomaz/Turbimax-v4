@@ -13,9 +13,9 @@ export interface MechanicalSummaryProps {
 }
 
 const STATUS_STYLES: Record<SafetyStatus, string> = {
-  ok: "bg-[#d1fae5] text-[#065f46] border-[#a7f3d0]",
-  warning: "bg-[#fef3c7] text-[#92400e] border-[#fde68a]",
-  fail: "bg-[#ffe4e6] text-[#9f1239] border-[#fecdd3]",
+  ok: "bg-[#def7ec] text-[#03543f] border-transparent dark:bg-[#22C55E26] dark:text-[#4ade80] rounded-full px-2.5",
+  warning: "bg-[#fef3c7] text-[#92400e] border-transparent dark:bg-[#f59e0b26] dark:text-[#fbbf24] rounded-full px-2.5",
+  fail: "bg-[#fee2e2] text-[#991b1b] border-transparent dark:bg-[#EF444426] dark:text-[#f87171] rounded-full px-2.5",
 };
 
 const STATUS_LABEL: Record<SafetyStatus, string> = {
@@ -50,7 +50,7 @@ export function MechanicalSummaryBar({
             </span>
             {thrustStatus && (
               <span
-                className={`rounded-xs border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${STATUS_STYLES[thrustStatus]}`}
+                className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${STATUS_STYLES[thrustStatus]}`}
               >
                 {STATUS_LABEL[thrustStatus]}
                 {axialThrust.utilizationPct !== undefined
@@ -120,7 +120,7 @@ export function MechanicalSummaryBar({
             </span>
             {shaftSafety && (
               <span
-                className={`rounded-xs border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${STATUS_STYLES[shaftSafety.status]}`}
+                className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${STATUS_STYLES[shaftSafety.status]}`}
               >
                 nₛ = {shaftSafety.safetyFactor.toFixed(2)} · {STATUS_LABEL[shaftSafety.status]}
               </span>

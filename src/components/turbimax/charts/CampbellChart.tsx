@@ -15,9 +15,9 @@ export interface CampbellChartProps {
 const HARMONIC_KEYS = ["1EO", "2EO", "3EO", "4EO", "5EO", "6EO"] as const;
 
 const STATUS_BADGE = {
-  ok: "bg-[#d1fae5] text-[#065f46] border-[#a7f3d0]",
-  warning: "bg-[#fef3c7] text-[#92400e] border-[#fde68a]",
-  fail: "bg-[#ffe4e6] text-[#9f1239] border-[#fecdd3]",
+  ok: "bg-[#def7ec] text-[#03543f] border-transparent dark:bg-[#22C55E26] dark:text-[#4ade80] rounded-full px-2.5",
+  warning: "bg-[#fef3c7] text-[#92400e] border-transparent dark:bg-[#f59e0b26] dark:text-[#fbbf24] rounded-full px-2.5",
+  fail: "bg-[#fee2e2] text-[#991b1b] border-transparent dark:bg-[#EF444426] dark:text-[#f87171] rounded-full px-2.5",
 } as const;
 
 const STATUS_LABEL = {

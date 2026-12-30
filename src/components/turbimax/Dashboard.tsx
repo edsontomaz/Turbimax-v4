@@ -8,6 +8,8 @@ import {
   type CatalogSnapshot,
   computeCampbellDiagram,
   getSerieASectionProperties,
+  type PreliminaryArchitecture,
+  type PreliminaryDesignResult,
   setCatalogSnapshot,
 } from "@/lib/turbine";
 import {
@@ -33,6 +35,7 @@ import {
 } from "@/utils/exportProject";
 
 import { CatalogManagerModal } from "../steamsize/CatalogManagerModal";
+import { FieldHelp } from "../steamsize/FieldHelp";
 import { AirfoilCrossSection } from "./charts/AirfoilCrossSection";
 import { CampbellChart } from "./charts/CampbellChart";
 import { HG16RootSketch } from "./charts/HG16RootSketch";
@@ -107,12 +110,86 @@ export function TurbimaxDashboard() {
     }>
   >([]);
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
+  const [selectedModalProjectId, setSelectedModalProjectId] = useState<number | null>(null);
+  const [pendingDeleteProject, setPendingDeleteProject] = useState<{
+    id: number;
+    code: string;
+  } | null>(null);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [saveCode, setSaveCode] = useState("");
   const [saveModel, setSaveModel] = useState("");
   const [saveClient, setSaveClient] = useState("");
   const [savingProject, setSavingProject] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+  const [prelimModalOpen, setPrelimModalOpen] = useState(false);
+  const [prelimArch, setPrelimArch] = useState<PreliminaryArchitecture>("action");
+  const [prelimMaxStress, setPrelimMaxStress] = useState("450");
+  const [prelimMinFs, setPrelimMinFs] = useState("1.5");
+  const [prelimTaperK, setPrelimTaperK] = useState("0.75");
+  const [prelimIncludeValves, setPrelimIncludeValves] = useState(true);
+  const [prelimValveSeat, setPrelimValveSeat] = useState<"double" | "single">("double");
+  const [prelimValveCountHP, setPrelimValveCountHP] = useState<"auto" | "3" | "4">("auto");
+  const [prelimValveVel, setPrelimValveVel] = useState("55");
+  const [prelimValveMaxDpPct, setPrelimValveMaxDpPct] = useState("4");
+  const [prelimRunning, setPrelimRunning] = useState(false);
+  const [prelimSummary, setPrelimSummary] = useState<PreliminaryDesignResult["summary"] | null>(null);
+
+  async function handleGeneratePreliminary() {
+    setPrelimRunning(true);
+    setError(null);
+    setSaveFeedback(null);
+    try {
+      const res = await fetch("/api/v1/turbine/preliminary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          P_in_pa: req.P_in_pa,
+          T_in_k: req.T_in_k,
+          P_ex_pa: req.P_ex_pa,
+          m_dot_in_kg_s: req.m_dot_in_kg_s,
+          rpm: req.rpm,
+          extractions: req.extractions,
+          architecture: prelimArch,
+          blade_material_id: req.blade_material_id ?? "X20CrMo13",
+          maxCentrifugalStressMPa: Number(prelimMaxStress) || 450,
+          minSafetyFactor: Number(prelimMinFs) || 1.5,
+          taperFactorK: Number(prelimTaperK) || 0.75,
+          includeValves: prelimIncludeValves,
+          valveSeatType: prelimValveSeat,
+          valveCountHP:
+            prelimValveCountHP === "auto" ? undefined : Number(prelimValveCountHP),
+          valveTargetVelocityMs: Number(prelimValveVel) || 55,
+          valveMaxDpRel: (Number(prelimValveMaxDpPct) || 4) / 100,
+        }),
+      });
+      const json = (await res.json()) as PreliminaryDesignResult & { detail?: string };
+      if (!res.ok) throw new Error(json.detail ?? "Falha ao gerar pré-projeto.");
+
+      const nextReq: FullTurbineRequest = {
+        ...req,
+        sections_geometry: json.sections_geometry,
+      };
+      setReq(nextReq);
+      setPrelimSummary(json.summary);
+      setPrelimModalOpen(false);
+
+      // Dispara automaticamente o solver com a geometria gerada
+      setLoading(true);
+      try {
+        const solved = await solveFullTurbine(nextReq);
+        setData(solved);
+        if (solved.stages.length > 0) {
+          setSelectedStage(solved.stages[0].stage_global);
+        }
+      } finally {
+        setLoading(false);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao gerar pré-projeto.");
+    } finally {
+      setPrelimRunning(false);
+    }
+  }
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -281,6 +358,8 @@ export function TurbimaxDashboard() {
         setProjectName("Novo Projeto");
       } else if (action === "open") {
         refreshProjects();
+        setSelectedModalProjectId(activeProjectId);
+        setPendingDeleteProject(null);
         setOpenModalOpen(true);
       } else if (action === "save") {
         quickSaveRef.current();
@@ -421,6 +500,14 @@ export function TurbimaxDashboard() {
             onChange={handleFileUpload}
             className="hidden"
           />
+          <button
+            type="button"
+            onClick={() => setPrelimModalOpen(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border border-primary-solid text-primary bg-surface-2 rounded-xs hover:bg-primary-soft cursor-pointer"
+          >
+            Gerar Pré-Projeto
+          </button>
+
           <button
             onClick={handleRunSolver}
             disabled={loading}
@@ -598,7 +685,7 @@ export function TurbimaxDashboard() {
               </div>
               <div className="px-3 py-2 bg-surface">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                  <CalculationHelp label="Tensão Máx. Raiz" text="Maior tensão centrífuga entre os estágios. O cálculo usa a densidade do material, a rotação ao quadrado, a área anular e a razão entre as áreas da ponta e da raiz." />
+                  <CalculationHelp label="Tensão Máx. Raiz" text="Maior tensão centrífuga nominal na raiz do aerofólio da palheta (seção de engaste junto ao colar/cubo) entre todos os estágios: σ_cf = k · ρ · ω² · r_m · l₂. As tensões específicas do pé de fixação (pescoço, esmagamento e cisalhamento) são exibidas no card Tensão na Raiz (Catálogo)." />
                 </div>
                 <div
                   className={`text-base font-bold tabular-nums ${
@@ -1059,6 +1146,56 @@ export function TurbimaxDashboard() {
         onSaved={refreshCatalog}
       />
 
+      {prelimSummary && (
+        <div className="rounded-xs border border-border bg-surface-2 px-3 py-1.5 text-[11px] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3 tabular-nums">
+            <span className="font-semibold text-primary">Pré-Projeto:</span>
+            <span>
+              <strong>{prelimSummary.totalStages}</strong> estágios
+            </span>
+            <span>
+              σ_cf máx ({prelimSummary.criticalStageLabel}):{" "}
+              <strong>{prelimSummary.maxEstimatedStressMPa} MPa</strong> /{" "}
+              {prelimSummary.stressLimitMPa} MPa
+            </span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                prelimSummary.stressStatus === "fail"
+                  ? "bg-[#fee2e2] text-[#991b1b] dark:bg-[#EF444426] dark:text-[#f87171]"
+                  : prelimSummary.stressStatus === "warning"
+                    ? "bg-[#fef3c7] text-[#92400e] dark:bg-[#f59e0b26] dark:text-[#fbbf24]"
+                    : "bg-[#def7ec] text-[#03543f] dark:bg-[#22C55E26] dark:text-[#4ade80]"
+              }`}
+            >
+              {prelimSummary.stressStatus === "fail"
+                ? "Crítico"
+                : prelimSummary.stressStatus === "warning"
+                  ? "Atenção"
+                  : "OK"}
+            </span>
+            {prelimSummary.hpValveCount !== undefined && (
+              <span>
+                Válvulas AP: <strong>{prelimSummary.hpValveCount}</strong> (ΔP/P₀ ≈{" "}
+                {prelimSummary.hpWeightedDpPct}%)
+              </span>
+            )}
+            {prelimSummary.lpValveCount !== undefined && (
+              <span>
+                Válvulas BP: <strong>{prelimSummary.lpValveCount}</strong> (ΔP/P₀ ≈{" "}
+                {prelimSummary.lpWeightedDpPct}%)
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setPrelimSummary(null)}
+            className="text-[10px] text-neutral-muted hover:text-foreground underline cursor-pointer"
+          >
+            Ocultar
+          </button>
+        </div>
+      )}
+
       {saveFeedback && (
         <div
           className={`rounded-xs border px-3 py-1.5 text-xs flex items-center justify-between ${
@@ -1080,7 +1217,7 @@ export function TurbimaxDashboard() {
 
       {openModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay-background p-4">
-          <div className="w-full max-w-lg rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground overflow-hidden">
+          <div className="w-full max-w-3xl rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground overflow-hidden">
             <div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
               <span className="font-bold uppercase tracking-wider text-primary">
                 Abrir Projeto (SteamSizedb.db)
@@ -1094,50 +1231,110 @@ export function TurbimaxDashboard() {
               </button>
             </div>
             <div className="p-4 space-y-3">
-              <div className="space-y-1.5">
-                <div className="text-[10px] font-semibold uppercase text-neutral-muted">
-                  Projetos salvos no banco ({dbProjects.length})
-                </div>
-                <div className="space-y-1 max-h-64 overflow-y-auto">
-                  {dbProjects.map((p) => (
-                    <div
-                      key={p.id}
-                      className={`px-3 py-2 rounded-xs border transition-colors flex items-center justify-between gap-2 ${
-                        activeProjectId === p.id
-                          ? "border-primary-solid bg-primary-soft text-primary"
-                          : "border-border bg-surface-2 hover:bg-surface-3 text-foreground"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDbProject(p.id)}
-                        className="flex-1 text-left cursor-pointer min-w-0"
-                      >
-                        <div className="font-semibold truncate">
-                          {p.model || p.code}
-                          {p.client ? ` — ${p.client}` : ""}
-                        </div>
-                        <div className="text-[10px] text-neutral-muted font-mono truncate">
-                          {p.code} · {p.updatedAt?.slice(0, 16).replace("T", " ")}
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteDbProject(p.id, p.code)}
-                        className="px-2 py-0.5 text-[10px] rounded-xs border border-border hover:bg-negative-soft hover:text-negative cursor-pointer shrink-0"
-                        title="Excluir projeto"
-                      >
-                        Excluir
-                      </button>
-                    </div>
-                  ))}
-                  {dbProjects.length === 0 && (
-                    <div className="text-[11px] text-neutral-muted py-3 text-center">
-                      Nenhum projeto salvo no banco.
-                    </div>
-                  )}
-                </div>
+              <div className="text-[10px] font-semibold uppercase text-neutral-muted">
+                Projetos salvos no banco ({dbProjects.length})
               </div>
+
+              <div className="max-h-72 overflow-y-auto rounded-xs border border-border">
+                <table className="w-full border-collapse text-left text-[11px]">
+                  <thead className="sticky top-0 bg-surface-2 border-b border-border text-[10px] uppercase text-neutral-muted">
+                    <tr>
+                      <th className="py-2 px-2.5 font-semibold">Código</th>
+                      <th className="py-2 px-2.5 font-semibold">Modelo</th>
+                      <th className="py-2 px-2.5 font-semibold">Cliente</th>
+                      <th className="py-2 px-2.5 font-semibold">Topologia</th>
+                      <th className="py-2 px-2.5 font-semibold whitespace-nowrap">Atualizado</th>
+                      <th className="py-2 px-2.5 font-semibold text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {dbProjects.map((p) => {
+                      const isSelected = selectedModalProjectId === p.id;
+                      const isActive = activeProjectId === p.id;
+                      return (
+                        <tr
+                          key={p.id}
+                          onClick={() => setSelectedModalProjectId(p.id)}
+                          onDoubleClick={() => handleOpenDbProject(p.id)}
+                          className={`cursor-pointer select-none transition-colors ${
+                            isSelected
+                              ? "bg-primary-soft text-primary font-semibold"
+                              : isActive
+                                ? "bg-surface-2 text-foreground font-medium hover:bg-surface-3"
+                                : "bg-surface hover:bg-surface-3 text-foreground"
+                          }`}
+                          title="Clique para selecionar · Duplo clique para abrir"
+                        >
+                          <td className="py-2 px-2.5 font-mono whitespace-nowrap">{p.code}</td>
+                          <td className="py-2 px-2.5">{p.model || "—"}</td>
+                          <td className="py-2 px-2.5 text-neutral-muted">{p.client || "—"}</td>
+                          <td className="py-2 px-2.5 text-neutral-muted">{p.topology || "—"}</td>
+                          <td className="py-2 px-2.5 font-mono text-[10px] text-neutral-muted whitespace-nowrap">
+                            {p.updatedAt?.slice(0, 16).replace("T", " ")}
+                          </td>
+                          <td
+                            className="py-2 px-2.5 text-right whitespace-nowrap space-x-1.5"
+                            onClick={(e) => e.stopPropagation()}
+                            onDoubleClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDbProject(p.id)}
+                              className="px-2 py-0.5 text-[10px] rounded-xs bg-primary-solid hover:bg-primary-strong text-primary-on font-semibold cursor-pointer"
+                            >
+                              Abrir
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteProject({ id: p.id, code: p.code })}
+                              className="px-2 py-0.5 text-[10px] rounded-xs border border-border bg-surface-2 hover:bg-negative-soft hover:text-negative cursor-pointer"
+                              title="Excluir projeto"
+                            >
+                              Excluir
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {dbProjects.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-6 text-center text-[11px] text-neutral-muted">
+                          Nenhum projeto salvo no banco.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {pendingDeleteProject && (
+                <div className="rounded-xs border border-negative-strong bg-negative-soft px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-negative">
+                  <span>
+                    Confirmar exclusão definitiva do projeto{" "}
+                    <strong className="font-mono">{pendingDeleteProject.code}</strong>?
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteProject(null)}
+                      className="px-2.5 py-1 rounded-xs border border-border bg-surface text-foreground hover:bg-surface-3 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const target = pendingDeleteProject;
+                        setPendingDeleteProject(null);
+                        await handleDeleteDbProject(target.id, target.code);
+                      }}
+                      className="px-2.5 py-1 rounded-xs bg-negative-solid text-negative-on font-semibold hover:opacity-90 cursor-pointer"
+                    >
+                      Confirmar Exclusão
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="pt-2 border-t border-border flex justify-between items-center">
                 <span className="text-[11px] text-neutral-muted">Importar arquivo local:</span>
@@ -1150,6 +1347,237 @@ export function TurbimaxDashboard() {
                   className="inline-flex items-center gap-1.5 border border-border bg-surface-2 hover:bg-surface-3 text-foreground font-medium px-3 py-1 rounded-xs text-xs cursor-pointer"
                 >
                   <UploadIcon className="w-3.5 h-3.5" /> Abrir arquivo .json
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {prelimModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay-background p-4">
+          <div className="w-full max-w-lg rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground overflow-visible">
+            <div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5 rounded-t-sm">
+              <span className="font-bold uppercase tracking-wider text-primary">
+                Gerar Pré-Projeto Automático
+              </span>
+              <button
+                type="button"
+                onClick={() => setPrelimModalOpen(false)}
+                className="rounded-xs border border-border bg-surface px-2.5 py-1 text-[11px] text-foreground hover:bg-surface-3 cursor-pointer"
+              >
+                Fechar
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Arquitetura</span>
+                    <FieldHelp
+                      title="Arquitetura da Turbina"
+                      description="Define o grau de reação e a relação ótima u/C₀ por estágio: Ação/Rateau (u/C₀ ≈ 0,48), Reação 50% (u/C₀ ≈ 0,70) ou Curtis + Ação (1º estágio regulador u/C₀ ≈ 0,24 seguido de estágios Rateau)."
+                    />
+                  </div>
+                  <select
+                    value={prelimArch}
+                    onChange={(e) => setPrelimArch(e.target.value as PreliminaryArchitecture)}
+                    className="h-8 w-full rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground"
+                  >
+                    <option value="action">Ação / Rateau (u/C₀ ≈ 0,48)</option>
+                    <option value="reaction">Reação 50% (u/C₀ ≈ 0,70)</option>
+                    <option value="curtis_action">Curtis + Ação (1º est. regulador)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Material da Palheta</span>
+                    <FieldHelp
+                      title="Material da Palheta"
+                      description="Define a densidade (ρ) e o limite de escoamento em função da temperatura da seção para calcular a tensão centrífuga admissível."
+                      align="right"
+                    />
+                  </div>
+                  <select
+                    value={req.blade_material_id ?? "X20CrMo13"}
+                    onChange={(e) =>
+                      setReq({ ...req, blade_material_id: e.target.value as MaterialId })
+                    }
+                    className="h-8 w-full rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground"
+                  >
+                    {BLADE_MATERIALS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <details className="rounded-xs border border-border bg-surface-2 p-2.5">
+                <summary className="cursor-pointer font-semibold text-[11px] text-foreground">
+                  Limites Mecânicos (Tensão Centrífuga)
+                </summary>
+                <div className="mt-2.5 grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center text-[10px] text-neutral-muted">
+                      <span>σ_adm máx (MPa)</span>
+                      <FieldHelp
+                        title="Tensão Admissível Máxima"
+                        description="Teto conservador de tensão centrífuga nominal na raiz do aerofólio (MPa). O limite efetivo será o menor valor entre este teto e Rp0,2(T) / FS."
+                        example="Padrão: 450 MPa"
+                      />
+                    </div>
+                    <input
+                      value={prelimMaxStress}
+                      onChange={(e) => setPrelimMaxStress(e.target.value)}
+                      className="h-8 w-full rounded-xs border border-border bg-surface px-2 font-mono text-right text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center text-[10px] text-neutral-muted">
+                      <span>FS mínimo</span>
+                      <FieldHelp
+                        title="Fator de Segurança Mínimo"
+                        description="Divisor aplicado ao limite de escoamento Rp0,2 do material na temperatura estimada da seção."
+                        example="Padrão: 1,5"
+                      />
+                    </div>
+                    <input
+                      value={prelimMinFs}
+                      onChange={(e) => setPrelimMinFs(e.target.value)}
+                      className="h-8 w-full rounded-xs border border-border bg-surface px-2 font-mono text-right text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center text-[10px] text-neutral-muted">
+                      <span>Fator afil. k</span>
+                      <FieldHelp
+                        title="Fator de Afilamento (k)"
+                        description="Coeficiente de alívio de massa centrífuga por afilamento da seção da raiz até a ponta (σ_cf = k·ρ·ω²·r_m·l₂)."
+                        example="1,0 = seção constante | 0,50–0,75 = afilada"
+                        align="right"
+                      />
+                    </div>
+                    <input
+                      value={prelimTaperK}
+                      onChange={(e) => setPrelimTaperK(e.target.value)}
+                      className="h-8 w-full rounded-xs border border-border bg-surface px-2 font-mono text-right text-xs"
+                    />
+                  </div>
+                </div>
+                <p className="mt-1.5 text-[10px] text-neutral-muted">
+                  k = 1,0 (seção constante) | ~0,50–0,75 (palheta afilada/torcida).
+                </p>
+              </details>
+
+              <details className="rounded-xs border border-border bg-surface-2 p-2.5">
+                <summary className="cursor-pointer font-semibold text-[11px] text-foreground">
+                  Válvulas de Controle (AP / BP)
+                </summary>
+                <div className="mt-2.5 space-y-2">
+                  <label className="inline-flex items-center gap-2 text-[11px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={prelimIncludeValves}
+                      onChange={(e) => setPrelimIncludeValves(e.target.checked)}
+                    />
+                    Gerar sugestão automática de válvulas
+                  </label>
+                  {prelimIncludeValves && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="space-y-1">
+                        <div className="flex items-center text-[10px] text-neutral-muted">
+                          <span>Sede</span>
+                          <FieldHelp
+                            title="Tipo de Sede"
+                            description="Sede Dupla (balanceada, menor força de atuação) ou Sede Simples (menor vazamento em fechamento)."
+                          />
+                        </div>
+                        <select
+                          value={prelimValveSeat}
+                          onChange={(e) =>
+                            setPrelimValveSeat(e.target.value as "double" | "single")
+                          }
+                          className="h-8 w-full rounded-xs border border-border bg-surface px-1.5 text-xs"
+                        >
+                          <option value="double">Dupla</option>
+                          <option value="single">Simples</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center text-[10px] text-neutral-muted">
+                          <span>Qtd. AP</span>
+                          <FieldHelp
+                            title="Quantidade de Válvulas AP"
+                            description="Número de válvulas de controle na admissão. Em 'Auto', usa 3 válvulas para vazões até 25 kg/s e 4 válvulas acima disso."
+                          />
+                        </div>
+                        <select
+                          value={prelimValveCountHP}
+                          onChange={(e) =>
+                            setPrelimValveCountHP(e.target.value as "auto" | "3" | "4")
+                          }
+                          className="h-8 w-full rounded-xs border border-border bg-surface px-1.5 text-xs"
+                        >
+                          <option value="auto">Auto</option>
+                          <option value="3">3</option>
+                          <option value="4">4</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center text-[10px] text-neutral-muted">
+                          <span>c_alvo (m/s)</span>
+                          <FieldHelp
+                            title="Velocidade Alvo do Vapor"
+                            description="Velocidade de referência na sede da válvula totalmente aberta e no bocal de admissão (evita erosão e ruído excessivo)."
+                            example="Padrão: 55 m/s"
+                            align="right"
+                          />
+                        </div>
+                        <input
+                          value={prelimValveVel}
+                          onChange={(e) => setPrelimValveVel(e.target.value)}
+                          className="h-8 w-full rounded-xs border border-border bg-surface px-2 font-mono text-right text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center text-[10px] text-neutral-muted">
+                          <span>ΔP máx (%)</span>
+                          <FieldHelp
+                            title="Perda de Carga Máxima"
+                            description="Queda de pressão relativa máxima permitida na válvula totalmente aberta (ΔP / P₀)."
+                            example="Padrão: 4%"
+                            align="right"
+                          />
+                        </div>
+                        <input
+                          value={prelimValveMaxDpPct}
+                          onChange={(e) => setPrelimValveMaxDpPct(e.target.value)}
+                          className="h-8 w-full rounded-xs border border-border bg-surface px-2 font-mono text-right text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </details>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPrelimModalOpen(false)}
+                  className="px-3 py-1.5 rounded-xs border border-border bg-surface-2 hover:bg-surface-3 text-foreground cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={prelimRunning}
+                  onClick={handleGeneratePreliminary}
+                  className="bg-primary-solid hover:bg-primary-strong disabled:opacity-50 text-primary-on font-semibold px-4 py-1.5 rounded-xs cursor-pointer"
+                >
+                  {prelimRunning ? "Gerando..." : "Gerar e Executar Solver"}
                 </button>
               </div>
             </div>

@@ -460,7 +460,7 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
             {selectedPt && (
               <div className="border border-border rounded-[3px] p-2.5 bg-surface-2 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="font-bold uppercase tracking-wider text-primary">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
                     Ponto Inspecionado: {selectedPt.flow_t_h.toFixed(2)} t/h (
                     {selectedPt.flow_kg_s.toFixed(2)} kg/s)
                   </span>
@@ -493,10 +493,10 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
                   {selectedPt.valves_state.map((vs, i) => {
                     const badgeCls =
                       vs.status === "open"
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                        ? "bg-[#def7ec] text-[#03543f] dark:bg-[#22C55E26] dark:text-[#4ade80]"
                         : vs.status === "throttling"
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                          : "bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-400";
+                          ? "bg-[#fef3c7] text-[#92400e] dark:bg-[#f59e0b26] dark:text-[#fbbf24]"
+                          : "bg-[#fee2e2] text-[#991b1b] dark:bg-[#EF444426] dark:text-[#f87171]";
                     return (
                       <div
                         key={vs.name}
@@ -504,19 +504,19 @@ export function NozzleGoverningChart({ req, projectName }: Props) {
                       >
                         <div className="flex items-center justify-between">
                           <span
-                            className="font-bold"
+                            className="text-sm font-bold"
                             style={{ color: VALVE_COLORS[i % VALVE_COLORS.length] }}
                           >
                             {vs.name}
                           </span>
-                          <span className={`px-1.5 py-0.5 rounded-xs text-[10px] font-semibold ${badgeCls}`}>
+                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeCls}`}>
                             {STATUS_LABEL[vs.status] ?? vs.status}
                           </span>
                         </div>
-                        <div className="text-[11px] font-semibold">
+                        <div className="text-xs font-semibold">
                           {(vs.flow_kg_s * 3.6).toFixed(2)} t/h ({vs.flow_kg_s.toFixed(2)} kg/s)
                         </div>
-                        <div className="text-[10px] text-gray-500">
+                        <div className="text-[11px] text-neutral-muted">
                           P pós-válvula: {vs.P_after_valve_bar.toFixed(2)} bar
                         </div>
                       </div>
