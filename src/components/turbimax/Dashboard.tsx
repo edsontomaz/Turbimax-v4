@@ -7,11 +7,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type CatalogSnapshot,
   computeCampbellDiagram,
+  exportAssembledCascadeToDxf,
+  getAirfoilByCode,
   getSerieASectionProperties,
   type PreliminaryArchitecture,
   type PreliminaryDesignResult,
   setCatalogSnapshot,
 } from "@/lib/turbine";
+import { downloadTurbineExcel } from "@/lib/exportExcel";
+import { exportTurbineToPdf } from "@/lib/exportPdf";
 import {
   buildPreliminaryBom,
   exportBomToCsv,
@@ -988,6 +992,70 @@ export function TurbimaxDashboard() {
                         </div>
                       )}
                       {currentStageObj?.bladeStress?.airfoilCode && (
+                        <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const rotorCode = currentStageObj.bladeStress?.airfoilCode;
+                              const rotorAf = rotorCode ? getAirfoilByCode(rotorCode) : null;
+                              const pts = rotorAf?.points ?? [
+                                { id: 1, x: 0, y: 0 },
+                                { id: 2, x: 18, y: 6 },
+                                { id: 3, x: 35, y: 0 },
+                                { id: 4, x: 18, y: -3 },
+                              ];
+                              const arcs = (rotorAf?.arcs ?? []).map((a) => ({
+                                id: a.id,
+                                r: a.radius,
+                                cx: a.cx,
+                                cy: a.cy,
+                              }));
+                              const dmMm = currentStageObj.d_mean_m * 1000;
+                              const pitchMm = (Math.PI * dmMm) / 60;
+                              const dxf = exportAssembledCascadeToDxf({
+                                stageLabel: `E${currentStageObj.stage_global}`,
+                                stator: {
+                                  profile: {
+                                    code: `ESTATOR_E${currentStageObj.stage_global}`,
+                                    points: pts,
+                                    arcs,
+                                  },
+                                  count: 3,
+                                  pitchMm,
+                                  staggerDeg: 0,
+                                  layer: "STATOR",
+                                },
+                                rotor: {
+                                  profile: {
+                                    code: rotorCode ?? `ROTOR_E${currentStageObj.stage_global}`,
+                                    points: pts,
+                                    arcs,
+                                  },
+                                  count: 3,
+                                  pitchMm,
+                                  staggerDeg: 0,
+                                  mirrorY: true,
+                                  layer: "ROTOR",
+                                },
+                                axialGapMm: 5,
+                                includeReferenceLines: true,
+                              });
+                              const blob = new Blob([dxf], { type: "application/dxf;charset=utf-8;" });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = `E${currentStageObj.stage_global}_cascata.dxf`;
+                              a.click();
+                              URL.revokeObjectURL(url);
+                            }}
+                            className="rounded-xs border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-primary cursor-pointer"
+                            title="Exportar DXF R12 da cascata montada (Estator + Rotor, 3 palhetas, folga axial 5 mm)"
+                          >
+                            Exportar Cascata DXF
+                          </button>
+                        </div>
+                      )}
+                      {currentStageObj?.bladeStress?.airfoilCode && (
                         <div
                           className={`grid grid-cols-1 gap-3 ${
                             currentStageObj.bladeStress.fixationCode === "TB25" ||
@@ -1167,6 +1235,28 @@ export function TurbimaxDashboard() {
                                     ? "Atenção"
                                     : "Crítico"}
                               </span>
+                              <button
+                                type="button"
+                                disabled={!data}
+                                onClick={() => {
+                                  void downloadTurbineExcel(req, data, projectName);
+                                }}
+                                className="rounded-xs border border-border bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-foreground hover:border-primary disabled:opacity-50 cursor-pointer print:hidden"
+                                title="Exportar Folha de Dados + BOM em Excel (.xlsx)"
+                              >
+                                Exportar Excel (.xlsx)
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!data}
+                                onClick={() => {
+                                  void exportTurbineToPdf(req, data, projectName);
+                                }}
+                                className="rounded-xs border border-border bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-foreground hover:border-primary disabled:opacity-50 cursor-pointer print:hidden"
+                                title="Exportar Relatório Executivo em PDF (A4)"
+                              >
+                                Exportar PDF
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {

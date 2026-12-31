@@ -14,7 +14,11 @@ import { CycleBalance } from "./cycleBalance";
 import { computeExhaustLoss } from "./exhaustLoss";
 import { evaluateGoodmanFatigue } from "./fatigue";
 import { evaluateGlandSeals } from "./glandSeals";
-import { exportProfileToCsv, exportProfileToDxf } from "./exportCad";
+import {
+  exportAssembledCascadeToDxf,
+  exportProfileToCsv,
+  exportProfileToDxf,
+} from "./exportCad";
 import { FIXATIONS_TB, getFixationTB } from "./fixations";
 import { FIXATIONS_HG, getFixationHG } from "./fixationsHG";
 import { FIXATION_TB25_32A115 } from "./fixationsTB25";
@@ -986,5 +990,53 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
       points: [{ x: 0, y: 0 }, { x: 10, y: 2 }],
     });
     assert.ok(csv.includes("POINT,1,0.0000,0.0000"));
+  });
+
+  it("exporta cascata montada em DXF R12 (layers STATOR/ROTOR/REF, escala com count, sem NaN)", () => {
+    const sampleProfile = {
+      code: "P-TEST",
+      points: [
+        { id: 1, x: 0, y: 0 },
+        { id: 2, x: 15, y: 5 },
+        { id: 3, x: 30, y: 0 },
+        { id: 4, x: 15, y: -2 },
+      ],
+      arcs: [{ id: "R1", r: 4, cx: 15, cy: 1, startAngleDeg: 0, endAngleDeg: 180 }],
+    };
+
+    const dxf1 = exportAssembledCascadeToDxf({
+      stageLabel: "E1",
+      stator: { profile: sampleProfile, count: 1, pitchMm: 28, staggerDeg: 12 },
+      rotor: { profile: sampleProfile, count: 1, pitchMm: 26, staggerDeg: -10, mirrorY: true },
+      axialGapMm: 5,
+      includeReferenceLines: true,
+      statorThroatMm: 9.5,
+    });
+    const dxf3 = exportAssembledCascadeToDxf({
+      stageLabel: "E1",
+      stator: { profile: sampleProfile, count: 3, pitchMm: 28, staggerDeg: 12 },
+      rotor: { profile: sampleProfile, count: 3, pitchMm: 26, staggerDeg: -10, mirrorY: true },
+      axialGapMm: 5,
+      includeReferenceLines: true,
+      statorThroatMm: 9.5,
+    });
+
+    for (const dxf of [dxf1, dxf3]) {
+      assert.ok(dxf.includes("HEADER"));
+      assert.ok(dxf.includes("TABLES"));
+      assert.ok(dxf.includes("ENTITIES"));
+      assert.ok(dxf.includes("EOF"));
+      assert.ok(dxf.includes("\nSTATOR\n"));
+      assert.ok(dxf.includes("\nROTOR\n"));
+      assert.ok(dxf.includes("\nREF\n"));
+      assert.ok(!dxf.includes("NaN"));
+      assert.ok(!dxf.includes("Infinity"));
+    }
+
+    const countLayerEntities = (dxf: string, layer: string) =>
+      (dxf.match(new RegExp(`\n8\n${layer}\n`, "g")) ?? []).length;
+
+    assert.equal(countLayerEntities(dxf3, "STATOR"), 3 * countLayerEntities(dxf1, "STATOR"));
+    assert.equal(countLayerEntities(dxf3, "ROTOR"), 3 * countLayerEntities(dxf1, "ROTOR"));
   });
 });

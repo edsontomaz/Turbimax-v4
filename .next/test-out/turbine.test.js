@@ -856,4 +856,46 @@ const valveSizing_1 = require("./valveSizing");
         });
         strict_1.default.ok(csv.includes("POINT,1,0.0000,0.0000"));
     });
+    (0, node_test_1.it)("exporta cascata montada em DXF R12 (layers STATOR/ROTOR/REF, escala com count, sem NaN)", () => {
+        const sampleProfile = {
+            code: "P-TEST",
+            points: [
+                { id: 1, x: 0, y: 0 },
+                { id: 2, x: 15, y: 5 },
+                { id: 3, x: 30, y: 0 },
+                { id: 4, x: 15, y: -2 },
+            ],
+            arcs: [{ id: "R1", r: 4, cx: 15, cy: 1, startAngleDeg: 0, endAngleDeg: 180 }],
+        };
+        const dxf1 = (0, exportCad_1.exportAssembledCascadeToDxf)({
+            stageLabel: "E1",
+            stator: { profile: sampleProfile, count: 1, pitchMm: 28, staggerDeg: 12 },
+            rotor: { profile: sampleProfile, count: 1, pitchMm: 26, staggerDeg: -10, mirrorY: true },
+            axialGapMm: 5,
+            includeReferenceLines: true,
+            statorThroatMm: 9.5,
+        });
+        const dxf3 = (0, exportCad_1.exportAssembledCascadeToDxf)({
+            stageLabel: "E1",
+            stator: { profile: sampleProfile, count: 3, pitchMm: 28, staggerDeg: 12 },
+            rotor: { profile: sampleProfile, count: 3, pitchMm: 26, staggerDeg: -10, mirrorY: true },
+            axialGapMm: 5,
+            includeReferenceLines: true,
+            statorThroatMm: 9.5,
+        });
+        for (const dxf of [dxf1, dxf3]) {
+            strict_1.default.ok(dxf.includes("HEADER"));
+            strict_1.default.ok(dxf.includes("TABLES"));
+            strict_1.default.ok(dxf.includes("ENTITIES"));
+            strict_1.default.ok(dxf.includes("EOF"));
+            strict_1.default.ok(dxf.includes("\nSTATOR\n"));
+            strict_1.default.ok(dxf.includes("\nROTOR\n"));
+            strict_1.default.ok(dxf.includes("\nREF\n"));
+            strict_1.default.ok(!dxf.includes("NaN"));
+            strict_1.default.ok(!dxf.includes("Infinity"));
+        }
+        const countLayerEntities = (dxf, layer) => (dxf.match(new RegExp(`\n8\n${layer}\n`, "g")) ?? []).length;
+        strict_1.default.equal(countLayerEntities(dxf3, "STATOR"), 3 * countLayerEntities(dxf1, "STATOR"));
+        strict_1.default.equal(countLayerEntities(dxf3, "ROTOR"), 3 * countLayerEntities(dxf1, "ROTOR"));
+    });
 });

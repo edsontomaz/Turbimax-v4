@@ -35,11 +35,12 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
     - `calibration.test.ts`: aferição unitária ref. Tabela 3.2 (Kostyuk et al.), regressão IAPWS-IF97 (R1/R2/R4), presets reais por grandeza e validação ativa dos **14 pontos TPC (`LP-1` a `LP-14`) da TM 35000A** (consistência entálpica, aderência `NozzleGoverningSolver`, monotonicidade de `T_escape` e margem de alarme/trip em `LP-14`), mantendo `it.skip` explícito para `PC1`/`PC4` da CTE25-34F.
     - `nozzleGoverning.ts`: `downstreamLoadEfficiencyFactor` parametrizável (`downstream_low_load_knee`, `downstream_low_load_min_factor`, `downstream_low_load_exponent` e `reg_min_factor`) e recalibração de `TM35000A_NOZZLE_CFG` (`LP-1..LP-10`/`LP-12` em ±1,3% e ±3,0 °C, `LP-7` +2,9%/0,0 °C, `LP-13`/`LP-14` em +119/+108 kW e -12,3/-11,3 °C).
     - `scripts/calibration-report.ts`: relatório CLI via `npm run calibrate` (**14/14 LP + 3/3 presets OK**).
-  - **Complemento Mecânico, Dinâmica e Fabricação (Fase 7)**:
+  - **Complemento Mecânico, Dinâmica e Fabricação (Fase 7 + CAD de Cascata)**:
     - `stage1d.ts` / `solver.ts`: override opcional de altura fixa `h` (`fixed_blade_heights_m`, `heightMode`).
     - `rotorDynamics.ts`: folgas térmicas (frio vs. quente) e 1ª velocidade crítica lateral/torcional do rotor.
-    - `exportCad.ts`: exportação CSV/DXF R12 de perfis.
+    - `exportCad.ts`: exportação CSV/DXF R12 de perfis individuais e da **cascata montada** (`exportAssembledCascadeToDxf`, `transformPoint2D`, layers `STATOR`/`ROTOR`/`REF`, passo `t`, *stagger*, `mirrorY` e folga axial $\delta$).
     - `src/lib/exportProject.ts`: BOM preliminar e suporte à impressão limpa.
+    - `src/lib/exportExcel.ts` e `src/lib/exportPdf.ts`: exportação da Folha de Dados + BOM em Excel (`exceljs`, 4 abas: `Resumo`, `Estagios_1D`, `Mecanica`, `BOM_Preliminar`) e Relatório Executivo em PDF (`jspdf` + `jspdf-autotable`, 5 blocos, aviso de material `typical` e campo de assinaturas).
   - **Catálogos de Perfis e Fixações**:
     - `fixations.ts` (`FIXATIONS_TB`, 22 tamanhos `16..140`), `fixationsHG.ts` (`HG-16`, `HG-20`), `fixationsTB25.ts`, `fixationsTB32.ts`, `fixationsTB40.ts`, `fixationsST20_2.ts`, `profiles20R60.ts`, `profiles20A115.ts`, `profiles25A115.ts`, `profiles32A115.ts`, `profiles36A115.ts` e `profiles50A127.ts`.
 - **Route Handlers da API Next.js (`src/app/api/`)**:
@@ -66,14 +67,16 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Fase 6 — Calibração, Garantia e Validação Industrial**: `calibration.test.ts`, metadados em `materials.ts` (`buildCertifiedMaterialSpec`), badge no `Dashboard.tsx` e `npm run calibrate`.
 - [x] **Validação de Campo TM 35000A (`LP-1` a `LP-14`) + Ajuste Fino de Baixa Carga**: `downstreamLoadEfficiencyFactor` em `nozzleGoverning.ts` e recalibração de `TM35000A_NOZZLE_CFG` (`LP-1..LP-10`/`LP-12` em ±1,3% e ±3,0 °C, `LP-7` +2,9%/0,0 °C, `LP-13`/`LP-14` em +119/+108 kW e -12,3/-11,3 °C).
 - [x] **Fase 7 — Complemento Mecânico, Dinâmica e Fabricação**: altura fixa `h`, `ShroudSpec`, `computeRotorInertia` ($GD^2 = 4J$), `rotorDynamics.ts`, `exportCad.ts` (CSV/DXF R12), BOM preliminar e impressão.
-- [x] Suíte de testes (`npm test` — **33 passed, 1 skipped, 0 failed**), `npm run calibrate` (**14/14 LP + 3/3 presets OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Exportação DXF R12 da Cascata Montada**: `exportAssembledCascadeToDxf` em `exportCad.ts` e botão **Exportar Cascata DXF** no `Dashboard.tsx`.
+- [x] **Exportação de Folha de Dados em Excel e Relatório Executivo em PDF**: `exportExcel.ts` (`exceljs`), `exportPdf.ts` (`jspdf` + `jspdf-autotable`), botões no `Dashboard.tsx` e testes em `src/lib/export.test.ts`.
+- [x] Suíte de testes (`npm test` — **36 passed, 1 skipped, 0 failed**), `npm run calibrate` (**14/14 LP + 3/3 presets OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 
 ## 3. Pendências e Próximos Passos
 
-### Imediato (Git & Higiene)
-- [ ] Conferir se `data/SteamSizedb.db` está no `.gitignore` e fazer commit/push das alterações consolidadas no `main` local para o remoto.
+### Imediato (Git)
+- [x] Commitar e enviar a exportação DXF da cascata montada e os exports Excel/PDF (`main` local → `origin/main`).
 
 ### Dados Externos (Contínuo)
 - [ ] Preencher e destravar o `it.skip` dos pontos `PC1`/`PC4` da **CTE25-34F** em `calibration.test.ts` quando a folha de dados for fornecida.
@@ -81,5 +84,4 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [ ] Substituir as curvas típicas de `materials.ts` via `buildCertifiedMaterialSpec` quando os certificados/normas estiverem disponíveis.
 
 ### Evoluções Opcionais de Produto / Infraestrutura
-- [ ] Expandir `exportCad.ts` para DXF de cascata montada (passo `t` e ângulo de *stagger*).
 - [ ] Migração de `data/SteamSizedb.db` (SQLite) para PostgreSQL (`pgSchema("dt_")`).
