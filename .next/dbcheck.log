@@ -123,3 +123,6 @@
  POST /api/v1/turbine/solve 200 in 392ms (next.js: 4ms, application-code: 388ms)
 ✓ Compiled in 386ms
 ✓ Compiled in 1097ms
+✓ Compiled in 876ms
+ POST /api/v1/turbine/preliminary 200 in 729ms (next.js: 664ms, application-code: 65ms)
+ POST /api/v1/turbine/solve 200 in 1330ms (next.js: 194ms, application-code: 1136ms)

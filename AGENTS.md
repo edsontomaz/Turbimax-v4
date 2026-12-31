@@ -3,6 +3,8 @@
     ##
     REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+    - 2026-12-31 — Adicionado cálculo de `pipeNozzle` (`Bocal Admissão BP`) no grupo BP (`suggestedValves.lp`) em `src/lib/turbine/preliminaryDesign.ts` (sincronizado automaticamente pelo `ValveSizingPanel.tsx` via `Dashboard.tsx`) e cobertura no teste de `generatePreliminaryDesign` em `turbine.test.ts` — main local — `npm test` (36 passed, 1 skipped, 0 failed) e `npx tsc --noEmit` (0 erros)
+
     - 2026-12-31 — Limitadas e escalonadas as válvulas de HP para `1 | 2 | 3 | 4` em `src/lib/turbine/preliminaryDesign.ts` (`HP_VALVE_FRACTIONS`: `[1.0]`, `[0.60, 0.40]`, `[0.42, 0.43, 0.15]`, `[0.35, 0.35, 0.15, 0.15]` + clamp `1..4`) e adicionadas opções `1` e `2` ao seletor **Qtd. AP** no modal de Pré-Projeto em `Dashboard.tsx` — main local — `npm test` (36 passed, 1 skipped, 0 failed) e `npx tsc --noEmit` (0 erros)
 
     - 2026-12-31 — Removido o seletor duplicado **Material da Palheta** do modal **Gerar Pré-Projeto Automático** em `src/components/turbimax/Dashboard.tsx` (passando a usar apenas a seleção já existente em **Dados do Projeto**) — main local — revisão direta

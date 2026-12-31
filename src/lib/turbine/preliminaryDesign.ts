@@ -366,6 +366,21 @@ export function generatePreliminaryDesign(
           P_in_pa: bpP,
           T_in_k: bpT,
         });
+
+        // Bocal de admissão BP preliminar (V_lim = cTarget)
+        const stBpIn = SteamProperties.from_pt(bpP, bpT);
+        const bpPipeAreaReq = (bpFlowKgS * stBpIn.v) / cTarget;
+        const bpPipeDiamMm =
+          Math.ceil((Math.sqrt((4 * bpPipeAreaReq) / Math.PI) * 1000) / 10) * 10;
+        const lpNozzle = ValveSizing.evaluate_pipe_nozzle({
+          name: "Bocal Admissão BP",
+          inner_diameter_m: Math.max(bpPipeDiamMm, 50) / 1000,
+          flow_kg_s: bpFlowKgS,
+          P_pa: bpP,
+          T_k: bpT,
+          velocity_limit_m_s: cTarget,
+        });
+
         lpValveCount = lpValves.length;
         lpWeightedDpPct = Number((lpWeightedDpRel * 100).toFixed(2));
         lpGroup = {
@@ -375,6 +390,7 @@ export function generatePreliminaryDesign(
           totalFlowKgS: bpFlowKgS,
           valves: lpValves,
           weightedDpRel: lpWeightedDpRel,
+          pipeNozzle: lpNozzle,
         };
       }
     }

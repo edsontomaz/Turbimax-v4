@@ -514,6 +514,9 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.ok(withExt.suggestedValves?.hp);
     assert.ok(withExt.suggestedValves?.lp);
     assert.ok(Math.abs(withExt.suggestedValves!.lp!.totalFlowKgS - 18) < 1e-6);
+    assert.ok(withExt.suggestedValves!.lp!.pipeNozzle);
+    assert.equal(withExt.suggestedValves!.lp!.pipeNozzle!.name, "Bocal Admissão BP");
+    assert.ok(withExt.suggestedValves!.lp!.pipeNozzle!.inner_diameter_mm >= 50);
 
     // 3. Alta tensão centrífuga + efeito proporcional de taperFactorK
     const highStressFull = generatePreliminaryDesign({

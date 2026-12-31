@@ -431,6 +431,9 @@ const valveSizing_1 = require("./valveSizing");
         strict_1.default.ok(withExt.suggestedValves?.hp);
         strict_1.default.ok(withExt.suggestedValves?.lp);
         strict_1.default.ok(Math.abs(withExt.suggestedValves.lp.totalFlowKgS - 18) < 1e-6);
+        strict_1.default.ok(withExt.suggestedValves.lp.pipeNozzle);
+        strict_1.default.equal(withExt.suggestedValves.lp.pipeNozzle.name, "Bocal Admissão BP");
+        strict_1.default.ok(withExt.suggestedValves.lp.pipeNozzle.inner_diameter_mm >= 50);
         // 3. Alta tensão centrífuga + efeito proporcional de taperFactorK
         const highStressFull = (0, preliminaryDesign_1.generatePreliminaryDesign)({
             P_in_pa: 65e5,
