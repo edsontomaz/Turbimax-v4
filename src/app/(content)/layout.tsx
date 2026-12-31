@@ -1,17 +1,5 @@
-"use server";
+import { Sidebar } from "@/components/application/navbar/Sidebar";
 
-import { Navbar } from "@/components/application/navbar/Navbar";
-
-
-export default async function ContentLayout({
-    children,
-}: Readonly<{
-    children: React.ReactNode;
-}>) {
-    
-    return (
-        <Navbar >
-            {children}
-        </Navbar>
-    );
+export default function ContentLayout({ children }: { children: React.ReactNode }) {
+  return <Sidebar>{children}</Sidebar>;
 }

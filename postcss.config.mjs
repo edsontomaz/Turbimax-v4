@@ -1,2 +1,1 @@
-import Config from "@weg-react-ui/config/css/postcss.config";
-export default Config;
+export default { plugins: { "@tailwindcss/postcss": {} } };

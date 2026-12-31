@@ -1,5 +1,6 @@
 import { CycleBalance, Extraction } from "./cycleBalance";
 import { interpolateMaterialAtTemp, MATERIALS, type MaterialId, type SafetyStatus } from "./materials";
+import { type DiameterRefMode } from "./stage1d";
 import { SteamProperties } from "./steamProps";
 import {
   type PipeNozzleResult,
@@ -18,6 +19,10 @@ export interface PreliminaryDesignInput {
   rpm: number;
   extractions?: Array<{ pressure_pa: number; mass_flow_kg_s: number }>;
   architecture: PreliminaryArchitecture;
+  /** Referência de diâmetro padrão das seções geradas: "mean" (Dm, padrão) ou "collar" (Dc constante) */
+  diameterMode?: DiameterRefMode;
+  /** Referência de diâmetro por seção (sobrescreve diameterMode quando informado) */
+  sectionDiameterModes?: DiameterRefMode[];
   blade_material_id?: MaterialId;
   targetTipSpeedMaxMs?: number;
   minBladeHeightMm?: number;
@@ -39,7 +44,7 @@ export interface PreliminarySectionGeometry {
   d_mean_m: number[];
   reaction: number[];
   delta_tip_m: number[];
-  diameter_mode: "mean";
+  diameter_mode: DiameterRefMode;
 }
 
 export interface SuggestedValveGroup {
@@ -91,6 +96,7 @@ export function generatePreliminaryDesign(
   }
 
   const architecture = input.architecture ?? "action";
+  const diameterMode: DiameterRefMode = input.diameterMode ?? "mean";
   const materialId: MaterialId = input.blade_material_id ?? "X20CrMo13";
   const matSpec = MATERIALS[materialId] ?? MATERIALS.X20CrMo13;
   const rho = input.densityKgM3 ?? matSpec.densityKgM3;
@@ -240,7 +246,19 @@ export function generatePreliminaryDesign(
             ? Number((0.48 + 0.02 * frac).toFixed(2))
             : Number((0.08 + 0.1 * frac).toFixed(2));
 
-      d_mean_m.push(Number(dmStage.toFixed(4)));
+      const secDiameterMode: DiameterRefMode =
+        input.sectionDiameterModes?.[secIdx] ?? diameterMode;
+
+      if (secDiameterMode === "collar") {
+        // Em modo Ø colar, mantemos Dc constante ao longo da seção (referência no 1º estágio)
+        const dcRef =
+          d_mean_m.length === 0
+            ? Math.max(dmStage - l2Stage, 0.05)
+            : d_mean_m[0];
+        d_mean_m.push(Number(dcRef.toFixed(4)));
+      } else {
+        d_mean_m.push(Number(dmStage.toFixed(4)));
+      }
       reaction.push(reactVal);
       delta_tip_m.push(architecture === "reaction" ? 0.0003 : 0.0004);
     }
@@ -255,7 +273,7 @@ export function generatePreliminaryDesign(
       d_mean_m,
       reaction,
       delta_tip_m,
-      diameter_mode: "mean",
+      diameter_mode: input.sectionDiameterModes?.[secIdx] ?? diameterMode,
     });
   }
 

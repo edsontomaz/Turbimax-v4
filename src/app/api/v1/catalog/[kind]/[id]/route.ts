@@ -20,8 +20,18 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (kind === "airfoil") {
       const updates: Partial<typeof airfoils.$inferInsert> = {};
       if (typeof data.fullDesignation === "string") updates.full_designation = data.fullDesignation;
-      if (typeof data.areaMm2 === "number") updates.area_mm2 = data.areaMm2;
-      if (typeof data.weightKgPerM === "number") updates.weight_kg_per_m = data.weightKgPerM;
+      if (typeof data.areaMm2 === "number" || data.areaMm2 === null) {
+        updates.area_mm2 = data.areaMm2 as number | null;
+      }
+      if (typeof data.weightKgPerM === "number" || data.weightKgPerM === null) {
+        updates.weight_kg_per_m = data.weightKgPerM as number | null;
+      }
+      if (typeof data.axialChordMm === "number" || data.axialChordMm === null) {
+        updates.axial_chord_mm = data.axialChordMm as number | null;
+      }
+      if (typeof data.trailingEdgeMm === "number" || data.trailingEdgeMm === null) {
+        updates.trailing_edge_mm = data.trailingEdgeMm as number | null;
+      }
       if (data.points !== undefined) updates.points_json = JSON.stringify(data.points);
       if (data.arcs !== undefined) updates.arcs_json = JSON.stringify(data.arcs);
       if (data.extraSpecs !== undefined) updates.extra_specs_json = JSON.stringify(data.extraSpecs);

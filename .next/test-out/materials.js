@@ -1,8 +1,27 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ROTOR_MATERIALS = exports.BLADE_MATERIALS = exports.MATERIALS = void 0;
+exports.buildCertifiedMaterialSpec = buildCertifiedMaterialSpec;
+exports.formatMaterialDataSourceLabel = formatMaterialDataSourceLabel;
 exports.interpolateMaterialAtTemp = interpolateMaterialAtTemp;
 exports.evaluateSafetyFactor = evaluateSafetyFactor;
+function buildCertifiedMaterialSpec(base, patch) {
+    return {
+        ...base,
+        dataSource: patch.dataSource,
+        standardRef: patch.standardRef ?? base.standardRef,
+        notes: patch.notes ?? base.notes,
+        curve: patch.curve ?? base.curve,
+        creep: patch.creep ?? base.creep,
+    };
+}
+function formatMaterialDataSourceLabel(source) {
+    if (source === "certificate")
+        return "Certificado";
+    if (source === "standard")
+        return "Norma";
+    return "Ref. típica";
+}
 /**
  * Curvas de referência ilustrativas (MPa x °C).
  * Substituir pelos valores exatos do certificado/norma adotada pela engenharia.
@@ -15,12 +34,25 @@ exports.MATERIALS = {
         category: "blade",
         densityKgM3: 7750,
         shearYieldFactor: 0.58,
+        dataSource: "typical",
+        notes: "Curva típica de referência — substituir por norma/certificado.",
         curve: [
             { tempC: 20, yieldMPa: 600, ultimateMPa: 800, youngModulusMPa: 215000 },
             { tempC: 200, yieldMPa: 530, ultimateMPa: 720, youngModulusMPa: 203000 },
             { tempC: 400, yieldMPa: 450, ultimateMPa: 640, youngModulusMPa: 188000 },
             { tempC: 500, yieldMPa: 380, ultimateMPa: 560, youngModulusMPa: 178000 },
         ],
+        creep: {
+            lmpConstantC: 20,
+            curve: [
+                { stressMPa: 520, lmp: 15500 },
+                { stressMPa: 380, lmp: 17200 },
+                { stressMPa: 260, lmp: 18400 },
+                { stressMPa: 175, lmp: 19300 },
+                { stressMPa: 110, lmp: 20200 },
+                { stressMPa: 65, lmp: 21100 },
+            ],
+        },
     },
     "X22CrMoV12-1": {
         id: "X22CrMoV12-1",
@@ -28,12 +60,25 @@ exports.MATERIALS = {
         category: "blade",
         densityKgM3: 7800,
         shearYieldFactor: 0.58,
+        dataSource: "typical",
+        notes: "Curva típica de referência — substituir por norma/certificado.",
         curve: [
             { tempC: 20, yieldMPa: 650, ultimateMPa: 850, youngModulusMPa: 216000 },
             { tempC: 300, yieldMPa: 540, ultimateMPa: 740, youngModulusMPa: 196000 },
             { tempC: 450, yieldMPa: 470, ultimateMPa: 670, youngModulusMPa: 183000 },
             { tempC: 550, yieldMPa: 390, ultimateMPa: 560, youngModulusMPa: 172000 },
         ],
+        creep: {
+            lmpConstantC: 20,
+            curve: [
+                { stressMPa: 560, lmp: 16200 },
+                { stressMPa: 420, lmp: 17900 },
+                { stressMPa: 300, lmp: 19000 },
+                { stressMPa: 215, lmp: 19800 },
+                { stressMPa: 140, lmp: 20700 },
+                { stressMPa: 85, lmp: 21600 },
+            ],
+        },
     },
     // --- Rotores / Eixos forjados ---
     "28CrMoNiV4-9": {
@@ -42,12 +87,25 @@ exports.MATERIALS = {
         category: "rotor",
         densityKgM3: 7850,
         shearYieldFactor: 0.58,
+        dataSource: "typical",
+        notes: "Curva típica de referência — substituir por norma/certificado.",
         curve: [
             { tempC: 20, yieldMPa: 600, ultimateMPa: 780, youngModulusMPa: 212000 },
             { tempC: 200, yieldMPa: 530, ultimateMPa: 710, youngModulusMPa: 200000 },
             { tempC: 400, yieldMPa: 440, ultimateMPa: 620, youngModulusMPa: 185000 },
             { tempC: 500, yieldMPa: 370, ultimateMPa: 540, youngModulusMPa: 175000 },
         ],
+        creep: {
+            lmpConstantC: 20,
+            curve: [
+                { stressMPa: 500, lmp: 16000 },
+                { stressMPa: 360, lmp: 17700 },
+                { stressMPa: 245, lmp: 18900 },
+                { stressMPa: 165, lmp: 19700 },
+                { stressMPa: 105, lmp: 20600 },
+                { stressMPa: 60, lmp: 21500 },
+            ],
+        },
     },
     "30CrMoNiV5-11": {
         id: "30CrMoNiV5-11",
@@ -55,6 +113,8 @@ exports.MATERIALS = {
         category: "rotor",
         densityKgM3: 7850,
         shearYieldFactor: 0.58,
+        dataSource: "typical",
+        notes: "Curva típica de referência — substituir por norma/certificado.",
         curve: [
             { tempC: 20, yieldMPa: 600, ultimateMPa: 780, youngModulusMPa: 212000 },
             { tempC: 200, yieldMPa: 535, ultimateMPa: 715, youngModulusMPa: 200000 },
@@ -68,6 +128,8 @@ exports.MATERIALS = {
         category: "rotor",
         densityKgM3: 7850,
         shearYieldFactor: 0.58,
+        dataSource: "typical",
+        notes: "Curva típica de referência — substituir por norma/certificado.",
         curve: [
             { tempC: 20, yieldMPa: 550, ultimateMPa: 730, youngModulusMPa: 211000 },
             { tempC: 200, yieldMPa: 485, ultimateMPa: 660, youngModulusMPa: 199000 },
@@ -81,6 +143,8 @@ exports.MATERIALS = {
         category: "rotor",
         densityKgM3: 7860,
         shearYieldFactor: 0.58,
+        dataSource: "typical",
+        notes: "Curva típica de referência — substituir por norma/certificado.",
         curve: [
             { tempC: 20, yieldMPa: 680, ultimateMPa: 820, youngModulusMPa: 210000 },
             { tempC: 200, yieldMPa: 615, ultimateMPa: 755, youngModulusMPa: 198000 },
@@ -95,6 +159,8 @@ exports.MATERIALS = {
         category: "general",
         densityKgM3: 7850,
         shearYieldFactor: 0.58,
+        dataSource: "typical",
+        notes: "Fallback genérico — não usar para garantia final.",
         curve: [
             { tempC: 20, yieldMPa: 350, ultimateMPa: 550, youngModulusMPa: 210000 },
             { tempC: 400, yieldMPa: 260, ultimateMPa: 450, youngModulusMPa: 185000 },

@@ -1,0 +1,37 @@
+▲ Next.js 16.2.1 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 2.9s
+- Cache Components enabled
+- Experiments (use with caution):
+  · optimizePackageImports
+  ⨯ turbopackFileSystemCacheForDev
+
+○ Compiling / ...
+ GET / 200 in 7.7s (next.js: 6.5s, application-code: 1212ms)
+ GET / 200 in 317ms (next.js: 13ms, application-code: 304ms)
+ GET /api/health 200 in 1033ms (next.js: 976ms, application-code: 57ms)
+ GET / 200 in 529ms (next.js: 28ms, application-code: 501ms)
+ GET /api/v1/steam/saturation-dome 200 in 686ms (next.js: 630ms, application-code: 56ms)
+ GET /api/v1/presets 200 in 729ms (next.js: 459ms, application-code: 269ms)
+ POST /api/v1/turbine/solve 422 in 322ms (next.js: 295ms, application-code: 27ms)
+ GET /api/v1/presets/modelo_3.tmx.json 200 in 2.7s (next.js: 2.7s, application-code: 30ms)
+ GET /api/v1/presets/modelo_2.tmx.json 200 in 61ms (next.js: 30ms, application-code: 30ms)
+ POST /api/v1/turbine/solve 200 in 114ms (next.js: 10ms, application-code: 104ms)
+ GET / 200 in 1399ms (next.js: 497ms, application-code: 902ms)
+ GET /api/v1/presets 200 in 53ms (next.js: 14ms, application-code: 39ms)
+ GET /api/v1/steam/saturation-dome 200 in 101ms (next.js: 67ms, application-code: 34ms)
+ GET / 200 in 775ms (next.js: 52ms, application-code: 722ms)
+ GET /api/v1/presets 200 in 107ms (next.js: 9ms, application-code: 99ms)
+ GET /api/v1/steam/saturation-dome 200 in 170ms (next.js: 156ms, application-code: 14ms)
+ GET / 200 in 665ms (next.js: 16ms, application-code: 649ms)
+ GET /api/v1/steam/saturation-dome 200 in 30ms (next.js: 9ms, application-code: 21ms)
+ GET /api/v1/presets 200 in 61ms (next.js: 41ms, application-code: 20ms)
+✓ Compiled in 553ms
+ GET / 200 in 3.0s (next.js: 1353ms, application-code: 1646ms)
+ GET /api/v1/presets 200 in 411ms (next.js: 329ms, application-code: 82ms)
+ GET /api/v1/steam/saturation-dome 200 in 808ms (next.js: 734ms, application-code: 73ms)
+○ Compiling /api/v1/catalog ...
+ GET /api/v1/projects 500 in 10.5s (next.js: 8.9s, application-code: 1609ms)
+ GET /api/v1/catalog 500 in 10.5s (next.js: 10.4s, application-code: 57ms)
+[?25h

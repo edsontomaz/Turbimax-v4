@@ -27,3 +27,10 @@ export * from "./campbell";
 export * from "./catalogRegistry";
 export * from "./preliminaryDesign";
 export * from "./radialEquilibrium";
+export * from "./creep";
+export * from "./fatigue";
+export * from "./exhaustLoss";
+export * from "./glandSeals";
+
+export * from "./rotorDynamics";
+export * from "./exportCad";

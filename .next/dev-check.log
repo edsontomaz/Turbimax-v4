@@ -1,0 +1,13 @@
+▲ Next.js 16.2.1 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 2.5s
+- Cache Components enabled
+- Experiments (use with caution):
+  · optimizePackageImports
+  ⨯ turbopackFileSystemCacheForDev
+
+○ Compiling / ...
+○ Compiling /_error ...
+ GET / 500 in 19.3s (next.js: 18.6s, application-code: 626ms)
+ GET /api/health 500 in 793ms (next.js: 748ms, application-code: 45ms)

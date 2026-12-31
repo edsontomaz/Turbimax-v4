@@ -221,6 +221,24 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
     onChange({ ...req, sections_geometry: next });
   }
 
+  function handleFixedHeightChange(secIdx: number, stIdx: number, raw: string) {
+    const next = req.sections_geometry.map((sec, i) => {
+      if (i !== secIdx) return sec;
+      const nextHeights: (number | null)[] = Array.from(
+        { length: sec.d_mean_m.length },
+        (_, j) => sec.fixed_blade_heights_m?.[j] ?? null
+      );
+      const valMm = raw === "" ? null : Number(raw);
+      nextHeights[stIdx] = valMm != null && Number.isFinite(valMm) && valMm > 0 ? valMm / 1000 : null;
+      const hasAny = nextHeights.some((v) => v != null);
+      return {
+        ...sec,
+        fixed_blade_heights_m: hasAny ? nextHeights : undefined,
+      };
+    });
+    onChange({ ...req, sections_geometry: next });
+  }
+
   function handleCascadeChange(
     secIdx: number,
     stIdx: number,
@@ -493,7 +511,72 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                             Cascata (opcional)
                             {sec.cascade?.[stIdx] ? " • ativo" : ""}
                           </summary>
-                          <div className="mt-1 grid grid-cols-3 gap-1 rounded-xs border border-border bg-surface p-1.5">
+                          <div className="mt-1 space-y-1.5 rounded-xs border border-border bg-surface p-1.5">
+                            {(catalog?.airfoils ?? []).some(
+                              (a) => a.componentType === "reversor"
+                            ) && (
+                              <label className="flex items-center gap-1.5 text-[9px] text-neutral-muted">
+                                <span className="whitespace-nowrap">Estator (catálogo):</span>
+                                <select
+                                  defaultValue=""
+                                  onChange={(e) => {
+                                    const af = (catalog?.airfoils ?? []).find(
+                                      (a) => a.code === e.target.value
+                                    );
+                                    if (!af) return;
+                                    const next = req.sections_geometry.map((s, i) => {
+                                      if (i !== sIdx) return s;
+                                      const nextCascade: (StageCascadeIn | null)[] = Array.from(
+                                        { length: s.d_mean_m.length },
+                                        (_, j) => (s.cascade?.[j] ? { ...s.cascade[j] } : null)
+                                      );
+                                      nextCascade[stIdx] = {
+                                        ...(nextCascade[stIdx] ?? {}),
+                                        ...(af.axialChordMm != null
+                                          ? { chord_axial_mm: af.axialChordMm }
+                                          : {}),
+                                        ...(af.trailingEdgeMm != null
+                                          ? { trailing_edge_mm: af.trailingEdgeMm }
+                                          : {}),
+                                      };
+                                      return { ...s, cascade: nextCascade };
+                                    });
+                                    onChange({ ...req, sections_geometry: next });
+                                  }}
+                                  className="flex-1 min-w-0 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-[10px] text-foreground"
+                                >
+                                  <option value="">Aplicar b / Δ_kr do estator...</option>
+                                  {(catalog?.airfoils ?? [])
+                                    .filter((a) => a.componentType === "reversor")
+                                    .map((a) => (
+                                      <option key={a.id} value={a.code}>
+                                        {a.code}
+                                        {a.axialChordMm ? ` (b=${a.axialChordMm} mm)` : ""}
+                                      </option>
+                                    ))}
+                                </select>
+                              </label>
+                            )}
+                            <div className="grid grid-cols-3 gap-1">
+                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
+                              h fixa (mm)
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="1"
+                                placeholder="auto"
+                                value={
+                                  sec.fixed_blade_heights_m?.[stIdx] != null
+                                    ? Number((sec.fixed_blade_heights_m[stIdx]! * 1000).toFixed(2))
+                                    : ""
+                                }
+                                onChange={(e) =>
+                                  handleFixedHeightChange(sIdx, stIdx, e.target.value)
+                                }
+                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
+                                title="Override opcional de altura fixa da palheta l2 (mm) — vazio = automático"
+                              />
+                            </label>
                             <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
                               b (mm)
                               <input
@@ -603,6 +686,7 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                                 title="Ângulo construtivo de entrada β_1sk (°)"
                               />
                             </label>
+                            </div>
                           </div>
                         </details>
                       </div>

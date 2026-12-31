@@ -1,9 +1,29 @@
+import type { ExhaustLossConfig, ExhaustLossResult } from "@/lib/turbine/exhaustLoss";
+import type { GlandSealIn, GlandSealsSummary } from "@/lib/turbine/glandSeals";
 import type { MaterialId, SafetyEvaluation } from "@/lib/turbine/materials";
-import type { AxialThrustResult, ShaftTorsionResult } from "@/lib/turbine/mechanics";
+import type {
+  AxialThrustResult,
+  RotorInertiaResult,
+  ShaftTorsionResult,
+  ShroudSpec,
+  ShroudStressResult,
+} from "@/lib/turbine/mechanics";
+import type {
+  RotorDynamicsInput,
+  RotorDynamicsResult,
+  ThermalClearanceResult,
+} from "@/lib/turbine/rotorDynamics";
 import type { RadialEquilibriumResult } from "@/lib/turbine/radialEquilibrium";
 import type { StageCascadeIn } from "@/lib/turbine/stage1d";
 
-export type { StageCascadeIn, RadialEquilibriumResult };
+export type {
+  StageCascadeIn,
+  RadialEquilibriumResult,
+  ExhaustLossConfig,
+  ExhaustLossResult,
+  GlandSealIn,
+  GlandSealsSummary,
+};
 
 export interface ExtractionIn {
   pressure_pa: number;
@@ -76,6 +96,10 @@ export interface SectionGeometryIn {
   root_axial_width_mm?: (number | null)[] | null;
   /** Parâmetros opcionais de cascata por estágio (Fase 2) */
   cascade?: (StageCascadeIn | null)[] | null;
+  /** Override opcional de altura fixa da palheta l2 [m] por estágio (Fase 7.1) */
+  fixed_blade_heights_m?: (number | null)[] | null;
+  /** Especificação opcional de bandagem (shroud) por estágio (Fase 7.2) */
+  shroud?: (ShroudSpec | null)[] | null;
 }
 
 export interface FullTurbineRequest {
@@ -92,6 +116,17 @@ export interface FullTurbineRequest {
   drum_steps?: DrumStepIn[];
   blade_material_id?: MaterialId;
   shaft_material_id?: MaterialId;
+  /** Bloco opcional de dinâmica do rotor (Fase 7.3) */
+  rotor_dynamics?: Partial<RotorDynamicsInput> | null;
+  /** Vida de projeto para fluência [h] (padrão: 100000) */
+  design_life_hours?: number;
+  /** Capacidade máxima do mancal axial [kN] (padrão: 120) */
+  bearing_max_thrust_kn?: number;
+  /** Curva opcional de perda de escape (Fase 4) */
+  exhaust_loss?: ExhaustLossConfig;
+  /** Selagens de eixo / gland steam opcionais (Fase 4) */
+  gland_seals?: GlandSealIn[];
+  deduct_gland_leakage?: boolean;
 }
 
 export interface StageBladeStress {
@@ -107,6 +142,19 @@ export interface StageBladeStress {
   bendingStressMPa?: number;
   combinedStressMPa?: number;
   safety?: SafetyEvaluation;
+  shroudStress?: ShroudStressResult;
+  governingMode?: "yield" | "creep";
+  creep?: {
+    allowableCreepMPa: number | null;
+    ruptureHours: number | null;
+    lifeFractionPct: number | null;
+    status: "ok" | "warning" | "fail";
+  };
+  fatigue?: {
+    alternatingStressMPa: number;
+    goodmanSafetyFactor: number;
+    status: "ok" | "warning" | "fail";
+  };
 }
 
 export interface StageSummaryOut {
@@ -115,6 +163,7 @@ export interface StageSummaryOut {
   d_mean_m: number;
   d_collar_m?: number;
   diameter_mode?: DiameterRefMode;
+  heightMode?: "auto" | "fixed";
   l1_mm: number;
   l2_mm: number;
   u_m_s: number;
@@ -167,6 +216,11 @@ export interface FullTurbineResponse {
   residual_axial_thrust_kn?: number;
   total_piston_leakage_kg_s?: number;
   mechanicalSummary?: MechanicalSummaryOut;
+  thermalClearances?: ThermalClearanceResult[];
+  rotorDynamics?: RotorDynamicsResult;
+  rotorInertia?: RotorInertiaResult;
+  exhaustLoss?: ExhaustLossResult;
+  glandSealsSummary?: GlandSealsSummary;
   stages: StageSummaryOut[];
   mollier_points: MollierPoint[];
   alerts: string[];
@@ -254,6 +308,7 @@ export interface NozzleGoverningRequest {
   valves: ValveGroupIn[];
   d_mean_reg_m: number;
   rpm: number;
+  valve_dp_rel_full_open?: number;
   eta_reg_design: number;
   eta_downstream_design: number;
   power_train?: PowerTrainIn | null;

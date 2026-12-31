@@ -1,6 +1,6 @@
-# Andamento.md — Turbimax-v4
+# Andamento.md — SteamSize (Turbimax-v4)
 
-Documento de acompanhamento de modificações, andamento atual e pendências do projeto **Turbimax-v4** (modelagem termodinâmica e cálculo 1D/mecânico de estágios de turbinas a vapor em arquitetura unificada **Next.js 16 + Node.js + React 19**).
+Documento de acompanhamento de modificações, andamento atual e pendências do projeto **SteamSize / Turbimax-v4** (modelagem termodinâmica e cálculo 1D/mecânico de estágios de turbinas a vapor em arquitetura unificada **Next.js 16 + Node.js + React 19**).
 
 ---
 
@@ -8,50 +8,78 @@ Documento de acompanhamento de modificações, andamento atual e pendências do 
 
 Toda a aplicação foi unificada em um único projeto Next.js (sem separação entre frontend e backend):
 
-- **Núcleo Termodinâmico e Mecânico em TypeScript (`src/lib/turbine/`)**:
+- **Núcleo Termodinâmico, Aerodinâmico e Mecânico em TypeScript (`src/lib/turbine/`)**:
   - `iapwsIf97.ts` e `steamProps.ts`: equações oficiais **IAPWS-IF97** (Regiões 1, 2 e 4), inversões `(P, h)`, `(P, s)`, `(h, s)` e curva de saturação (`x = 1,00` e `x = 0,88`) em cache.
   - `losses.ts`, `cycleBalance.ts`, `stage1d.ts`, `solver.ts`, `curtisStage.ts`, `offdesignStage.ts`, `nozzleGoverning.ts`, `valveSizing.ts`, `powerTrain.ts`: solvers 0D/1D, multiestágio, Roda Curtis, off-design, regulação V1–V4 e válvulas (1–3 cones).
+  - **Pré-Projeto Automático (Fase 1)**:
+    - `preliminaryDesign.ts`: `generatePreliminaryDesign` com arquiteturas `action`/`reaction`/`curtis_action`, limites de tensão centrífuga ($\sigma_{\text{cf}} = k\rho\omega^2 r_m l_2$), sugestão automática de válvulas AP/BP e preservação de `diameter_mode` (`diameterMode` e `sectionDiameterModes` com $D_c$ constante por seção).
+  - **Acoplamento Aerodinâmico Real (Fase 2)**:
+    - `stage1d.ts` e `turbine.ts`: parâmetros opcionais de cascata (`StageCascadeIn`, `computeCascadeDerivedParams` com $\sin\alpha_1 \approx O_1/t_1$).
+    - `losses.ts` e `solver.ts`: decomposição de perdas (`cascade_loss_breakdown` com bordo de fuga $\zeta_{\text{кр}}$, onda, incidência e secundária $\bar{l}, \bar{t}$).
+    - `radialEquilibrium.ts`: equilíbrio radial em 3 planos (raiz, médio e ponta) por vórtice livre para estágios com $l_2 / D_m > 0{,}25$.
+  - **Mecânica Avançada, Materiais, Fluência e Fadiga (Fase 3)**:
+    - `materials.ts`: catálogo de materiais (`X20CrMo13`, `X22CrMoV12-1`, `GENERIC_STEEL` e aços de rotor `28CrMoNiV4-9`, `30CrMoNiV5-11`, `21CrMoV5-7`, `26NiCrMoV14-5`), interpolação térmica, curvas LMP, semáforo de fator de segurança (`ok | warning | fail`), metadados de origem (`dataSource`/`standardRef`/`notes`) e helper `buildCertifiedMaterialSpec`.
+    - `sectionProperties.ts`: integração geométrica pelo Teorema de Green (`I_min`, `I_max`, `W_min`, `W_max` com discretização de arcos) e tensão combinada na raiz (`computeCombinedRootStressMPa`).
+    - `creep.ts`: parâmetro de Larson-Miller (`P_LM`), estimativa de tempo até ruptura (`t_r`) e governança automática entre escoamento e fluência.
+    - `fatigue.ts`: critério de Goodman modificado para fadiga de alto ciclo (HCF).
+    - `mechanics.ts`: `resolveStageCatalog`, `evaluateBladeRootStressFromCatalog`, `computeStageAeroForces` ($R_u$, $R_a$), `computeNetAxialThrust` (incluindo `drumSteps`), `computeShaftTorsion`, `evaluateHG20RootDetails`, `evaluateTBRootDetails`, `ShroudSpec`/`evaluateShroudStress` e `computeRotorInertia` ($GD^2 = 4J$).
+    - `campbell.ts`: análise modal 1F engaste–livre, enrijecimento centrífugo de Southwell, harmônicos `1EO–6EO` e `NPF`.
+  - **Perdas de Fronteira, Vazamentos e Acoplamento de Válvulas (Fase 4)**:
+    - `exhaustLoss.ts`: curva/difusor de perda de escape em função de $c_{2z}$ (kJ/kg e kW) integrada a `solve/route.ts`.
+    - `glandSeals.ts`: selagens de eixo (*gland steam*) com contabilização de fugas externas e reinjeções por estágio.
+    - `nozzleGoverning.ts` / `valveSizing.ts`: acoplamento real do `weighted_dp_rel` das válvulas AP ao cálculo de regulação por grupos de bocais.
+  - **Correlações Aerodinâmicas e Cascata (Fase 5)**:
+    - `losses.ts`: `reynoldsLossFactor`, `computeCascadeReynolds`, `computeCascadeProfileAndSecondaryLoss` (deflexão $\Delta\beta$, passo relativo $\bar{t}$, altura relativa $\bar{l}$, Mach e $Re$) e umidade `enhanced` ($x_m < 0{,}95$, região de Wilson) mantendo retrocompatibilidade com `baumann`.
+    - `stage1d.ts`, `solver.ts`, `solve/route.ts` e `turbine.ts`: integração completa das novas correlações e exposição de `Re`, `f_Re` e modo de umidade.
+  - **Calibração, Garantia e Validação Industrial (Fase 6 + TM 35000A)**:
+    - `calibration.test.ts`: aferição unitária ref. Tabela 3.2 (Kostyuk et al.), regressão IAPWS-IF97 (R1/R2/R4), presets reais por grandeza e validação ativa dos **14 pontos TPC (`LP-1` a `LP-14`) da TM 35000A** (consistência entálpica, aderência `NozzleGoverningSolver`, monotonicidade de `T_escape` e margem de alarme/trip em `LP-14`), mantendo `it.skip` explícito para `PC1`/`PC4` da CTE25-34F.
+    - `nozzleGoverning.ts`: `downstreamLoadEfficiencyFactor` parametrizável (`downstream_low_load_knee`, `downstream_low_load_min_factor`, `downstream_low_load_exponent` e `reg_min_factor`) e recalibração de `TM35000A_NOZZLE_CFG` (`LP-1..LP-10`/`LP-12` em ±1,3% e ±3,0 °C, `LP-7` +2,9%/0,0 °C, `LP-13`/`LP-14` em +119/+108 kW e -12,3/-11,3 °C).
+    - `scripts/calibration-report.ts`: relatório CLI via `npm run calibrate` (**14/14 LP + 3/3 presets OK**).
+  - **Complemento Mecânico, Dinâmica e Fabricação (Fase 7)**:
+    - `stage1d.ts` / `solver.ts`: override opcional de altura fixa `h` (`fixed_blade_heights_m`, `heightMode`).
+    - `rotorDynamics.ts`: folgas térmicas (frio vs. quente) e 1ª velocidade crítica lateral/torcional do rotor.
+    - `exportCad.ts`: exportação CSV/DXF R12 de perfis.
+    - `src/lib/exportProject.ts`: BOM preliminar e suporte à impressão limpa.
   - **Catálogos de Perfis e Fixações**:
-    - `fixations.ts`: catálogo tipado `FIXATIONS_TB` (22 tamanhos `16..140`) e `getFixationTB`.
-    - `fixationsHG.ts`: catálogo tipado `FIXATIONS_HG` (`HG-16` e `HG-20`) e `getFixationHG`.
-    - `fixationsTB25.ts`, `fixationsTB32.ts` e `fixationsTB40.ts`: catálogos detalhados dos pés em pinheiro de 2 dentes `TB25` (`25 h6`), `TB32` (`32 h6`) e `TB40` (`40 h6`) + verificações `evaluateTB25RootDetails`/`evaluateTB32RootDetails`/`evaluateTB40RootDetails` em `mechanics.ts` e opções `32A115 / TB-25`, `36A115 / TB-32` e `50A127 / TB-40` em `GeometryEditor.tsx`.
-    - `profiles20R60.ts`: catálogo tipado `PROFILES_20R60` (12 tamanhos `16..100`) e `getProfile20R60`.
-    - `profiles20A115.ts`, `profiles25A115.ts`, `profiles32A115.ts`, `profiles36A115.ts` e `profiles50A127.ts`: perfis `20A115/78° - AH`, `25A115/78°R`, `32A115`, `36A115/82° A.H.` (fechamento `R16`) e `50A127` (20 pontos, fechamento `R18`).
-    - `fixationsST20_2.ts`: pé garfo/cavalete `ST20,2` (`20,2 × 31,5 mm`, rasgo escalonado) migrado ao SQLite com combinação `20A115 / ST20,2`.
-  - **Mecânica Avançada e Materiais**:
-    - `materials.ts`: catálogo de materiais (`X20CrMo13`, `X22CrMoV12-1`, `GENERIC_STEEL`), interpolação por temperatura e semáforo de fator de segurança (`ok | warning | fail`).
-    - `sectionProperties.ts`: integração geométrica pelo Teorema de Green (`I_min`, `I_max`, `W_min`, `W_max` com arco `R16` discretizado) e tensão combinada na raiz (`computeCombinedRootStressMPa`).
-    - `mechanics.ts`: `resolveStageCatalog`, `evaluateBladeRootStressFromCatalog`, `computeStageAeroForces` ($R_u$, $R_a$), `computeNetAxialThrust`, `computeShaftTorsion`, `evaluateHG20RootDetails` e `evaluateTBRootDetails`.
+    - `fixations.ts` (`FIXATIONS_TB`, 22 tamanhos `16..140`), `fixationsHG.ts` (`HG-16`, `HG-20`), `fixationsTB25.ts`, `fixationsTB32.ts`, `fixationsTB40.ts`, `fixationsST20_2.ts`, `profiles20R60.ts`, `profiles20A115.ts`, `profiles25A115.ts`, `profiles32A115.ts`, `profiles36A115.ts` e `profiles50A127.ts`.
 - **Route Handlers da API Next.js (`src/app/api/`)**:
-  - 10 rotas ativas (`/api/health`, `/api/v1/presets`, `/api/v1/presets/[filename]`, `/api/v1/steam/saturation-dome`, `/api/v1/turbine/solve` com `bladeStress`, `/api/v1/curtis/solve`, `/api/v1/offdesign/stodola`, `/api/v1/offdesign/stages`, `/api/v1/offdesign/nozzle-governing`, `/api/v1/valves/size`).
-- **Interface CAE (`src/components/turbimax/`)**:
-  - `Dashboard.tsx`: bancada CAE com Inspector lateral, KPIs alinhados, 5 abas (planilha de estágios com `Ref.`, `Dc`, `Dm`, `Hd`), card **Tensão na Raiz (Catálogo)** e gráfico **Seção do Perfil (SVG)** com fechamento dinâmico (`R16`/`R18`).
-  - `GeometryEditor.tsx`: numeração sequencial global (`E1..En`), seletor segmentado `Ø médio | Ø colar` por seção (`DiameterRefMode`), seletor único `<optgroup>` na mesma linha (`Fixação TB`, `Perfil 20R60`, `Perfis Série A / HG` e `Perfis Série A / TB`) e campo `Larg. axial raiz (mm)` condicional com placeholder dinâmico (`16`/`20`/`25`/`32`/`40`).
-  - `MollierChart.tsx`: `<clipPath>`, linha isentrópica (`s = const`) e legenda inferior completa.
-  - `OffDesignChart.tsx`, `NozzleGoverningChart.tsx` (Vazão por Válvula `t/h` + Ponto Inspecionado) e `ValveSizingPanel.tsx` (duplo painel automático **AP + BP** quando há extração regulada).
-  - `RevampComparator.tsx`: comparativo Nominal vs. Repotenciamento incluindo `BladeStressComparisonTable` (`σ raiz` e `σ HG-20`).
-  - `AirfoilCrossSection.tsx`, `TB25RootSketch.tsx`, `TB32RootSketch.tsx`, `TB40RootSketch.tsx`, `HG16RootSketch.tsx`, `HG20RootSketch.tsx` e `ST20_2RootSketch.tsx`: seção fechada do aerofólio em SVG (arco dinâmico `R16`/`R18`) e croquis paramétricos simétricos dos pés `TB25`, `TB32`, `TB40`, `HG-16`, `HG-20` e `ST20,2` exibidos lado a lado no `Dashboard.tsx`.
+  - Rotas ativas: `/api/health`, `/api/v1/presets`, `/api/v1/presets/[filename]`, `/api/v1/steam/saturation-dome`, `/api/v1/turbine/solve`, `/api/v1/turbine/preliminary`, `/api/v1/curtis/solve`, `/api/v1/offdesign/stodola`, `/api/v1/offdesign/stages`, `/api/v1/offdesign/nozzle-governing`, `/api/v1/valves/size`, `/api/v1/catalog` (com `component_type`) e `/api/v1/projects`.
+- **Interface CAE (`src/components/turbimax/` e `src/components/steamsize/`)**:
+  - Interface restaurada em **React + Tailwind** (sem dependência de `@weg-react-ui`), com barra lateral **SteamSize** (busca, ícones, recolhimento e 7 ações originais).
+  - `Dashboard.tsx`: Inspector lateral, KPIs, planilha de estágios (`Ref.`, `Dc`, `Dm`, `Hd`), tabela **Equilíbrio Radial**, card **Perdas em Cascata**, card **Tensão na Raiz (Catálogo)** (com badge `dataSource`), card **Dinâmica do Rotor & Inércia**, impressão limpa e modais **Gerar Pré-Projeto** / **Abrir Projeto**.
+  - `GeometryEditor.tsx`: numeração global (`E1..En`), `Ø médio | Ø colar`, seletor `<optgroup>`, bloco **Cascata (opcional)** com seletor de **Perfil de Estator / Reversor**, `Larg. axial raiz (mm)` e override de altura fixa `h`.
+  - `CatalogManagerModal.tsx` e `FieldHelp.tsx`: cadastro separado **Rotor - Perfil** e **Estator - Perfil** (`component_type` no SQLite), ajuda visual `?` e exportação CSV/DXF R12.
+  - `MollierChart.tsx`, `OffDesignChart.tsx`, `NozzleGoverningChart.tsx`, `ValveSizingPanel.tsx`, `MechanicalSummaryBar.tsx`, `CampbellChart.tsx`, `RevampComparator.tsx`, `AirfoilCrossSection.tsx` e croquis paramétricos (`TB25`, `TB32`, `TB40`, `HG-16`, `HG-20`, `ST20,2`).
 
 ---
 
 ## 2. Andamento Atual
 
-- [x] Recriação full-stack unificada Next.js 16 + Node.js + React 19 (sem separação frontend/backend).
-- [x] Núcleo termodinâmico IAPWS-IF97 e solvers 0D/1D/Curtis/Off-Design/Válvulas em `src/lib/turbine/`.
-- [x] 10 Route Handlers em `src/app/api/` e presets reais (`modelo_1.tmx.json`, `modelo_2.tmx.json`).
-- [x] Paridade visual completa (Mollier com legenda/isentrópica, Off-Design sincronizado, Nozzle Governing V1–V4, Válvulas AP + BP, destaque de alertas).
-- [x] Catálogos `TB`, `20R60`, `25A115` e `HG-20` integrados ao `GeometryEditor`, API e `Dashboard` (card de tensão na raiz + seção SVG fechada `R16` + comparativo no `RevampComparator`).
-- [x] Módulos de materiais (`materials.ts`), propriedades de seção (`sectionProperties.ts`) e verificações mecânicas avançadas (`mechanics.ts`) integrados ao `/api/v1/turbine/solve`, card **Tensão na Raiz (Catálogo)** e barra `MechanicalSummaryBar.tsx` (Empuxo Axial Líquido + Torção do Eixo) no `Dashboard.tsx`.
-- [x] Seletores separados **Material da palheta** (`BLADE_MATERIALS`) e **Material do eixo / rotor** (`ROTOR_MATERIALS`: `28CrMoNiV4-9`, `30CrMoNiV5-11`, `21CrMoV5-7`, `26NiCrMoV14-5`) no Inspector do `Dashboard.tsx` e rotas de exemplo herdadas (`products`, `todos`, `simple-form`) removidas junto com seus links na `Sidebar.tsx`.
-- [x] Módulo de análise modal básica e Diagrama de Campbell (`src/lib/turbine/campbell.ts`) + componente SVG `src/components/turbimax/charts/CampbellChart.tsx` integrado ao `Dashboard.tsx` logo abaixo de `AirfoilCrossSection`.
-- [x] Banco local SQLite (`data/SteamSizedb.db`) com Drizzle ORM + `better-sqlite3` (tabelas `dt_airfoils`, `dt_blade_roots`, `dt_blade_combos`, `dt_materials` e `projects`), APIs REST `/api/v1/catalog` e `/api/v1/projects` (modal **Abrir** em tabela com seleção, duplo clique e confirmação de exclusão; **Salvar** e **Novo** no menu lateral), `catalogRegistry.ts` e modal `+ Perfil / Pé` (`CatalogManagerModal.tsx` + `FieldHelp.tsx` com 6 mini SVGs) no padrão WEG Design System Light/Dark.
-- [x] **Pré-Projeto Automático (Fase 1)**: `preliminaryDesign.ts` (arquiteturas `action`, `reaction`, `curtis_action`, limites de tensão centrífuga $\sigma_{\text{cf}} = k\rho\omega^2 r_m l_2$ e sugestão automática de válvulas AP/BP), endpoint `POST /api/v1/turbine/preliminary` e modal **Gerar Pré-Projeto** no `Dashboard.tsx`.
-- [x] Suíte de testes automatizados (`npm test` — **19/19 passed**) e validação de tipos (`npx tsc --noEmit` — **0 erros**).
-- [x] Repositório publicado no GitHub (`https://github.com/edsontomaz/Turbimax-v4.git`, branch `main`).
+- [x] Recriação full-stack unificada Next.js 16 + Node.js + React 19 e interface React + Tailwind sem dependência WEG.
+- [x] Banco local SQLite (`data/SteamSizedb.db`) com `better-sqlite3` 13.2.0 + Drizzle ORM (`dt_airfoils` com `component_type`, `dt_blade_roots`, `dt_blade_combos`, `dt_materials`, `projects`).
+- [x] Catálogos `TB`, `20R60`, `20A115`, `25A115`, `32A115`, `36A115`, `50A127`, `HG-16`, `HG-20`, `ST20,2` e `Estator - Perfil`.
+- [x] **Fase 1 — Pré-Projeto Automático**: `preliminaryDesign.ts`, endpoint e modal.
+- [x] **Fase 2 — Acoplamento Aerodinâmico Real**: `StageCascadeIn`, decomposição de perdas e `radialEquilibrium.ts`.
+- [x] **Fase 3 — Integridade Mecânica Avançada**: `creep.ts`, `fatigue.ts`, curvas LMP e `drumSteps`.
+- [x] **Fase 4 — Perdas de Fronteira, Vazamentos e Válvulas**: `exhaustLoss.ts`, `glandSeals.ts` e `weighted_dp_rel`.
+- [x] **Fase 5 — Correlações Aerodinâmicas e Cascata**: `reynoldsLossFactor`, `computeCascadeProfileAndSecondaryLoss`, umidade `enhanced` e card **Perdas em Cascata**.
+- [x] **Fase 6 — Calibração, Garantia e Validação Industrial**: `calibration.test.ts`, metadados em `materials.ts` (`buildCertifiedMaterialSpec`), badge no `Dashboard.tsx` e `npm run calibrate`.
+- [x] **Validação de Campo TM 35000A (`LP-1` a `LP-14`) + Ajuste Fino de Baixa Carga**: `downstreamLoadEfficiencyFactor` em `nozzleGoverning.ts` e recalibração de `TM35000A_NOZZLE_CFG` (`LP-1..LP-10`/`LP-12` em ±1,3% e ±3,0 °C, `LP-7` +2,9%/0,0 °C, `LP-13`/`LP-14` em +119/+108 kW e -12,3/-11,3 °C).
+- [x] **Fase 7 — Complemento Mecânico, Dinâmica e Fabricação**: altura fixa `h`, `ShroudSpec`, `computeRotorInertia` ($GD^2 = 4J$), `rotorDynamics.ts`, `exportCad.ts` (CSV/DXF R12), BOM preliminar e impressão.
+- [x] Suíte de testes (`npm test` — **33 passed, 1 skipped, 0 failed**), `npm run calibrate` (**14/14 LP + 3/3 presets OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 
-## 3. Pendências
+## 3. Pendências e Próximos Passos
 
-- [x] Criar `profiles20A115.ts` e plugá-lo em `index.ts`, `catalogRegistry.ts`, `mechanics.ts`, `sectionProperties.ts`, `AirfoilCrossSection.tsx` e `src/db/seed.ts`.
-- [ ] Fazer commit e push da última limpeza (`Dashboard.tsx`, `Sidebar.tsx`, remoção das rotas de exemplo) para `origin/main`.
+### Imediato (Git & Higiene)
+- [ ] Conferir se `data/SteamSizedb.db` está no `.gitignore` e fazer commit/push das alterações consolidadas no `main` local para o remoto.
+
+### Dados Externos (Contínuo)
+- [ ] Preencher e destravar o `it.skip` dos pontos `PC1`/`PC4` da **CTE25-34F** em `calibration.test.ts` quando a folha de dados for fornecida.
+- [ ] Completar `StageCascadeIn` (`b`, `Z`, `O`, `Δ_kr`, `β_1sk`) nos presets reais conforme os desenhos de fabricação forem extraídos.
+- [ ] Substituir as curvas típicas de `materials.ts` via `buildCertifiedMaterialSpec` quando os certificados/normas estiverem disponíveis.
+
+### Evoluções Opcionais de Produto / Infraestrutura
+- [ ] Expandir `exportCad.ts` para DXF de cascata montada (passo `t` e ângulo de *stagger*).
+- [ ] Migração de `data/SteamSizedb.db` (SQLite) para PostgreSQL (`pgSchema("dt_")`).

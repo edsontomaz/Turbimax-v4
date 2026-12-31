@@ -10,8 +10,14 @@ export interface CatalogAirfoil {
   code: string;
   fullDesignation: string;
   kind: "airfoil_coords" | "parametric";
+  componentType?: "rotor" | "reversor";
   areaMm2: number | null;
   weightKgPerM: number | null;
+  axialChordMm?: number | null;
+  throatMm?: number | null;
+  trailingEdgeMm?: number | null;
+  inletAngleDeg?: number | null;
+  outletAngleDeg?: number | null;
   points: ProfilePoint[] | null;
   arcs: ProfileArc[] | null;
   extraSpecs: Record<string, unknown> | null;

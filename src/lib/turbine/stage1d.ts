@@ -166,12 +166,16 @@ export interface StageInput {
   n_teeth_diaphragm?: number;
   /** Parâmetros opcionais de cascata real (Fase 2) */
   cascade?: StageCascadeIn | null;
+  /** Override opcional de altura fixa da palheta l2 [m] (Fase 7.1 — modo verificação/repotenciamento) */
+  fixed_blade_height_m?: number | null;
 }
 
 export interface StageOutput {
   d_mean_m: number;
   d_collar_m: number;
   diameter_mode: DiameterRefMode;
+  heightMode?: "auto" | "fixed";
+  c2z_m_s?: number;
   reaction: number;
   u: number;
   u_over_c0: number;
@@ -303,9 +307,24 @@ export class Stage1DSolver {
     const F1 = (inp.mass_flow * state_1.v) / (mu1 * Math.max(c1 * Math.sin(alpha1), 1e-4));
     const l1 = F1 / (Math.PI * inp.d_mean * e_partial);
 
+    const hasFixedHeight =
+      inp.fixed_blade_height_m != null &&
+      Number.isFinite(inp.fixed_blade_height_m) &&
+      inp.fixed_blade_height_m > 0;
     const F2 =
       (inp.mass_flow * state_2_blade.v) / (mu2 * Math.max(w2 * Math.sin(beta2), 1e-4));
-    const l2 = F2 / (Math.PI * inp.d_mean * e_partial);
+    const l2 = hasFixedHeight
+      ? (inp.fixed_blade_height_m as number)
+      : F2 / (Math.PI * inp.d_mean * e_partial);
+    const heightMode: "auto" | "fixed" = hasFixedHeight ? "fixed" : "auto";
+    const c2z_eff = hasFixedHeight
+      ? (inp.mass_flow * state_2_blade.v) /
+        Math.max(Math.PI * inp.d_mean * l2 * e_partial * mu2, 1e-6)
+      : w2a;
+    const c2_eff = hasFixedHeight ? Math.hypot(c2u, c2z_eff) : c2;
+    const alpha2_deg_eff = hasFixedHeight
+      ? (Math.atan2(c2z_eff, c2u) * 180.0) / Math.PI
+      : alpha2_deg;
 
     // 9. Perdas adicionais internas
     const zeta_tip = StageLosses.tip_leakage_loss(
@@ -401,6 +420,8 @@ export class Stage1DSolver {
       d_mean_m: inp.d_mean,
       d_collar_m: inp.d_mean - l2,
       diameter_mode: "mean",
+      heightMode,
+      c2z_m_s: c2z_eff,
       reaction,
       u,
       u_over_c0: u / c_f,
@@ -411,8 +432,8 @@ export class Stage1DSolver {
       w1,
       beta1_deg,
       w2,
-      c2,
-      alpha2_deg,
+      c2: c2_eff,
+      alpha2_deg: alpha2_deg_eff,
       l1_mm: l1 * 1000.0,
       l2_mm: l2 * 1000.0,
       euler_work_j_kg: L_u,

@@ -1,0 +1,795 @@
+⚠ Slow filesystem detected. The benchmark took 239ms. If D:\VsCode\Turbimax-v4\.next/dev is a network drive, consider moving it to a local folder.
+See more: https://nextjs.org/docs/app/guides/local-development
+⨯ ./src/app/globals.css
+Error evaluating Node.js code
+Error: Cannot find module '@weg-react-ui/config/css/postcss.config'
+    [at D:\VsCode\Turbimax-v4\.next\dev\build\chunks\[root-of-the-server]__0d-m0h0._.js:28:15]
+    [at module evaluation (D:\VsCode\Turbimax-v4\.next\dev\build\chunks\[root-of-the-server]__0d-m0h0._.js:31:3)]
+    [at exec (turbopack:///[turbopack]/shared/runtime/hmr-runtime.ts:650:21)]
+    [at runModuleExecutionHooksFn (turbopack:///[turbopack]/nodejs/runtime/dev-base.ts:69:5)]
+    [at instantiateModuleShared (turbopack:///[turbopack]/shared/runtime/hmr-runtime.ts:648:5)]
+    [at instantiateModule (turbopack:///[turbopack]/nodejs/runtime/dev-base.ts:73:21)]
+    [at getOrInstantiateModuleFromParent (turbopack:///[turbopack]/nodejs/runtime/dev-base.ts:143:21)]
+    [at Context.esmImport (turbopack:///[turbopack]/shared/runtime/runtime-utils.ts:398:18)]
+    [at Module.readEnvVars (turbopack:///[turbopack-node]/transforms/postcss.ts:12:1)]
+    [at <anonymous> (turbopack:///[turbopack]/shared/runtime/hmr-runtime.ts:650:21)]
+
+Import trace:
+  Client Component Browser:
+    ./src/app/globals.css [Client Component Browser]
+    ./src/app/layout.tsx [Server Component]
+
+
+
+./src/app/not-found.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/buttons'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@weg-react-ui/buttons"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m5 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m6 |[0m [36mimport[0m { [33mImage[0m } [36mfrom[0m [32m"@weg-react-ui/media"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/app/not-found.tsx [Client Component Browser]
+    ./src/app/not-found.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/not-found.tsx [Client Component SSR]
+    ./src/app/not-found.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/Error.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/buttons'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@weg-react-ui/buttons"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mRefreshCwIcon[0m, [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m5 |[0m [36mimport[0m { [33mBox[0m, [33mContainer[0m, [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m6 |[0m [36mimport[0m { [33mAccordion[0m } [36mfrom[0m [32m"@weg-react-ui/panel"[0m;
+
+
+
+Import traces:
+  #1 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #2 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Server Component]
+
+  #3 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #4 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./postcss.config.mjs:1:1
+Module not found: Can't resolve '@weg-react-ui/config/css/postcss.config'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m [33mConfig[0m [36mfrom[0m [32m"@weg-react-ui/config/css/postcss.config"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mexport[0m [36mdefault[0m [33mConfig[0m;
+  [90m3 |[0m
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/ApplicationThemeConfig.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/core'
+  [90m1 |[0m [32m"use server"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [36mtype[0m [33mTheme[0m, [33mThemeProvider[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [36mtype[0m [33mPropsWithChildren[0m } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m
+  [90m6 |[0m [36mexport[0m [36mdefault[0m [36masync[0m [36mfunction[0m [33mApplicationThemeConfig[0m({ theme, children }: [33mPropsWithChildren[0m...
+
+
+
+Import trace:
+  Server Component:
+    ./src/app/ApplicationThemeConfig.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/layout.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/core'
+  [90m1 |[0m [36mimport[0m [32m"./globals.css"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mGlobalConfigurationProvider[0m, [33mResponsiveProvider[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mTheme[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m5 |[0m [36mimport[0m [36mtype[0m { [33mMetadata[0m } [36mfrom[0m [32m"next"[0m;
+  [90m6 |[0m [36mimport[0m { cookies } [36mfrom[0m [32m"next/headers"[0m;
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/ActionChangeTheme.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/core'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mTheme[0m, useTheme } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mMonitorIcon[0m, [33mMoonIcon[0m, [33mSunIcon[0m, [33mSunMoonIcon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m5 |[0m [36mimport[0m { [33mTopbar[0m } [36mfrom[0m [32m"@weg-react-ui/navigation"[0m;
+  [90m6 |[0m [36mimport[0m { [33mMenu[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component Browser]
+    ./src/components/application/navbar/Topbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component SSR]
+    ./src/components/application/navbar/Topbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/not-found.tsx:4:1
+Module not found: Can't resolve '@weg-react-ui/icons'
+  [90m2 |[0m
+  [90m3 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@weg-react-ui/buttons"[0m;
+[31m[1m>[0m [90m4 |[0m [36mimport[0m { [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m6 |[0m [36mimport[0m { [33mImage[0m } [36mfrom[0m [32m"@weg-react-ui/media"[0m;
+  [90m7 |[0m [36mimport[0m { [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/app/not-found.tsx [Client Component Browser]
+    ./src/app/not-found.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/not-found.tsx [Client Component SSR]
+    ./src/app/not-found.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/Error.tsx:4:1
+Module not found: Can't resolve '@weg-react-ui/icons'
+  [90m2 |[0m
+  [90m3 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@weg-react-ui/buttons"[0m;
+[31m[1m>[0m [90m4 |[0m [36mimport[0m { [33mRefreshCwIcon[0m, [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { [33mBox[0m, [33mContainer[0m, [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m6 |[0m [36mimport[0m { [33mAccordion[0m } [36mfrom[0m [32m"@weg-react-ui/panel"[0m;
+  [90m7 |[0m [36mimport[0m { [33mText[0m, [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+
+
+
+Import traces:
+  #1 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #2 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Server Component]
+
+  #3 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #4 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/ActionChangeTheme.tsx:4:1
+Module not found: Can't resolve '@weg-react-ui/icons'
+  [90m2 |[0m
+  [90m3 |[0m [36mimport[0m { [33mTheme[0m, useTheme } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+[31m[1m>[0m [90m4 |[0m [36mimport[0m { [33mMonitorIcon[0m, [33mMoonIcon[0m, [33mSunIcon[0m, [33mSunMoonIcon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { [33mTopbar[0m } [36mfrom[0m [32m"@weg-react-ui/navigation"[0m;
+  [90m6 |[0m [36mimport[0m { [33mMenu[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m7 |[0m [36mimport[0m { useEffect, useState } [36mfrom[0m [32m"react"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component Browser]
+    ./src/components/application/navbar/Topbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component SSR]
+    ./src/components/application/navbar/Topbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/Sidebar.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/icons'
+  [90m 1 |[0m [32m"use client"[0m;
+  [90m 2 |[0m
+[31m[1m>[0m [90m 3 |[0m [36mimport[0m {
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 4 |[0m     [33mClipboardPenIcon[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 5 |[0m     [33mListCheckIcon[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 6 |[0m     [33mListIndentIncreaseIcon[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 7 |[0m     [33mPlusCircleIcon[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 8 |[0m     [33mShoppingBagIcon[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 9 |[0m     } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m10 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m11 |[0m [36mimport[0m {
+  [90m12 |[0m     [33mSidebar[0m [36mas[0m [33mWEGSidebar[0m,
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/Sidebar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/Sidebar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/Topbar.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/icons'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mHelpCircleIcon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mTopbar[0m [36mas[0m [33mWEGTopbar[0m } [36mfrom[0m [32m"@weg-react-ui/navigation"[0m;
+  [90m5 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+  [90m6 |[0m [36mimport[0m { [33mActionChangeTheme[0m } [36mfrom[0m [32m"./ActionChangeTheme"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/Topbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/Topbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/not-found.tsx:5:1
+Module not found: Can't resolve '@weg-react-ui/layout'
+  [90m3 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@weg-react-ui/buttons"[0m;
+  [90m4 |[0m [36mimport[0m { [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mImage[0m } [36mfrom[0m [32m"@weg-react-ui/media"[0m;
+  [90m7 |[0m [36mimport[0m { [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+  [90m8 |[0m [36mimport[0m [33mNextImage[0m [36mfrom[0m [32m"next/image"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/app/not-found.tsx [Client Component Browser]
+    ./src/app/not-found.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/not-found.tsx [Client Component SSR]
+    ./src/app/not-found.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/Error.tsx:5:1
+Module not found: Can't resolve '@weg-react-ui/layout'
+  [90m3 |[0m [36mimport[0m { [33mButton[0m } [36mfrom[0m [32m"@weg-react-ui/buttons"[0m;
+  [90m4 |[0m [36mimport[0m { [33mRefreshCwIcon[0m, [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mBox[0m, [33mContainer[0m, [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mAccordion[0m } [36mfrom[0m [32m"@weg-react-ui/panel"[0m;
+  [90m7 |[0m [36mimport[0m { [33mText[0m, [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+  [90m8 |[0m [36mimport[0m [33mImage[0m [36mfrom[0m [32m"next/image"[0m;
+
+
+
+Import traces:
+  #1 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #2 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Server Component]
+
+  #3 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #4 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/Sidebar.tsx:10:1
+Module not found: Can't resolve '@weg-react-ui/layout'
+  [90m 8 |[0m     [33mShoppingBagIcon[0m,
+  [90m 9 |[0m     } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+[31m[1m>[0m [90m10 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m11 |[0m [36mimport[0m {
+  [90m12 |[0m     [33mSidebar[0m [36mas[0m [33mWEGSidebar[0m,
+  [90m13 |[0m     [33mSidebarMainContent[0m,
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/Sidebar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/Sidebar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/not-found.tsx:6:1
+Module not found: Can't resolve '@weg-react-ui/media'
+  [90m4 |[0m [36mimport[0m { [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m5 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mImage[0m } [36mfrom[0m [32m"@weg-react-ui/media"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+  [90m8 |[0m [36mimport[0m [33mNextImage[0m [36mfrom[0m [32m"next/image"[0m;
+  [90m9 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/app/not-found.tsx [Client Component Browser]
+    ./src/app/not-found.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/not-found.tsx [Client Component SSR]
+    ./src/app/not-found.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/ActionChangeTheme.tsx:5:1
+Module not found: Can't resolve '@weg-react-ui/navigation'
+  [90m3 |[0m [36mimport[0m { [33mTheme[0m, useTheme } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m4 |[0m [36mimport[0m { [33mMonitorIcon[0m, [33mMoonIcon[0m, [33mSunIcon[0m, [33mSunMoonIcon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { [33mTopbar[0m } [36mfrom[0m [32m"@weg-react-ui/navigation"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m [36mimport[0m { [33mMenu[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m7 |[0m [36mimport[0m { useEffect, useState } [36mfrom[0m [32m"react"[0m;
+  [90m8 |[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component Browser]
+    ./src/components/application/navbar/Topbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component SSR]
+    ./src/components/application/navbar/Topbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/Sidebar.tsx:11:1
+Module not found: Can't resolve '@weg-react-ui/navigation'
+  [90m 9 |[0m     } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m10 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+[31m[1m>[0m [90m11 |[0m [36mimport[0m {
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m12 |[0m     [33mSidebar[0m [36mas[0m [33mWEGSidebar[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m13 |[0m     [33mSidebarMainContent[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m14 |[0m     [33mSidebarMenuItemObject[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m15 |[0m     [33mSidebarProvider[0m,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m16 |[0m } [36mfrom[0m [32m"@weg-react-ui/navigation"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m17 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+  [90m18 |[0m [36mimport[0m { [33mFC[0m, [33mPropsWithChildren[0m, useMemo } [36mfrom[0m [32m"react"[0m;
+  [90m19 |[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/Sidebar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/Sidebar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/Topbar.tsx:4:1
+Module not found: Can't resolve '@weg-react-ui/navigation'
+  [90m2 |[0m
+  [90m3 |[0m [36mimport[0m { [33mHelpCircleIcon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+[31m[1m>[0m [90m4 |[0m [36mimport[0m { [33mTopbar[0m [36mas[0m [33mWEGTopbar[0m } [36mfrom[0m [32m"@weg-react-ui/navigation"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+  [90m6 |[0m [36mimport[0m { [33mActionChangeTheme[0m } [36mfrom[0m [32m"./ActionChangeTheme"[0m;
+  [90m7 |[0m [36mexport[0m [36mconst[0m [33mTopbar[0m = () => {
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/Topbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/Topbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/(content)/loading.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mPageLoader[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m
+  [90m5 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mLoading[0m() {
+  [90m6 |[0m     [36mreturn[0m <[33mPageLoader[0m />;
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(content)/loading.tsx [Client Component Browser]
+    ./src/app/(content)/loading.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(content)/loading.tsx [Client Component SSR]
+    ./src/app/(content)/loading.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/loading.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mPageLoader[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m
+  [90m5 |[0m [36mexport[0m [36mdefault[0m [36mfunction[0m [33mLoading[0m() {
+  [90m6 |[0m     [36mreturn[0m <[33mPageLoader[0m />;
+
+
+
+Import trace:
+  Server Component:
+    ./src/app/loading.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/DialogBootstrap.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { useDialog } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m [36mtype[0m { [33mFC[0m, [33mPropsWithChildren[0m } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { useEffect } [36mfrom[0m [32m"react"[0m;
+  [90m6 |[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/DialogBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/ToastBootstrap.tsx:1:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { [33mToastContainer[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m
+  [90m3 |[0m [36mexport[0m [36mconst[0m [33mToastBootstrap[0m = () => {
+  [90m4 |[0m     [36mreturn[0m (
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/ToastBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/navbar/ActionChangeTheme.tsx:6:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m4 |[0m [36mimport[0m { [33mMonitorIcon[0m, [33mMoonIcon[0m, [33mSunIcon[0m, [33mSunMoonIcon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m5 |[0m [36mimport[0m { [33mTopbar[0m } [36mfrom[0m [32m"@weg-react-ui/navigation"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mMenu[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { useEffect, useState } [36mfrom[0m [32m"react"[0m;
+  [90m8 |[0m
+  [90m9 |[0m [36mexport[0m [36mconst[0m [33mActionChangeTheme[0m = () => {
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component Browser]
+    ./src/components/application/navbar/Topbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Client Component Browser]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/components/application/navbar/ActionChangeTheme.tsx [Client Component SSR]
+    ./src/components/application/navbar/Topbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Client Component SSR]
+    ./src/components/application/navbar/Navbar.tsx [Server Component]
+    ./src/app/(content)/layout.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/Error.tsx:6:1
+Module not found: Can't resolve '@weg-react-ui/panel'
+  [90m4 |[0m [36mimport[0m { [33mRefreshCwIcon[0m, [33mUndo2Icon[0m } [36mfrom[0m [32m"@weg-react-ui/icons"[0m;
+  [90m5 |[0m [36mimport[0m { [33mBox[0m, [33mContainer[0m, [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+[31m[1m>[0m [90m6 |[0m [36mimport[0m { [33mAccordion[0m } [36mfrom[0m [32m"@weg-react-ui/panel"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m7 |[0m [36mimport[0m { [33mText[0m, [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+  [90m8 |[0m [36mimport[0m [33mImage[0m [36mfrom[0m [32m"next/image"[0m;
+  [90m9 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+
+
+
+Import traces:
+  #1 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #2 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Server Component]
+
+  #3 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #4 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/not-found.tsx:7:1
+Module not found: Can't resolve '@weg-react-ui/typography'
+  [90m 5 |[0m [36mimport[0m { [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m 6 |[0m [36mimport[0m { [33mImage[0m } [36mfrom[0m [32m"@weg-react-ui/media"[0m;
+[31m[1m>[0m [90m 7 |[0m [36mimport[0m { [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 8 |[0m [36mimport[0m [33mNextImage[0m [36mfrom[0m [32m"next/image"[0m;
+  [90m 9 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+  [90m10 |[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./src/app/not-found.tsx [Client Component Browser]
+    ./src/app/not-found.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/not-found.tsx [Client Component SSR]
+    ./src/app/not-found.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/components/application/Error.tsx:7:1
+Module not found: Can't resolve '@weg-react-ui/typography'
+  [90m 5 |[0m [36mimport[0m { [33mBox[0m, [33mContainer[0m, [33mFlex[0m } [36mfrom[0m [32m"@weg-react-ui/layout"[0m;
+  [90m 6 |[0m [36mimport[0m { [33mAccordion[0m } [36mfrom[0m [32m"@weg-react-ui/panel"[0m;
+[31m[1m>[0m [90m 7 |[0m [36mimport[0m { [33mText[0m, [33mTitle[0m } [36mfrom[0m [32m"@weg-react-ui/typography"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 8 |[0m [36mimport[0m [33mImage[0m [36mfrom[0m [32m"next/image"[0m;
+  [90m 9 |[0m [36mimport[0m { useRouter } [36mfrom[0m [32m"next/navigation"[0m;
+  [90m10 |[0m [36mimport[0m { useEffect } [36mfrom[0m [32m"react"[0m;
+
+
+
+Import traces:
+  #1 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Client Component Browser]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #2 [Client Component Browser]:
+    ./src/components/application/Error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Client Component Browser]
+    ./src/app/global-error.tsx [Server Component]
+
+  #3 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Client Component SSR]
+    ./src/app/(content)/error.tsx [Server Component]
+
+  #4 [Client Component SSR]:
+    ./src/components/application/Error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Client Component SSR]
+    ./src/app/global-error.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⚠ ./postcss.config.mjs:1:1
+Module not found: Can't resolve '@weg-react-ui/config/css/postcss.config'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m [33mConfig[0m [36mfrom[0m [32m"@weg-react-ui/config/css/postcss.config"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mexport[0m [36mdefault[0m [33mConfig[0m;
+  [90m3 |[0m
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⚠ ./postcss.config.mjs:1:1
+Module not found: Can't resolve '@weg-react-ui/config/css/postcss.config'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m [33mConfig[0m [36mfrom[0m [32m"@weg-react-ui/config/css/postcss.config"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mexport[0m [36mdefault[0m [33mConfig[0m;
+  [90m3 |[0m
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⚠ ./postcss.config.mjs:1:1
+Module not found: Can't resolve '@weg-react-ui/config/css/postcss.config'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m [33mConfig[0m [36mfrom[0m [32m"@weg-react-ui/config/css/postcss.config"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mexport[0m [36mdefault[0m [33mConfig[0m;
+  [90m3 |[0m
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+

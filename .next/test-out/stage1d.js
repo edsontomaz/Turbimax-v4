@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Stage1DSolver = void 0;
 exports.resolveAnnulusFromArea = resolveAnnulusFromArea;
+exports.hasCascadeParams = hasCascadeParams;
+exports.computeCascadeDerivedParams = computeCascadeDerivedParams;
 const losses_1 = require("./losses");
 const steamProps_1 = require("./steamProps");
 /**
@@ -29,12 +31,71 @@ function resolveAnnulusFromArea(params) {
         bladeHeightM: hM,
     };
 }
+function hasCascadeParams(cascade) {
+    if (!cascade)
+        return false;
+    return ((cascade.chord_axial_mm != null && cascade.chord_axial_mm > 0) ||
+        (cascade.blade_count_nozzle != null && cascade.blade_count_nozzle > 0) ||
+        (cascade.blade_count_rotor != null && cascade.blade_count_rotor > 0) ||
+        (cascade.pitch_mm != null && cascade.pitch_mm > 0) ||
+        (cascade.throat_mm != null && cascade.throat_mm > 0) ||
+        (cascade.trailing_edge_mm != null && cascade.trailing_edge_mm > 0) ||
+        cascade.inlet_blade_angle_deg != null);
+}
+/**
+ * Calcula parâmetros adimensionais e ângulos efetivos de saída (sin α1 ≈ O1/t1, sin β2 ≈ O2/t2)
+ * a partir da geometria real da cascata.
+ */
+function computeCascadeDerivedParams(params) {
+    const { d_mean_m, blade_height_m = 0, cascade } = params;
+    const dm_mm = d_mean_m * 1000.0;
+    const l_mm = blade_height_m * 1000.0;
+    const pitch_nozzle_mm = cascade?.blade_count_nozzle && cascade.blade_count_nozzle > 0
+        ? (Math.PI * dm_mm) / cascade.blade_count_nozzle
+        : cascade?.pitch_mm && cascade.pitch_mm > 0
+            ? cascade.pitch_mm
+            : null;
+    const pitch_rotor_mm = cascade?.blade_count_rotor && cascade.blade_count_rotor > 0
+        ? (Math.PI * dm_mm) / cascade.blade_count_rotor
+        : cascade?.pitch_mm && cascade.pitch_mm > 0
+            ? cascade.pitch_mm
+            : null;
+    const throat = cascade?.throat_mm && cascade.throat_mm > 0 ? cascade.throat_mm : null;
+    const chord = cascade?.chord_axial_mm && cascade.chord_axial_mm > 0 ? cascade.chord_axial_mm : null;
+    const te = cascade?.trailing_edge_mm && cascade.trailing_edge_mm > 0 ? cascade.trailing_edge_mm : null;
+    const sinToDeg = (o, t) => {
+        if (!o || !t || o <= 0 || t <= 0)
+            return null;
+        const ratio = o / t;
+        if (ratio <= 0 || ratio >= 0.995)
+            return null;
+        return (Math.asin(ratio) * 180.0) / Math.PI;
+    };
+    const effective_alpha1_deg = sinToDeg(throat, pitch_nozzle_mm);
+    const effective_beta2_deg = sinToDeg(throat, pitch_rotor_mm);
+    const refPitch = pitch_rotor_mm ?? pitch_nozzle_mm;
+    const refZ = cascade?.blade_count_rotor ?? cascade?.blade_count_nozzle ?? null;
+    return {
+        pitch_nozzle_mm,
+        pitch_rotor_mm,
+        effective_alpha1_deg,
+        effective_beta2_deg,
+        relative_pitch: refPitch && chord ? refPitch / chord : null,
+        relative_height: l_mm > 0 && chord ? l_mm / chord : null,
+        relative_trailing_edge: te && throat ? te / throat : null,
+        pitch_root_mm: refZ && refZ > 0 && dm_mm > l_mm ? (Math.PI * (dm_mm - l_mm)) / refZ : null,
+        pitch_tip_mm: refZ && refZ > 0 ? (Math.PI * (dm_mm + l_mm)) / refZ : null,
+    };
+}
 class Stage1DSolver {
     static solve(inp) {
         const c0 = inp.c0 ?? 50.0;
         const reaction = inp.reaction ?? 0.1;
-        const alpha1_deg = inp.alpha1_deg ?? 14.0;
-        const beta2_deg = inp.beta2_deg ?? 20.0;
+        const cascadePre = hasCascadeParams(inp.cascade)
+            ? computeCascadeDerivedParams({ d_mean_m: inp.d_mean, cascade: inp.cascade })
+            : null;
+        const alpha1_deg = cascadePre?.effective_alpha1_deg ?? inp.alpha1_deg ?? 14.0;
+        const beta2_deg = cascadePre?.effective_beta2_deg ?? inp.beta2_deg ?? 20.0;
         const phi = inp.phi ?? 0.96;
         const psi = inp.psi ?? 0.92;
         const mu1 = inp.mu1 ?? 0.97;
@@ -120,8 +181,22 @@ class Stage1DSolver {
         // 8. Continuidade e geometria das palhetas
         const F1 = (inp.mass_flow * state_1.v) / (mu1 * Math.max(c1 * Math.sin(alpha1), 1e-4));
         const l1 = F1 / (Math.PI * inp.d_mean * e_partial);
+        const hasFixedHeight = inp.fixed_blade_height_m != null &&
+            Number.isFinite(inp.fixed_blade_height_m) &&
+            inp.fixed_blade_height_m > 0;
         const F2 = (inp.mass_flow * state_2_blade.v) / (mu2 * Math.max(w2 * Math.sin(beta2), 1e-4));
-        const l2 = F2 / (Math.PI * inp.d_mean * e_partial);
+        const l2 = hasFixedHeight
+            ? inp.fixed_blade_height_m
+            : F2 / (Math.PI * inp.d_mean * e_partial);
+        const heightMode = hasFixedHeight ? "fixed" : "auto";
+        const c2z_eff = hasFixedHeight
+            ? (inp.mass_flow * state_2_blade.v) /
+                Math.max(Math.PI * inp.d_mean * l2 * e_partial * mu2, 1e-6)
+            : w2a;
+        const c2_eff = hasFixedHeight ? Math.hypot(c2u, c2z_eff) : c2;
+        const alpha2_deg_eff = hasFixedHeight
+            ? (Math.atan2(c2z_eff, c2u) * 180.0) / Math.PI
+            : alpha2_deg;
         // 9. Perdas adicionais internas
         const zeta_tip = losses_1.StageLosses.tip_leakage_loss(inp.d_mean, l2, delta_tip, F1, reaction, eta_blading);
         const zeta_diaph = reaction < 0.35 && delta_diaphragm > 0.0 && d_shaft_seal > 0.0
@@ -156,19 +231,32 @@ class Stage1DSolver {
         if (mach1 > 1.0) {
             alerts.push(`Mach na saída do bocal = ${mach1.toFixed(2)} > 1.0: regime supersônico (avaliar bocal convergente-divergente).`);
         }
+        const mach2 = w2 / Math.max(state_2_blade.a, 1.0);
+        const cascade_derived = hasCascadeParams(inp.cascade)
+            ? computeCascadeDerivedParams({
+                d_mean_m: inp.d_mean,
+                blade_height_m: l2,
+                cascade: inp.cascade,
+            })
+            : undefined;
         return {
             d_mean_m: inp.d_mean,
             d_collar_m: inp.d_mean - l2,
             diameter_mode: "mean",
+            heightMode,
+            c2z_m_s: c2z_eff,
+            reaction,
             u,
             u_over_c0: u / c_f,
             c1,
             mach1,
+            mach2,
+            sound_speed_1: state_1.a,
             w1,
             beta1_deg,
             w2,
-            c2,
-            alpha2_deg,
+            c2: c2_eff,
+            alpha2_deg: alpha2_deg_eff,
             l1_mm: l1 * 1000.0,
             l2_mm: l2 * 1000.0,
             euler_work_j_kg: L_u,
@@ -178,6 +266,8 @@ class Stage1DSolver {
             outlet_state,
             P1_pa: state_1.P,
             alpha1_deg,
+            beta2_deg,
+            cascade_derived,
             alerts,
         };
     }

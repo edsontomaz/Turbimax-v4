@@ -14,7 +14,7 @@
       "delta_tip_m": [0.00075, 0.00075, 0.00075, 0.0008, 0.0008, 0.00085, 0.00085]
     }
   ],
-  "e_partial_first_stage": 0.859,
+  "e_partial_first_stage": 0.8588,
   "P_chamber_pa": 2258000,
   "deduct_piston_leakage": true,
   "power_train": {
@@ -34,6 +34,24 @@
       "radial_clearance_m": 0.00039,
       "P_high_pa": 2258000,
       "P_low_pa": 250000
+    }
+  ],
+  "gland_seals": [
+    {
+      "name": "Selagem Dianteira AP (labyrinth_ant)",
+      "d_shaft_m": 0.207,
+      "n_teeth": 40,
+      "radial_clearance_m": 0.00024,
+      "P_high_pa": 2258000,
+      "P_low_pa": 101325
+    },
+    {
+      "name": "Selagem Traseira BP (labyrinth_post)",
+      "d_shaft_m": 0.207,
+      "n_teeth": 36,
+      "radial_clearance_m": 0.00024,
+      "P_high_pa": 250000,
+      "P_low_pa": 101325
     }
   ]
 }

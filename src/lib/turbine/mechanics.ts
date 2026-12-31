@@ -4,6 +4,12 @@ import { getFixationHG, type FixationHGSpec } from "./fixationsHG";
 import { FIXATION_TB25_32A115, type FixationTB25Spec } from "./fixationsTB25";
 import { FIXATION_TB32_36A115, type FixationTB32Spec } from "./fixationsTB32";
 import { FIXATION_TB40_50A127, type FixationTB40Spec } from "./fixationsTB40";
+import {
+  evaluateSafetyFactor,
+  MATERIALS,
+  type MaterialId,
+  type SafetyEvaluation,
+} from "./materials";
 import { getProfile20R60, type Profile20R60Spec } from "./profiles20R60";
 import { PROFILE_20A115 } from "./profiles20A115";
 import { PROFILE_25A115 } from "./profiles25A115";
@@ -475,8 +481,20 @@ export interface BalancePistonInput {
   shaftDiameterM?: number;
 }
 
+export interface DrumStepInput {
+  label?: string;
+  /** Diâmetro maior [m] */
+  dOuterM: number;
+  /** Diâmetro menor [m] */
+  dInnerM: number;
+  /** Pressão na face [Pa] (sinal + se empurra no sentido do escape) */
+  pressurePa: number;
+  direction?: 1 | -1;
+}
+
 export interface AxialThrustResult {
   stagesAxialThrustN: number;
+  drumStepsThrustN?: number;
   balancePistonForceN: number;
   netThrustN: number;
   utilizationPct?: number;
@@ -485,11 +503,22 @@ export interface AxialThrustResult {
 
 export function computeNetAxialThrust(params: {
   stageAxialForcesN: number[];
+  drumSteps?: DrumStepInput[];
   balancePiston?: BalancePistonInput;
   /** Capacidade máxima do mancal axial [N] */
   bearingMaxThrustN?: number;
 }): AxialThrustResult {
   const stagesAxialThrustN = params.stageAxialForcesN.reduce((a, b) => a + b, 0);
+
+  let drumStepsThrustN = 0;
+  const hasDrumSteps = Array.isArray(params.drumSteps) && params.drumSteps.length > 0;
+  if (hasDrumSteps) {
+    for (const step of params.drumSteps!) {
+      const dir = step.direction ?? 1;
+      const areaM2 = (Math.PI / 4) * (step.dOuterM ** 2 - step.dInnerM ** 2);
+      drumStepsThrustN += dir * step.pressurePa * areaM2;
+    }
+  }
 
   let balancePistonForceN = 0;
   if (params.balancePiston) {
@@ -498,10 +527,15 @@ export function computeNetAxialThrust(params: {
     balancePistonForceN = -(pHighPa - pLowPa) * areaM2;
   }
 
-  const netThrustN = stagesAxialThrustN + balancePistonForceN;
+  const netThrustN = stagesAxialThrustN + drumStepsThrustN + balancePistonForceN;
 
   if (!params.bearingMaxThrustN || params.bearingMaxThrustN <= 0) {
-    return { stagesAxialThrustN, balancePistonForceN, netThrustN };
+    return {
+      stagesAxialThrustN,
+      ...(hasDrumSteps ? { drumStepsThrustN } : {}),
+      balancePistonForceN,
+      netThrustN,
+    };
   }
 
   const utilizationPct = (Math.abs(netThrustN) / params.bearingMaxThrustN) * 100;
@@ -510,6 +544,7 @@ export function computeNetAxialThrust(params: {
 
   return {
     stagesAxialThrustN,
+    ...(hasDrumSteps ? { drumStepsThrustN } : {}),
     balancePistonForceN,
     netThrustN,
     utilizationPct,
@@ -730,5 +765,133 @@ export function evaluateTB40RootDetails(params: {
     bearingStressMPa,
     shearStressMPa,
     governingTensileStressMPa: Math.max(neck1StressMPa, neck2StressMPa),
+  };
+}
+
+
+export interface ShroudSpec {
+  thickness_mm: number;
+  width_mm: number;
+  density_kg_m3?: number;
+  n_tenons_per_blade?: number;
+  tenon_diameter_mm?: number;
+  pitch_mm?: number;
+}
+
+export interface ShroudStressResult {
+  shroudMassKg: number;
+  shroudCentrifugalForceN: number;
+  tenonShearStressMPa?: number;
+  tenonSafety?: SafetyEvaluation;
+}
+
+/**
+ * Calcula a massa real da bandagem (shroud) por palheta, a força centrífuga no raio da ponta
+ * (r_tip = r_m + l_2/2) e a tensão de cisalhamento nas espigas/rebites (quando tenon_diameter_mm é informado).
+ */
+export function evaluateShroudStress(params: {
+  shroud: ShroudSpec;
+  dMeanM: number;
+  bladeHeightM: number;
+  rpm: number;
+  materialId?: MaterialId;
+  tempC?: number;
+  defaultPitchMm?: number;
+}): ShroudStressResult {
+  const { shroud, dMeanM, bladeHeightM, rpm } = params;
+  const matId: MaterialId = params.materialId ?? "X20CrMo13";
+  const rho = shroud.density_kg_m3 ?? MATERIALS[matId]?.densityKgM3 ?? 7800;
+  const pitchMm = shroud.pitch_mm ?? params.defaultPitchMm ?? 25.0;
+
+  const tM = Math.max(shroud.thickness_mm, 0) / 1000.0;
+  const wM = Math.max(shroud.width_mm, 0) / 1000.0;
+  const pM = Math.max(pitchMm, 0) / 1000.0;
+
+  const shroudMassKg = rho * tM * wM * pM;
+  const omega = (2 * Math.PI * rpm) / 60.0;
+  const rTipM = dMeanM / 2.0 + bladeHeightM / 2.0;
+  const shroudCentrifugalForceN = shroudMassKg * omega * omega * rTipM;
+
+  let tenonShearStressMPa: number | undefined;
+  let tenonSafety: SafetyEvaluation | undefined;
+
+  if (shroud.tenon_diameter_mm != null && shroud.tenon_diameter_mm > 0) {
+    const nTenons = Math.max(shroud.n_tenons_per_blade ?? 1, 1);
+    const tenonAreaMm2 = nTenons * (Math.PI * shroud.tenon_diameter_mm * shroud.tenon_diameter_mm) / 4.0;
+    tenonShearStressMPa = shroudCentrifugalForceN / Math.max(tenonAreaMm2, 1e-6);
+    tenonSafety = evaluateSafetyFactor({
+      materialId: matId,
+      tempC: params.tempC ?? 350,
+      stressMPa: tenonShearStressMPa,
+      mode: "shear",
+    });
+  }
+
+  return {
+    shroudMassKg,
+    shroudCentrifugalForceN,
+    tenonShearStressMPa,
+    tenonSafety,
+  };
+}
+
+export interface RotorInertiaStageInput {
+  dMeanM: number;
+  bladeHeightM: number;
+  axialPosM: number;
+  diskMassKg?: number;
+}
+
+export interface RotorInertiaInput {
+  bearingSpanM: number;
+  shaftDiameterM: number;
+  densityKgM3?: number;
+  stages: RotorInertiaStageInput[];
+}
+
+export interface RotorInertiaResult {
+  rotorMassKg: number;
+  cgAxialMm: number;
+  polarInertiaKgM2: number;
+  /** GD² = 4 * J [kg·m²] */
+  gd2KgM2: number;
+}
+
+/**
+ * Calcula massa total estimada do rotor (eixo + discos/estágios),
+ * centro de gravidade axial (mm), momento de inércia polar J (kg·m²) e GD² = 4·J.
+ */
+export function computeRotorInertia(inp: RotorInertiaInput): RotorInertiaResult {
+  const rho = inp.densityKgM3 ?? 7850;
+  const L = Math.max(inp.bearingSpanM, 0.05);
+  const dShaft = Math.max(inp.shaftDiameterM, 0.02);
+
+  const shaftMassKg = rho * ((Math.PI * dShaft * dShaft) / 4.0) * L;
+  const shaftJ = 0.5 * shaftMassKg * Math.pow(dShaft / 2.0, 2);
+
+  let totalMassKg = shaftMassKg;
+  let momentAxialKgM = shaftMassKg * (L / 2.0);
+  let totalJ = shaftJ;
+
+  for (const st of inp.stages) {
+    const rOuter = Math.max(st.dMeanM / 2.0, dShaft / 2.0);
+    const diskMass =
+      st.diskMassKg ??
+      rho * Math.PI * Math.max(rOuter * rOuter - Math.pow(dShaft / 2.0, 2), 0.001) * Math.max(st.bladeHeightM * 0.35, 0.025);
+    const diskJ = 0.5 * diskMass * (rOuter * rOuter + Math.pow(dShaft / 2.0, 2));
+
+    totalMassKg += diskMass;
+    momentAxialKgM += diskMass * st.axialPosM;
+    totalJ += diskJ;
+  }
+
+  const cgAxialMm = (momentAxialKgM / Math.max(totalMassKg, 1e-6)) * 1000.0;
+  const gd2KgM2 = 4.0 * totalJ;
+
+  return {
+    rotorMassKg: totalMassKg,
+    cgAxialMm,
+    polarInertiaKgM2: totalJ,
+    gd2KgM2,
   };
 }

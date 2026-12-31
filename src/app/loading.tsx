@@ -1,7 +1,3 @@
-"use client";
-
-import { PageLoader } from "@weg-react-ui/overlay";
-
 export default function Loading() {
-    return <PageLoader />;
+  return <p role="status" className="p-6">Carregando Turbimax…</p>;
 }

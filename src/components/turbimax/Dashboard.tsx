@@ -13,7 +13,13 @@ import {
   setCatalogSnapshot,
 } from "@/lib/turbine";
 import {
+  buildPreliminaryBom,
+  exportBomToCsv,
+} from "@/lib/exportProject";
+import {
   BLADE_MATERIALS,
+  formatMaterialDataSourceLabel,
+  MATERIALS,
   ROTOR_MATERIALS,
   type MaterialId,
 } from "@/lib/turbine/materials";
@@ -97,6 +103,7 @@ export function TurbimaxDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<CatalogSnapshot | null>(null);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
+  const [catalogMode, setCatalogMode] = useState<"rotor" | "reversor">("rotor");
   const [openModalOpen, setOpenModalOpen] = useState(false);
   const [dbProjects, setDbProjects] = useState<
     Array<{
@@ -110,6 +117,9 @@ export function TurbimaxDashboard() {
     }>
   >([]);
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
+  const [projectResetCounter, setProjectResetCounter] = useState(0);
+  const [hpValveWeightedDpRel, setHpValveWeightedDpRel] = useState<number | null>(null);
+  const sessionKey = `${activeProjectId ?? "new"}-${projectResetCounter}`;
   const [selectedModalProjectId, setSelectedModalProjectId] = useState<number | null>(null);
   const [pendingDeleteProject, setPendingDeleteProject] = useState<{
     id: number;
@@ -150,6 +160,10 @@ export function TurbimaxDashboard() {
           rpm: req.rpm,
           extractions: req.extractions,
           architecture: prelimArch,
+          diameterMode: req.sections_geometry[0]?.diameter_mode ?? "mean",
+          sectionDiameterModes: req.sections_geometry.map(
+            (s) => s.diameter_mode ?? "mean"
+          ),
           blade_material_id: req.blade_material_id ?? "X20CrMo13",
           maxCentrifugalStressMPa: Number(prelimMaxStress) || 450,
           minSafetyFactor: Number(prelimMinFs) || 1.5,
@@ -221,6 +235,8 @@ export function TurbimaxDashboard() {
       if (!proj.payload) throw new Error("Payload do projeto está inválido.");
       setReq(proj.payload);
       setActiveProjectId(proj.id);
+      setHpValveWeightedDpRel(null);
+      setProjectResetCounter((c) => c + 1);
       setProjectName(proj.model || proj.code);
       setSelectedPreset("");
       setData(null);
@@ -354,8 +370,11 @@ export function TurbimaxDashboard() {
         setSaveFeedback(null);
         setData(null);
         setSelectedStage(null);
+        setPrelimSummary(null);
+        setHpValveWeightedDpRel(null);
         setReq(EMPTY_REQ);
         setProjectName("Novo Projeto");
+        setProjectResetCounter((c) => c + 1);
       } else if (action === "open") {
         refreshProjects();
         setSelectedModalProjectId(activeProjectId);
@@ -364,6 +383,10 @@ export function TurbimaxDashboard() {
       } else if (action === "save") {
         quickSaveRef.current();
       } else if (action === "catalog") {
+        setCatalogMode("rotor");
+        setCatalogModalOpen(true);
+      } else if (action === "Estator-catalog") {
+        setCatalogMode("reversor");
         setCatalogModalOpen(true);
       } else if (action === "valve-hp" || action === "valve-bp") {
         setActiveTab("offdesign");
@@ -637,6 +660,22 @@ export function TurbimaxDashboard() {
                   ))}
                 </select>
               </div>
+              <div className="flex items-center justify-between gap-2 py-1.5">
+                <label className="text-[11px] font-medium text-neutral truncate">
+                  Vida de projeto (fluência)
+                </label>
+                <select
+                  value={req.design_life_hours ?? 100000}
+                  onChange={(e) =>
+                    setReq({ ...req, design_life_hours: Number(e.target.value) })
+                  }
+                  className="w-32 shrink-0 border border-border bg-surface-2 rounded-[3px] px-1.5 py-1 text-[11px] text-foreground outline-none"
+                >
+                  <option value={100000}>100.000 h</option>
+                  <option value={150000}>150.000 h</option>
+                  <option value={200000}>200.000 h</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -716,6 +755,29 @@ export function TurbimaxDashboard() {
               bearingMaxThrustN={data.mechanicalSummary.bearingMaxThrustN}
             />
           )}
+          {(data?.exhaustLoss || data?.glandSealsSummary) && (
+            <div className="rounded-[3px] border border-border bg-surface px-3 py-2 text-xs flex flex-wrap items-center gap-4">
+              {data.exhaustLoss && (
+                <span>
+                  <span className="text-neutral-muted">Perda de escape (c₂z = {data.exhaustLoss.c2zMs.toFixed(1)} m/s): </span>
+                  <strong className="font-mono text-foreground">
+                    {data.exhaustLoss.exhaustLossKjKg.toFixed(2)} kJ/kg ({data.exhaustLoss.exhaustLossKw.toFixed(1)} kW)
+                  </strong>
+                </span>
+              )}
+              {data.glandSealsSummary && (
+                <span>
+                  <span className="text-neutral-muted">Fugas em selagens: </span>
+                  <strong className="font-mono text-foreground">
+                    {data.glandSealsSummary.totalLeakageKgS.toFixed(3)} kg/s
+                  </strong>
+                  <span className="text-neutral-muted">
+                    {" "}(externa: {data.glandSealsSummary.externalLossKgS.toFixed(3)} kg/s)
+                  </span>
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Abas */}
           <div className="flex flex-wrap gap-1 border-b border-border print:hidden">
@@ -780,6 +842,34 @@ export function TurbimaxDashboard() {
                                   }`}
                                 >
                                   n = {currentStageObj.bladeStress.safety.safetyFactor.toFixed(2)}
+                                </span>
+                              )}
+                              {(() => {
+                                const matSpec =
+                                  MATERIALS[req.blade_material_id ?? "X20CrMo13"];
+                                const sourceLabel = formatMaterialDataSourceLabel(
+                                  matSpec?.dataSource
+                                );
+                                return (
+                                  <span
+                                    title={matSpec?.notes ?? matSpec?.standardRef ?? sourceLabel}
+                                    className="inline-flex items-center rounded-full border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-neutral-muted"
+                                  >
+                                    {matSpec?.id}: {sourceLabel}
+                                  </span>
+                                );
+                              })()}
+                              {currentStageObj.bladeStress.governingMode && (
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    currentStageObj.bladeStress.governingMode === "creep"
+                                      ? "bg-[#fef3c7] text-[#92400e] dark:bg-[#f59e0b26] dark:text-[#fbbf24]"
+                                      : "bg-surface text-neutral border border-border"
+                                  }`}
+                                >
+                                  {currentStageObj.bladeStress.governingMode === "creep"
+                                    ? "Fluência"
+                                    : "Escoamento"}
                                 </span>
                               )}
                               <span className="font-mono text-[11px] text-primary font-semibold">
@@ -867,6 +957,30 @@ export function TurbimaxDashboard() {
                                 </div>
                                 <div className="font-mono font-semibold text-foreground">
                                   {currentStageObj.bladeStress.safety.allowableMPa.toFixed(1)} MPa
+                                </div>
+                              </div>
+                            )}
+
+                            {currentStageObj.bladeStress.creep?.ruptureHours != null && (
+                              <div>
+                                <div className="text-[10px] uppercase text-neutral-muted">
+                                  Vida fluência (t_r)
+                                </div>
+                                <div className="font-mono font-semibold text-foreground">
+                                  {currentStageObj.bladeStress.creep.ruptureHours >= 1e7
+                                    ? "> 10M h"
+                                    : `${Math.round(currentStageObj.bladeStress.creep.ruptureHours).toLocaleString("pt-BR")} h`}
+                                </div>
+                              </div>
+                            )}
+
+                            {currentStageObj.bladeStress.fatigue && (
+                              <div>
+                                <div className="text-[10px] uppercase text-neutral-muted">
+                                  Fadiga Goodman (n_f)
+                                </div>
+                                <div className="font-mono font-semibold text-foreground">
+                                  {currentStageObj.bladeStress.fatigue.goodmanSafetyFactor.toFixed(2)}
                                 </div>
                               </div>
                             )}
@@ -1031,6 +1145,84 @@ export function TurbimaxDashboard() {
                           tripRpm={tripRpm}
                         />
                       )}
+                      {data.rotorDynamics && data.rotorInertia && (
+                        <div className="rounded-xs border border-border bg-surface p-3 text-xs">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">
+                              Dinâmica do Rotor &amp; Inércia (Preliminar)
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  data.rotorDynamics.status === "ok"
+                                    ? "bg-[#def7ec] text-[#03543f] dark:bg-[#22C55E26] dark:text-[#4ade80]"
+                                    : data.rotorDynamics.status === "warning"
+                                      ? "bg-[#fef3c7] text-[#92400e] dark:bg-[#f59e0b26] dark:text-[#fbbf24]"
+                                      : "bg-[#fee2e2] text-[#991b1b] dark:bg-[#EF444426] dark:text-[#f87171]"
+                                }`}
+                              >
+                                {data.rotorDynamics.status === "ok"
+                                  ? "OK"
+                                  : data.rotorDynamics.status === "warning"
+                                    ? "Atenção"
+                                    : "Crítico"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const bom = buildPreliminaryBom(req, data);
+                                  const csv = exportBomToCsv(bom);
+                                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                                  const url = URL.createObjectURL(blob);
+                                  const a = document.createElement("a");
+                                  a.href = url;
+                                  a.download = "steamsize-bom-preliminar.csv";
+                                  a.click();
+                                  URL.revokeObjectURL(url);
+                                }}
+                                className="rounded-xs border border-border bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-foreground hover:border-primary cursor-pointer print:hidden"
+                              >
+                                Exportar BOM (CSV)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => window.print()}
+                                className="rounded-xs border border-border bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-foreground hover:border-primary cursor-pointer print:hidden"
+                              >
+                                Imprimir Folha
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            <div className="rounded-xs border border-border bg-surface-2 px-2 py-1.5">
+                              <div className="text-[10px] text-neutral-muted">1ª Crítica Lateral (Nc1)</div>
+                              <div className="font-semibold tabular-nums text-foreground">
+                                {data.rotorDynamics.firstLateralCriticalRpm.toFixed(0)} rpm
+                              </div>
+                            </div>
+                            <div className="rounded-xs border border-border bg-surface-2 px-2 py-1.5">
+                              <div className="text-[10px] text-neutral-muted">Separação (Nom.)</div>
+                              <div className="font-semibold tabular-nums text-foreground">
+                                {data.rotorDynamics.separationNominalPct >= 0 ? "+" : ""}
+                                {data.rotorDynamics.separationNominalPct.toFixed(1)}%
+                              </div>
+                            </div>
+                            <div className="rounded-xs border border-border bg-surface-2 px-2 py-1.5">
+                              <div className="text-[10px] text-neutral-muted">Massa Rotor / CG</div>
+                              <div className="font-semibold tabular-nums text-foreground">
+                                {data.rotorInertia.rotorMassKg.toFixed(0)} kg ·{" "}
+                                {data.rotorInertia.cgAxialMm.toFixed(0)} mm
+                              </div>
+                            </div>
+                            <div className="rounded-xs border border-border bg-surface-2 px-2 py-1.5">
+                              <div className="text-[10px] text-neutral-muted">Inércia GD² (4J)</div>
+                              <div className="font-semibold tabular-nums text-foreground">
+                                {data.rotorInertia.gd2KgM2.toFixed(1)} kg·m²
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                   {data.alerts.length > 0 && (
@@ -1176,13 +1368,27 @@ export function TurbimaxDashboard() {
 
             return (
               <div className="space-y-4">
-                <OffDesignChart req={req} />
-                <NozzleGoverningChart req={req} projectName={projectName} />
+                <OffDesignChart
+                  key={`offdesign-${sessionKey}`}
+                  req={req}
+                  hasSolverData={Boolean(data)}
+                />
+                <NozzleGoverningChart
+                  key={`nozzle-${sessionKey}`}
+                  req={req}
+                  projectName={projectName}
+                  hasSolverData={Boolean(data)}
+                  defaultValveDpRelFullOpen={hpValveWeightedDpRel}
+                />
                 <div id="steamsize-valve-hp">
                   <ValveSizingPanel
-                    key="valve-sizing-hp"
+                    key={`valve-hp-${sessionKey}`}
                     req={req}
                     projectName={projectName}
+                    hasSolverData={Boolean(data)}
+                    onSizingResultChange={(res) =>
+                      setHpValveWeightedDpRel(res?.weighted_dp_rel ?? null)
+                    }
                     title="Válvulas de Alta Pressão (AP) — Admissão"
                     stageType="HP"
                     defaultPinBar={
@@ -1201,9 +1407,10 @@ export function TurbimaxDashboard() {
                 {hasExtraction && firstExt && (
                   <div id="steamsize-valve-bp">
                     <ValveSizingPanel
-                      key="valve-sizing-lp"
+                      key={`valve-lp-${sessionKey}`}
                       req={req}
                       projectName={projectName}
+                      hasSolverData={Boolean(data)}
                       title={`Válvulas de Baixa Pressão (BP) — Após Extração (${(firstExt.pressure_pa / 1e5).toFixed(2)} bar)`}
                       stageType="LP"
                       defaultPinBar={
@@ -1243,6 +1450,7 @@ export function TurbimaxDashboard() {
 
       <CatalogManagerModal
         open={catalogModalOpen}
+        mode={catalogMode}
         onClose={() => setCatalogModalOpen(false)}
         catalog={catalog}
         onSaved={refreshCatalog}

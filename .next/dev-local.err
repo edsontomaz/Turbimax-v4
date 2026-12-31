@@ -1,0 +1,773 @@
+⚠ Slow filesystem detected. The benchmark took 302ms. If D:\VsCode\Turbimax-v4\.next/dev is a network drive, consider moving it to a local folder.
+See more: https://nextjs.org/docs/app/guides/local-development
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+⨯ ./src/app/layout.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/core'
+  [90m1 |[0m [36mimport[0m [32m"./globals.css"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mGlobalConfigurationProvider[0m, [33mResponsiveProvider[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mTheme[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m5 |[0m [36mimport[0m [36mtype[0m { [33mMetadata[0m } [36mfrom[0m [32m"next"[0m;
+  [90m6 |[0m [36mimport[0m { cookies } [36mfrom[0m [32m"next/headers"[0m;
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/app/layout.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/core'
+  [90m1 |[0m [36mimport[0m [32m"./globals.css"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mGlobalConfigurationProvider[0m, [33mResponsiveProvider[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mTheme[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m5 |[0m [36mimport[0m [36mtype[0m { [33mMetadata[0m } [36mfrom[0m [32m"next"[0m;
+  [90m6 |[0m [36mimport[0m { cookies } [36mfrom[0m [32m"next/headers"[0m;
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/app/layout.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/core'
+  [90m1 |[0m [36mimport[0m [32m"./globals.css"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { [33mGlobalConfigurationProvider[0m, [33mResponsiveProvider[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m { [33mTheme[0m } [36mfrom[0m [32m"@weg-react-ui/core"[0m;
+  [90m5 |[0m [36mimport[0m [36mtype[0m { [33mMetadata[0m } [36mfrom[0m [32m"next"[0m;
+  [90m6 |[0m [36mimport[0m { cookies } [36mfrom[0m [32m"next/headers"[0m;
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/components/application/DialogBootstrap.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { useDialog } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m [36mtype[0m { [33mFC[0m, [33mPropsWithChildren[0m } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { useEffect } [36mfrom[0m [32m"react"[0m;
+  [90m6 |[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/DialogBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/components/application/DialogBootstrap.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { useDialog } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m [36mtype[0m { [33mFC[0m, [33mPropsWithChildren[0m } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { useEffect } [36mfrom[0m [32m"react"[0m;
+  [90m6 |[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/DialogBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/components/application/DialogBootstrap.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { useDialog } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m [36mtype[0m { [33mFC[0m, [33mPropsWithChildren[0m } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { useEffect } [36mfrom[0m [32m"react"[0m;
+  [90m6 |[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/DialogBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/components/application/DialogBootstrap.tsx:3:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+  [90m1 |[0m [32m"use client"[0m;
+  [90m2 |[0m
+[31m[1m>[0m [90m3 |[0m [36mimport[0m { useDialog } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m4 |[0m [36mimport[0m [36mtype[0m { [33mFC[0m, [33mPropsWithChildren[0m } [36mfrom[0m [32m"react"[0m;
+  [90m5 |[0m [36mimport[0m { useEffect } [36mfrom[0m [32m"react"[0m;
+  [90m6 |[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/DialogBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/components/application/ToastBootstrap.tsx:1:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { [33mToastContainer[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m
+  [90m3 |[0m [36mexport[0m [36mconst[0m [33mToastBootstrap[0m = () => {
+  [90m4 |[0m     [36mreturn[0m (
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/ToastBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/components/application/ToastBootstrap.tsx:1:1
+Module not found: Can't resolve '@weg-react-ui/overlay'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { [33mToastContainer[0m } [36mfrom[0m [32m"@weg-react-ui/overlay"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m
+  [90m3 |[0m [36mexport[0m [36mconst[0m [33mToastBootstrap[0m = () => {
+  [90m4 |[0m     [36mreturn[0m (
+
+
+
+Import trace:
+  Server Component:
+    ./src/components/application/ToastBootstrap.tsx
+    ./src/app/layout.tsx
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/db/index.ts:4:1
+Module not found: Can't resolve 'better-sqlite3'
+  [90m2 |[0m [36mimport[0m path [36mfrom[0m [32m"node:path"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m [33mDatabase[0m [36mfrom[0m [32m"better-sqlite3"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { drizzle } [36mfrom[0m [32m"drizzle-orm/better-sqlite3"[0m;
+  [90m6 |[0m
+  [90m7 |[0m [36mimport[0m * [36mas[0m schema [36mfrom[0m [32m"./schema"[0m;
+
+
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/api/v1/catalog/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { eq } [36mfrom[0m [32m"drizzle-orm"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m { [33mNextResponse[0m } [36mfrom[0m [32m"next/server"[0m;
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m { db } [36mfrom[0m [32m"@/db"[0m;
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/db/schema.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { sql } [36mfrom[0m [32m"drizzle-orm"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m {
+  [90m3 |[0m   integer,
+  [90m4 |[0m   real,
+
+
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/db/index.ts:5:1
+Module not found: Can't resolve 'drizzle-orm/better-sqlite3'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m [33mDatabase[0m [36mfrom[0m [32m"better-sqlite3"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { drizzle } [36mfrom[0m [32m"drizzle-orm/better-sqlite3"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m
+  [90m7 |[0m [36mimport[0m * [36mas[0m schema [36mfrom[0m [32m"./schema"[0m;
+  [90m8 |[0m
+
+
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/db/schema.ts:2:1
+Module not found: Can't resolve 'drizzle-orm/sqlite-core'
+  [90m 1 |[0m [36mimport[0m { sql } [36mfrom[0m [32m"drizzle-orm"[0m;
+[31m[1m>[0m [90m 2 |[0m [36mimport[0m {
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 3 |[0m   integer,
+  [90m   |[0m [31m[1m^^^^^^^^^^[0m
+[31m[1m>[0m [90m 4 |[0m   real,
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 5 |[0m   sqliteTable,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 6 |[0m   text,
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 7 |[0m   uniqueIndex,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 8 |[0m } [36mfrom[0m [32m"drizzle-orm/sqlite-core"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 9 |[0m
+  [90m10 |[0m [36mexport[0m [36mconst[0m airfoils = sqliteTable([32m"dt_airfoils"[0m, {
+  [90m11 |[0m   id: integer([32m"id"[0m).primaryKey({ autoIncrement: [36mtrue[0m }),
+
+
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/db/index.ts:4:1
+Module not found: Can't resolve 'better-sqlite3'
+  [90m2 |[0m [36mimport[0m path [36mfrom[0m [32m"node:path"[0m;
+  [90m3 |[0m
+[31m[1m>[0m [90m4 |[0m [36mimport[0m [33mDatabase[0m [36mfrom[0m [32m"better-sqlite3"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m5 |[0m [36mimport[0m { drizzle } [36mfrom[0m [32m"drizzle-orm/better-sqlite3"[0m;
+  [90m6 |[0m
+  [90m7 |[0m [36mimport[0m * [36mas[0m schema [36mfrom[0m [32m"./schema"[0m;
+
+
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/projects/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/app/api/v1/projects/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { desc, eq } [36mfrom[0m [32m"drizzle-orm"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m { [33mNextResponse[0m } [36mfrom[0m [32m"next/server"[0m;
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m { db } [36mfrom[0m [32m"@/db"[0m;
+
+
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/db/schema.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { sql } [36mfrom[0m [32m"drizzle-orm"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m {
+  [90m3 |[0m   integer,
+  [90m4 |[0m   real,
+
+
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/projects/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/db/index.ts:5:1
+Module not found: Can't resolve 'drizzle-orm/better-sqlite3'
+  [90m3 |[0m
+  [90m4 |[0m [36mimport[0m [33mDatabase[0m [36mfrom[0m [32m"better-sqlite3"[0m;
+[31m[1m>[0m [90m5 |[0m [36mimport[0m { drizzle } [36mfrom[0m [32m"drizzle-orm/better-sqlite3"[0m;
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m6 |[0m
+  [90m7 |[0m [36mimport[0m * [36mas[0m schema [36mfrom[0m [32m"./schema"[0m;
+  [90m8 |[0m
+
+
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/projects/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+
+./src/db/schema.ts:2:1
+Module not found: Can't resolve 'drizzle-orm/sqlite-core'
+  [90m 1 |[0m [36mimport[0m { sql } [36mfrom[0m [32m"drizzle-orm"[0m;
+[31m[1m>[0m [90m 2 |[0m [36mimport[0m {
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 3 |[0m   integer,
+  [90m   |[0m [31m[1m^^^^^^^^^^[0m
+[31m[1m>[0m [90m 4 |[0m   real,
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 5 |[0m   sqliteTable,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 6 |[0m   text,
+  [90m   |[0m [31m[1m^^^^^^^[0m
+[31m[1m>[0m [90m 7 |[0m   uniqueIndex,
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^[0m
+[31m[1m>[0m [90m 8 |[0m } [36mfrom[0m [32m"drizzle-orm/sqlite-core"[0m;
+  [90m   |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m 9 |[0m
+  [90m10 |[0m [36mexport[0m [36mconst[0m airfoils = sqliteTable([32m"dt_airfoils"[0m, {
+  [90m11 |[0m   id: integer([32m"id"[0m).primaryKey({ autoIncrement: [36mtrue[0m }),
+
+
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/projects/route.ts
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+[browser] ./src/db/index.ts:4:1
+Module not found: Can't resolve 'better-sqlite3'
+  2 | import path from "node:path";
+  3 |
+> 4 | import Database from "better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+  6 |
+  7 | import * as schema from "./schema";
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/catalog/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { sql } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import {
+  3 |   integer,
+  4 |   real,
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/index.ts:5:1
+Module not found: Can't resolve 'drizzle-orm/better-sqlite3'
+  3 |
+  4 | import Database from "better-sqlite3";
+> 5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  6 |
+  7 | import * as schema from "./schema";
+  8 |
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:2:1
+Module not found: Can't resolve 'drizzle-orm/sqlite-core'
+   1 | import { sql } from "drizzle-orm";
+>  2 | import {
+     | ^^^^^^^
+>  3 |   integer,
+     | ^^^^^^^^^^
+>  4 |   real,
+     | ^^^^^^^
+>  5 |   sqliteTable,
+     | ^^^^^^^^^^^^^^
+>  6 |   text,
+     | ^^^^^^^
+>  7 |   uniqueIndex,
+     | ^^^^^^^^^^^^^^
+>  8 | } from "drizzle-orm/sqlite-core";
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   9 |
+  10 | export const airfoils = sqliteTable("dt_airfoils", {
+  11 |   id: integer("id").primaryKey({ autoIncrement: true }),
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/projects/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { desc, eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/index.ts:4:1
+Module not found: Can't resolve 'better-sqlite3'
+  2 | import path from "node:path";
+  3 |
+> 4 | import Database from "better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+  6 |
+  7 | import * as schema from "./schema";
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/catalog/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { sql } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import {
+  3 |   integer,
+  4 |   real,
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/index.ts:5:1
+Module not found: Can't resolve 'drizzle-orm/better-sqlite3'
+  3 |
+  4 | import Database from "better-sqlite3";
+> 5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  6 |
+  7 | import * as schema from "./schema";
+  8 |
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:2:1
+Module not found: Can't resolve 'drizzle-orm/sqlite-core'
+   1 | import { sql } from "drizzle-orm";
+>  2 | import {
+     | ^^^^^^^
+>  3 |   integer,
+     | ^^^^^^^^^^
+>  4 |   real,
+     | ^^^^^^^
+>  5 |   sqliteTable,
+     | ^^^^^^^^^^^^^^
+>  6 |   text,
+     | ^^^^^^^
+>  7 |   uniqueIndex,
+     | ^^^^^^^^^^^^^^
+>  8 | } from "drizzle-orm/sqlite-core";
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   9 |
+  10 | export const airfoils = sqliteTable("dt_airfoils", {
+  11 |   id: integer("id").primaryKey({ autoIncrement: true }),
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/projects/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { desc, eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/index.ts:4:1
+Module not found: Can't resolve 'better-sqlite3'
+  2 | import path from "node:path";
+  3 |
+> 4 | import Database from "better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+  6 |
+  7 | import * as schema from "./schema";
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/catalog/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { sql } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import {
+  3 |   integer,
+  4 |   real,
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/index.ts:5:1
+Module not found: Can't resolve 'drizzle-orm/better-sqlite3'
+  3 |
+  4 | import Database from "better-sqlite3";
+> 5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  6 |
+  7 | import * as schema from "./schema";
+  8 |
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:2:1
+Module not found: Can't resolve 'drizzle-orm/sqlite-core'
+   1 | import { sql } from "drizzle-orm";
+>  2 | import {
+     | ^^^^^^^
+>  3 |   integer,
+     | ^^^^^^^^^^
+>  4 |   real,
+     | ^^^^^^^
+>  5 |   sqliteTable,
+     | ^^^^^^^^^^^^^^
+>  6 |   text,
+     | ^^^^^^^
+>  7 |   uniqueIndex,
+     | ^^^^^^^^^^^^^^
+>  8 | } from "drizzle-orm/sqlite-core";
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   9 |
+  10 | export const airfoils = sqliteTable("dt_airfoils", {
+  11 |   id: integer("id").primaryKey({ autoIncrement: true }),
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/projects/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { desc, eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/index.ts:4:1
+Module not found: Can't resolve 'better-sqlite3'
+  2 | import path from "node:path";
+  3 |
+> 4 | import Database from "better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+  6 |
+  7 | import * as schema from "./schema";
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/catalog/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { sql } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import {
+  3 |   integer,
+  4 |   real,
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/index.ts:5:1
+Module not found: Can't resolve 'drizzle-orm/better-sqlite3'
+  3 |
+  4 | import Database from "better-sqlite3";
+> 5 | import { drizzle } from "drizzle-orm/better-sqlite3";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  6 |
+  7 | import * as schema from "./schema";
+  8 |
+
+Import trace:
+  App Route:
+    ./src/db/index.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/db/schema.ts:2:1
+Module not found: Can't resolve 'drizzle-orm/sqlite-core'
+   1 | import { sql } from "drizzle-orm";
+>  2 | import {
+     | ^^^^^^^
+>  3 |   integer,
+     | ^^^^^^^^^^
+>  4 |   real,
+     | ^^^^^^^
+>  5 |   sqliteTable,
+     | ^^^^^^^^^^^^^^
+>  6 |   text,
+     | ^^^^^^^
+>  7 |   uniqueIndex,
+     | ^^^^^^^^^^^^^^
+>  8 | } from "drizzle-orm/sqlite-core";
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   9 |
+  10 | export const airfoils = sqliteTable("dt_airfoils", {
+  11 |   id: integer("id").primaryKey({ autoIncrement: true }),
+
+Import trace:
+  App Route:
+    ./src/db/schema.ts
+    ./src/app/api/v1/catalog/route.ts
+
+https://nextjs.org/docs/messages/module-not-found 
+[browser] ./src/app/api/v1/projects/route.ts:1:1
+Module not found: Can't resolve 'drizzle-orm'
+> 1 | import { desc, eq } from "drizzle-orm";
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  2 | import { NextResponse } from "next/server";
+  3 |
+  4 | import { db } from "@/db";
+
+https://nextjs.org/docs/messages/module-not-found 
+Error: Turbopack build failed with 1 errors:
+./src/app
+Error: Next.js inferred your workspace root, but it may not be correct.
+    We couldn't find the Next.js package (next/package.json) from the project directory: D:\VsCode\Turbimax-v4\src\app
+     To fix this, set turbopack.root in your Next.js config, or ensure the Next.js package is resolvable from this directory.
+    Note: For security and performance reasons, files outside of the project directory will not be compiled.
+    See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+
+    at ignore-listed frames

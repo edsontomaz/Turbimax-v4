@@ -1,10 +1,26 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NozzleGoverningSolver = void 0;
+exports.downstreamLoadEfficiencyFactor = downstreamLoadEfficiencyFactor;
 const powerTrain_1 = require("./powerTrain");
 const solver_1 = require("./solver");
 const steamProps_1 = require("./steamProps");
 const valveSizing_1 = require("./valveSizing");
+/**
+ * Fator suave de degradação de rendimento do grupo a jusante em baixa carga:
+ * - loadFrac >= knee: 1.0
+ * - loadFrac < knee: minFactor + (1 - minFactor) * (loadFrac / knee)^exponent
+ */
+function downstreamLoadEfficiencyFactor(loadFrac, cfg) {
+    const knee = Math.max(cfg?.downstream_low_load_knee ?? 0.4, 1e-4);
+    const minFactor = Math.min(Math.max(cfg?.downstream_low_load_min_factor ?? 0.35, 0.05), 1.0);
+    const exponent = Math.max(cfg?.downstream_low_load_exponent ?? 1.5, 0.1);
+    if (loadFrac >= knee)
+        return 1.0;
+    const t = Math.max(0, Math.min(1, loadFrac / knee));
+    const factor = minFactor + (1 - minFactor) * Math.pow(t, exponent);
+    return Math.max(minFactor, Math.min(1.0, factor));
+}
 class NozzleGoverningSolver {
     static _q_shcheglyaev(eps_0, eps_1, eps_cr = 0.546) {
         if (eps_0 <= eps_1)
@@ -34,12 +50,12 @@ class NozzleGoverningSolver {
         }
         return 0.5 * (lo + hi);
     }
-    static _reg_stage_eta(u_m_s, H0_j_kg, eta_design, u_c0_opt = 0.42) {
+    static _reg_stage_eta(u_m_s, H0_j_kg, eta_design, u_c0_opt = 0.42, min_factor = 0.15) {
         if (H0_j_kg <= 100.0)
             return 0.0;
         const c_f = Math.sqrt(2.0 * H0_j_kg);
         const x = u_m_s / c_f;
-        const factor = Math.max(1.0 - 2.2 * Math.pow((x - u_c0_opt) / Math.max(u_c0_opt, 0.1), 2), 0.15);
+        const factor = Math.max(1.0 - 2.2 * Math.pow((x - u_c0_opt) / Math.max(u_c0_opt, 0.1), 2), min_factor);
         return eta_design * factor;
     }
     static solve_point(cfg, flow_kg_s, P_in_pa, T_in_k, P_ex_pa) {
@@ -136,12 +152,13 @@ class NozzleGoverningSolver {
         }
         if (rem_flow > 1e-6)
             G_A += rem_flow;
+        const regMinFactor = cfg.reg_min_factor ?? 0.15;
         let H_i_A = 0.0;
         if (G_A > 0.0) {
             const st_A_in = steamProps_1.SteamProperties.from_ph(P0_full, h0);
             const st_A_iso = steamProps_1.SteamProperties.from_ps(P_chamber, st_A_in.s);
             const H0_A = Math.max(h0 - st_A_iso.h, 0.0);
-            const eta_A = this._reg_stage_eta(u_reg, H0_A, eta_reg_design);
+            const eta_A = this._reg_stage_eta(u_reg, H0_A, eta_reg_design, 0.42, regMinFactor);
             H_i_A = H0_A * eta_A;
         }
         let H_i_B = 0.0;
@@ -149,7 +166,7 @@ class NozzleGoverningSolver {
             const st_B_in = steamProps_1.SteamProperties.from_ph(P0_B, h0);
             const st_B_iso = steamProps_1.SteamProperties.from_ps(P_chamber, st_B_in.s);
             const H0_B = Math.max(h0 - st_B_iso.h, 0.0);
-            const eta_B = this._reg_stage_eta(u_reg, H0_B, eta_reg_design);
+            const eta_B = this._reg_stage_eta(u_reg, H0_B, eta_reg_design, 0.42, regMinFactor);
             H_i_B = H0_B * eta_B;
         }
         const h_chamber = h0 - (G_A * H_i_A + G_B * H_i_B) / flow_kg_s;
@@ -158,7 +175,7 @@ class NozzleGoverningSolver {
         const st_ex_iso = steamProps_1.SteamProperties.from_ps(P_ex, st_chamber.s);
         const H0_down = Math.max(st_chamber.h - st_ex_iso.h, 0.0);
         const load_frac = flow_kg_s / cfg.m_dot_design_kg_s;
-        const eta_down = eta_down_design * Math.min(1.0, 0.8 + 0.5 * load_frac);
+        const eta_down = eta_down_design * downstreamLoadEfficiencyFactor(load_frac, cfg);
         const H_i_down = H0_down * eta_down;
         const h_exhaust = st_chamber.h - H_i_down;
         const st_exhaust = steamProps_1.SteamProperties.from_ph(P_ex, h_exhaust);

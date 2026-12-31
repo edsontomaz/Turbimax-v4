@@ -136,18 +136,93 @@ export function computePolygonSectionProperties(
   };
 }
 
+function findMatchingArc(
+  start: ProfilePoint,
+  end: ProfilePoint,
+  arcs: readonly ProfileArc[],
+  preferredId?: string
+): ProfileArc | undefined {
+  if (arcs.length === 0) return undefined;
+
+  const isMatch = (arc: ProfileArc): { ok: boolean; err: number } => {
+    const tol = Math.max(0.08, arc.radius * 0.005);
+    const e1 = Math.abs(Math.hypot(start.x - arc.cx, start.y - arc.cy) - arc.radius);
+    const e2 = Math.abs(Math.hypot(end.x - arc.cx, end.y - arc.cy) - arc.radius);
+    return { ok: e1 <= tol && e2 <= tol, err: e1 + e2 };
+  };
+
+  if (preferredId) {
+    const pref = arcs.find((a) => a.id === preferredId);
+    if (pref && isMatch(pref).ok) return pref;
+  }
+
+  let best: ProfileArc | undefined;
+  let bestErr = Number.POSITIVE_INFINITY;
+  for (const arc of arcs) {
+    if (arc.radius <= 0) continue;
+    const m = isMatch(arc);
+    if (m.ok && m.err < bestErr) {
+      best = arc;
+      bestErr = m.err;
+    }
+  }
+  return best;
+}
+
+/**
+ * Expande um contorno definido por pontos de tangência + tabela de arcos (R1..Rn),
+ * discretizando cada arco coincidente em segmentos suaves para integração (Teorema de Green)
+ * e renderização SVG fiel ao CAD.
+ */
+export function expandContourWithArcs(
+  points: readonly ProfilePoint[],
+  arcs: readonly ProfileArc[] = [],
+  closingArcId = "R16",
+  segmentsPerArc = 24
+): { x: number; y: number }[] {
+  const n = points.length;
+  if (n < 2) return points.map((p) => ({ x: p.x, y: p.y }));
+
+  const expanded: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const pStart = points[i];
+    const pEnd = points[(i + 1) % n];
+    expanded.push({ x: pStart.x, y: pStart.y });
+
+    const isClosing = i === n - 1;
+    const matched = findMatchingArc(
+      pStart,
+      pEnd,
+      arcs,
+      isClosing ? closingArcId : undefined
+    );
+    if (matched) {
+      expanded.push(
+        ...discretizeArc(
+          pStart,
+          pEnd,
+          matched,
+          isClosing ? Math.max(segmentsPerArc, 32) : segmentsPerArc
+        )
+      );
+    } else if (isClosing) {
+      // Retrocompatibilidade: se closingArcId existir mas estiver ligeiramente fora da tolerância
+      const fallbackClosing = arcs.find((a) => a.id === closingArcId);
+      if (fallbackClosing) {
+        expanded.push(...discretizeArc(pStart, pEnd, fallbackClosing, 36));
+      }
+    }
+  }
+
+  return expanded;
+}
+
 export function computeAirfoilSectionFromCoords(
   points: readonly ProfilePoint[],
   arcs: readonly ProfileArc[] = [],
   closingArcId = "R16"
 ): SectionProperties {
-  const closingArc = arcs.find((a) => a.id === closingArcId);
-  const basePts = points.map((p) => ({ x: p.x, y: p.y }));
-  if (closingArc && points.length >= 2) {
-    const q = points[points.length - 1];
-    const a = points[0];
-    basePts.push(...discretizeArc(q, a, closingArc, 36));
-  }
+  const basePts = expandContourWithArcs(points, arcs, closingArcId, 24);
   return computePolygonSectionProperties(basePts);
 }
 

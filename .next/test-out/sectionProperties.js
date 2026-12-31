@@ -1,13 +1,18 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.computePolygonSectionProperties = computePolygonSectionProperties;
+exports.expandContourWithArcs = expandContourWithArcs;
+exports.computeAirfoilSectionFromCoords = computeAirfoilSectionFromCoords;
 exports.getSerieASectionProperties = getSerieASectionProperties;
 exports.computeCombinedRootStressMPa = computeCombinedRootStressMPa;
+const catalogRegistry_1 = require("./catalogRegistry");
+const profiles20A115_1 = require("./profiles20A115");
 const profiles25A115_1 = require("./profiles25A115");
 const profiles32A115_1 = require("./profiles32A115");
 const profiles36A115_1 = require("./profiles36A115");
 const profiles50A127_1 = require("./profiles50A127");
 const SERIE_A = {
+    "20A115": profiles20A115_1.PROFILE_20A115,
     "25A115": profiles25A115_1.PROFILE_25A115,
     "32A115": profiles32A115_1.PROFILE_32A115,
     "36A115": profiles36A115_1.PROFILE_36A115,
@@ -90,20 +95,78 @@ function computePolygonSectionProperties(vertices) {
         wMaxMm3: iMax / Math.max(maxDistMajor, 1e-9),
     };
 }
+function findMatchingArc(start, end, arcs, preferredId) {
+    if (arcs.length === 0)
+        return undefined;
+    const isMatch = (arc) => {
+        const tol = Math.max(0.08, arc.radius * 0.005);
+        const e1 = Math.abs(Math.hypot(start.x - arc.cx, start.y - arc.cy) - arc.radius);
+        const e2 = Math.abs(Math.hypot(end.x - arc.cx, end.y - arc.cy) - arc.radius);
+        return { ok: e1 <= tol && e2 <= tol, err: e1 + e2 };
+    };
+    if (preferredId) {
+        const pref = arcs.find((a) => a.id === preferredId);
+        if (pref && isMatch(pref).ok)
+            return pref;
+    }
+    let best;
+    let bestErr = Number.POSITIVE_INFINITY;
+    for (const arc of arcs) {
+        if (arc.radius <= 0)
+            continue;
+        const m = isMatch(arc);
+        if (m.ok && m.err < bestErr) {
+            best = arc;
+            bestErr = m.err;
+        }
+    }
+    return best;
+}
+/**
+ * Expande um contorno definido por pontos de tangência + tabela de arcos (R1..Rn),
+ * discretizando cada arco coincidente em segmentos suaves para integração (Teorema de Green)
+ * e renderização SVG fiel ao CAD.
+ */
+function expandContourWithArcs(points, arcs = [], closingArcId = "R16", segmentsPerArc = 24) {
+    const n = points.length;
+    if (n < 2)
+        return points.map((p) => ({ x: p.x, y: p.y }));
+    const expanded = [];
+    for (let i = 0; i < n; i++) {
+        const pStart = points[i];
+        const pEnd = points[(i + 1) % n];
+        expanded.push({ x: pStart.x, y: pStart.y });
+        const isClosing = i === n - 1;
+        const matched = findMatchingArc(pStart, pEnd, arcs, isClosing ? closingArcId : undefined);
+        if (matched) {
+            expanded.push(...discretizeArc(pStart, pEnd, matched, isClosing ? Math.max(segmentsPerArc, 32) : segmentsPerArc));
+        }
+        else if (isClosing) {
+            // Retrocompatibilidade: se closingArcId existir mas estiver ligeiramente fora da tolerância
+            const fallbackClosing = arcs.find((a) => a.id === closingArcId);
+            if (fallbackClosing) {
+                expanded.push(...discretizeArc(pStart, pEnd, fallbackClosing, 36));
+            }
+        }
+    }
+    return expanded;
+}
+function computeAirfoilSectionFromCoords(points, arcs = [], closingArcId = "R16") {
+    const basePts = expandContourWithArcs(points, arcs, closingArcId, 24);
+    return computePolygonSectionProperties(basePts);
+}
 function getSerieASectionProperties(code) {
+    const dynamic = (0, catalogRegistry_1.getAirfoilByCode)(code);
+    if (dynamic && dynamic.points && dynamic.points.length >= 3) {
+        const closingArcId = (0, catalogRegistry_1.getClosingArcIdForAirfoil)(dynamic);
+        return computeAirfoilSectionFromCoords(dynamic.points, dynamic.arcs ?? [], closingArcId);
+    }
     const profile = SERIE_A[code];
     if (!profile) {
         throw new Error(`Perfil Série A ainda não cadastrado para propriedades de seção: ${code}`);
     }
     const closingArcId = "closingArcId" in profile ? profile.closingArcId : "R16";
-    const closingArc = profile.arcs.find((a) => a.id === closingArcId);
-    const basePts = profile.points.map((p) => ({ x: p.x, y: p.y }));
-    if (closingArc && profile.points.length >= 2) {
-        const q = profile.points[profile.points.length - 1];
-        const a = profile.points[0];
-        basePts.push(...discretizeArc(q, a, closingArc, 36));
-    }
-    return computePolygonSectionProperties(basePts);
+    return computeAirfoilSectionFromCoords(profile.points, profile.arcs, closingArcId);
 }
 /** Tensão combinada conservadora (tração centrífuga + flexão aerodinâmica) [MPa] */
 function computeCombinedRootStressMPa(params) {

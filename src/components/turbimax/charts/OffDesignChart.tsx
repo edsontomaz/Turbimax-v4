@@ -11,9 +11,10 @@ import type { FullTurbineRequest, StageOffDesignResponse } from "@/types/turbine
 
 interface Props {
   req: FullTurbineRequest;
+  hasSolverData?: boolean;
 }
 
-export function OffDesignChart({ req }: Props) {
+export function OffDesignChart({ req, hasSolverData = true }: Props) {
   const [curve, setCurve] = useState<StodolaPoint[]>([]);
   const [loadPct, setLoadPct] = useState(70);
   const [hoveredPt, setHoveredPt] = useState<StodolaPoint | null>(null);
@@ -23,7 +24,7 @@ export function OffDesignChart({ req }: Props) {
 
   // Curva de Stodola (30%–100%) só recalcula quando o projeto muda
   useEffect(() => {
-    if (!req.P_in_pa || !req.m_dot_in_kg_s) {
+    if (!hasSolverData || !req.P_in_pa || !req.m_dot_in_kg_s) {
       setCurve([]);
       return;
     }
@@ -44,11 +45,11 @@ export function OffDesignChart({ req }: Props) {
     return () => {
       active = false;
     };
-  }, [req]);
+  }, [req, hasSolverData]);
 
   // Off-design estágio a estágio com debounce de 150ms ao arrastar o slider
   useEffect(() => {
-    if (!req.P_in_pa || !req.m_dot_in_kg_s) {
+    if (!hasSolverData || !req.P_in_pa || !req.m_dot_in_kg_s) {
       setStageOd(null);
       return;
     }
@@ -76,7 +77,17 @@ export function OffDesignChart({ req }: Props) {
       active = false;
       clearTimeout(timer);
     };
-  }, [req, loadPct]);
+  }, [req, loadPct, hasSolverData]);
+
+  if (!hasSolverData) {
+    return (
+      <div className="bg-surface border border-border rounded-[3px] p-6 text-center text-xs text-neutral-muted">
+        Execute o <strong className="text-foreground">Solver</strong> ou clique em{" "}
+        <strong className="text-foreground">Gerar Pré-Projeto</strong> para visualizar a curva de
+        Stodola-Flügel e a análise Off-Design estágio a estágio.
+      </div>
+    );
+  }
 
   function runStageOffDesign(pct: number) {
     setLoadPct(pct);
