@@ -1,6 +1,16 @@
 import { CycleBalance, Extraction } from "./cycleBalance";
-import { interpolateMaterialAtTemp, MATERIALS, type MaterialId, type SafetyStatus } from "./materials";
-import { type DiameterRefMode } from "./stage1d";
+import {
+  evaluateSafetyFactor,
+  interpolateMaterialAtTemp,
+  MATERIALS,
+  type MaterialId,
+  type SafetyStatus,
+} from "./materials";
+import {
+  evaluateBladeRootStressFromCatalog,
+  type StageProfileRef,
+} from "./mechanics";
+import { type DiameterRefMode, type StageCascadeIn } from "./stage1d";
 import { SteamProperties } from "./steamProps";
 import {
   type PipeNozzleResult,
@@ -45,6 +55,9 @@ export interface PreliminarySectionGeometry {
   reaction: number[];
   delta_tip_m: number[];
   diameter_mode: DiameterRefMode;
+  profile_ref?: (StageProfileRef | null)[];
+  root_axial_width_mm?: (number | null)[];
+  cascade?: (StageCascadeIn | null)[];
 }
 
 export interface SuggestedValveGroup {
@@ -70,6 +83,8 @@ export interface PreliminaryDesignSummary {
   hpWeightedDpPct?: number;
   lpValveCount?: number;
   lpWeightedDpPct?: number;
+  assignedProfileStages?: number;
+  unassignedProfileStages?: number;
 }
 
 export interface PreliminaryDesignResult {
@@ -80,6 +95,183 @@ export interface PreliminaryDesignResult {
   };
   summary: PreliminaryDesignSummary;
   warnings: string[];
+}
+
+interface PreliminaryProfileCandidate {
+  ref: StageProfileRef;
+  label: string;
+  defaultRootWidthMm: number;
+  chordMm: number;
+  minHeightMm: number;
+  maxHeightMm: number;
+}
+
+const PRELIMINARY_PROFILE_CANDIDATES: readonly PreliminaryProfileCandidate[] = [
+  {
+    ref: { type: "20A115", size: 20, fixationHG: 20 },
+    label: "20A115 / HG-20",
+    defaultRootWidthMm: 20,
+    chordMm: 20,
+    minHeightMm: 0,
+    maxHeightMm: 45,
+  },
+  {
+    ref: { type: "25A115", size: 25, fixationHG: 16 },
+    label: "25A115 / HG-16",
+    defaultRootWidthMm: 16,
+    chordMm: 25,
+    minHeightMm: 15,
+    maxHeightMm: 65,
+  },
+  {
+    ref: { type: "25A115", size: 25, fixationHG: 20 },
+    label: "25A115 / HG-20",
+    defaultRootWidthMm: 20,
+    chordMm: 25,
+    minHeightMm: 20,
+    maxHeightMm: 90,
+  },
+  {
+    ref: { type: "32A115", size: 32, fixationHG: 20 },
+    label: "32A115 / HG-20",
+    defaultRootWidthMm: 20,
+    chordMm: 32,
+    minHeightMm: 30,
+    maxHeightMm: 120,
+  },
+  {
+    ref: { type: "32A115", size: 32, fixationTB25: 25 },
+    label: "32A115 / TB-25",
+    defaultRootWidthMm: 25,
+    chordMm: 32,
+    minHeightMm: 35,
+    maxHeightMm: 180,
+  },
+  {
+    ref: { type: "36A115", size: 36, fixationTB32: 32 },
+    label: "36A115 / TB-32",
+    defaultRootWidthMm: 32,
+    chordMm: 36,
+    minHeightMm: 50,
+    maxHeightMm: 260,
+  },
+  {
+    ref: { type: "50A127", size: 50, fixationTB40: 40 },
+    label: "50A127 / TB-40",
+    defaultRootWidthMm: 40,
+    chordMm: 50,
+    minHeightMm: 70,
+    maxHeightMm: 9999,
+  },
+];
+
+export interface PreliminaryStageProfileSelection {
+  profileRef: StageProfileRef;
+  rootAxialWidthMm: number;
+  chordMm: number;
+  safetyFactor: number;
+  warning?: string;
+}
+
+/**
+ * Seleciona automaticamente o menor perfil/pé do catálogo que atende à proporção
+ * geométrica básica e ao fator de segurança mínimo na temperatura da seção.
+ */
+export function selectPreliminaryProfileForStage(params: {
+  stageGlobal: number;
+  dmStageM: number;
+  l2StageM: number;
+  rpm: number;
+  tempSecC: number;
+  materialId: MaterialId;
+  minSafetyFactor: number;
+}): PreliminaryStageProfileSelection {
+  const { stageGlobal, dmStageM, l2StageM, rpm, tempSecC, materialId, minSafetyFactor } = params;
+  const l2Mm = l2StageM * 1000;
+
+  let bestOverall: { cand: PreliminaryProfileCandidate; fs: number } | null = null;
+  let firstSafeAnyHeight: { cand: PreliminaryProfileCandidate; fs: number } | null = null;
+
+  for (const cand of PRELIMINARY_PROFILE_CANDIDATES) {
+    const stress = evaluateBladeRootStressFromCatalog({
+      dMeanM: dmStageM,
+      bladeHeightM: l2StageM,
+      rpm,
+      profileRef: cand.ref,
+      rootAxialWidthMm: cand.defaultRootWidthMm,
+    });
+    const governingMPa = Math.max(
+      stress?.airfoilRootStressMPa ?? 0,
+      stress?.neckStressMPa ?? 0
+    );
+    const safety = evaluateSafetyFactor({
+      materialId,
+      tempC: tempSecC,
+      stressMPa: governingMPa,
+      minOkFactor: minSafetyFactor,
+    });
+    const fs = Number.isFinite(safety.safetyFactor) ? safety.safetyFactor : 99;
+
+    if (!bestOverall || fs > bestOverall.fs) {
+      bestOverall = { cand, fs };
+    }
+    if (fs >= minSafetyFactor) {
+      if (!firstSafeAnyHeight) {
+        firstSafeAnyHeight = { cand, fs };
+      }
+      if (l2Mm >= cand.minHeightMm && l2Mm <= cand.maxHeightMm) {
+        return {
+          profileRef: cand.ref,
+          rootAxialWidthMm: cand.defaultRootWidthMm,
+          chordMm: cand.chordMm,
+          safetyFactor: fs,
+        };
+      }
+    }
+  }
+
+  if (firstSafeAnyHeight) {
+    return {
+      profileRef: firstSafeAnyHeight.cand.ref,
+      rootAxialWidthMm: firstSafeAnyHeight.cand.defaultRootWidthMm,
+      chordMm: firstSafeAnyHeight.cand.chordMm,
+      safetyFactor: firstSafeAnyHeight.fs,
+    };
+  }
+
+  const fallback = bestOverall ?? {
+    cand: PRELIMINARY_PROFILE_CANDIDATES[PRELIMINARY_PROFILE_CANDIDATES.length - 1],
+    fs: 0,
+  };
+  return {
+    profileRef: fallback.cand.ref,
+    rootAxialWidthMm: fallback.cand.defaultRootWidthMm,
+    chordMm: fallback.cand.chordMm,
+    safetyFactor: fallback.fs,
+    warning: `[E${stageGlobal}] Nenhum perfil do catálogo atingiu FS ≥ ${minSafetyFactor} (${materialId} a ${tempSecC.toFixed(0)} °C). Selecionado ${fallback.cand.label} (FS = ${fallback.fs.toFixed(2)}).`,
+  };
+}
+
+/**
+ * Estima o ângulo construtivo de entrada da palheta móvel β1sk [deg] via triângulo
+ * de velocidades 1D simplificado (limitado à faixa física 15°..135°).
+ */
+export function estimatePreliminaryBeta1Deg(params: {
+  uStageMs: number;
+  dhStageJkg: number;
+  reaction: number;
+}): number {
+  const { uStageMs, dhStageJkg, reaction } = params;
+  const alpha1Deg = reaction >= 0.45 ? 18.0 : 14.0;
+  const alpha1Rad = (alpha1Deg * Math.PI) / 180.0;
+  const hNozzle = Math.max((1.0 - reaction) * dhStageJkg, 100.0);
+  const c1 = 0.96 * Math.sqrt(2.0 * hNozzle);
+  const c1u = c1 * Math.cos(alpha1Rad);
+  const c1a = c1 * Math.sin(alpha1Rad);
+  const w1u = c1u - uStageMs;
+  const beta1Raw = (Math.atan2(c1a, w1u) * 180.0) / Math.PI;
+  const clamped = Math.min(135.0, Math.max(15.0, Number.isFinite(beta1Raw) ? beta1Raw : 45.0));
+  return Number(clamped.toFixed(1));
 }
 
 export function generatePreliminaryDesign(
@@ -180,6 +372,10 @@ export function generatePreliminaryDesign(
     const d_mean_m: number[] = [];
     const reaction: number[] = [];
     const delta_tip_m: number[] = [];
+    const profile_ref: (StageProfileRef | null)[] = [];
+    const root_axial_width_mm: (number | null)[] = [];
+    const cascade: (StageCascadeIn | null)[] = [];
+    const dhStageEst = dhIsen / Math.max(zSection, 1);
 
     // 3. Progressão estágio a estágio + verificação de tensão centrífuga
     for (let stIdx = 0; stIdx < zSection; stIdx++) {
@@ -261,6 +457,33 @@ export function generatePreliminaryDesign(
       }
       reaction.push(reactVal);
       delta_tip_m.push(architecture === "reaction" ? 0.0003 : 0.0004);
+
+      // Seleção automática de perfil + pé (fixação) e ângulo construtivo β1sk
+      const profileSel = selectPreliminaryProfileForStage({
+        stageGlobal: globalStageIdx,
+        dmStageM: dmStage,
+        l2StageM: l2Stage,
+        rpm: input.rpm,
+        tempSecC,
+        materialId,
+        minSafetyFactor,
+      });
+      if (profileSel.warning) {
+        warnings.push(profileSel.warning);
+      }
+      profile_ref.push(profileSel.profileRef);
+      root_axial_width_mm.push(profileSel.rootAxialWidthMm);
+
+      const uStage = omega * (dmStage / 2);
+      const beta1Deg = estimatePreliminaryBeta1Deg({
+        uStageMs: uStage,
+        dhStageJkg: dhStageEst,
+        reaction: reactVal,
+      });
+      cascade.push({
+        chord_axial_mm: profileSel.chordMm,
+        inlet_blade_angle_deg: beta1Deg,
+      });
     }
 
     if (sec.outlet.x !== null && sec.outlet.x < 0.88) {
@@ -274,6 +497,9 @@ export function generatePreliminaryDesign(
       reaction,
       delta_tip_m,
       diameter_mode: input.sectionDiameterModes?.[secIdx] ?? diameterMode,
+      profile_ref,
+      root_axial_width_mm,
+      cascade,
     });
   }
 
@@ -430,6 +656,14 @@ export function generatePreliminaryDesign(
       stressStatus,
       ...(hpValveCount !== undefined ? { hpValveCount, hpWeightedDpPct } : {}),
       ...(lpValveCount !== undefined ? { lpValveCount, lpWeightedDpPct } : {}),
+      assignedProfileStages: sections_geometry.reduce(
+        (acc, s) => acc + (s.profile_ref?.filter(Boolean).length ?? 0),
+        0
+      ),
+      unassignedProfileStages: sections_geometry.reduce(
+        (acc, s) => acc + (s.profile_ref?.filter((p) => !p).length ?? 0),
+        0
+      ),
     },
     warnings,
   };

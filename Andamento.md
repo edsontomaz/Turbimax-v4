@@ -11,8 +11,8 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - **Núcleo Termodinâmico, Aerodinâmico e Mecânico em TypeScript (`src/lib/turbine/`)**:
   - `iapwsIf97.ts` e `steamProps.ts`: equações oficiais **IAPWS-IF97** (Regiões 1, 2 e 4), inversões `(P, h)`, `(P, s)`, `(h, s)` e curva de saturação (`x = 1,00` e `x = 0,88`) em cache.
   - `losses.ts`, `cycleBalance.ts`, `stage1d.ts`, `solver.ts`, `curtisStage.ts`, `offdesignStage.ts`, `nozzleGoverning.ts`, `valveSizing.ts`, `powerTrain.ts`: solvers 0D/1D, multiestágio, Roda Curtis, off-design, regulação V1–V4 e válvulas (1–3 cones).
-  - **Pré-Projeto Automático (Fase 1)**:
-    - `preliminaryDesign.ts`: `generatePreliminaryDesign` com arquiteturas `action`/`reaction`/`curtis_action`, limites de tensão centrífuga ($\sigma_{\text{cf}} = k\rho\omega^2 r_m l_2$), sugestão automática de válvulas AP/BP e preservação de `diameter_mode` (`diameterMode` e `sectionDiameterModes` com $D_c$ constante por seção).
+  - **Pré-Projeto Automático (Fase 1 + Válvulas/Perfis Automáticos)**:
+    - `preliminaryDesign.ts`: `generatePreliminaryDesign` com arquiteturas `action`/`reaction`/`curtis_action`, limites de tensão centrífuga ($\sigma_{\text{cf}} = k\rho\omega^2 r_m l_2$), preservação de `diameter_mode`, válvulas HP escalonadas (`1..4` via `HP_VALVE_FRACTIONS`), `pipeNozzle` em AP e BP, seleção automática de perfil/pé (`selectPreliminaryProfileForStage`, `root_axial_width_mm`) e ângulo construtivo $\beta_{1\text{sk}}$ (`estimatePreliminaryBeta1Deg`, `chord_axial_mm`, `inlet_blade_angle_deg`) sincronizados diretamente com `GeometryEditor.tsx` e `ValveSizingPanel.tsx`.
   - **Acoplamento Aerodinâmico Real (Fase 2)**:
     - `stage1d.ts` e `turbine.ts`: parâmetros opcionais de cascata (`StageCascadeIn`, `computeCascadeDerivedParams` com $\sin\alpha_1 \approx O_1/t_1$).
     - `losses.ts` e `solver.ts`: decomposição de perdas (`cascade_loss_breakdown` com bordo de fuga $\zeta_{\text{кр}}$, onda, incidência e secundária $\bar{l}, \bar{t}$).
@@ -69,6 +69,7 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Fase 7 — Complemento Mecânico, Dinâmica e Fabricação**: altura fixa `h`, `ShroudSpec`, `computeRotorInertia` ($GD^2 = 4J$), `rotorDynamics.ts`, `exportCad.ts` (CSV/DXF R12), BOM preliminar e impressão.
 - [x] **Exportação DXF R12 da Cascata Montada**: `exportAssembledCascadeToDxf` em `exportCad.ts` e botão **Exportar Cascata DXF** no `Dashboard.tsx`.
 - [x] **Exportação de Folha de Dados em Excel e Relatório Executivo em PDF**: `exportExcel.ts` (`exceljs`), `exportPdf.ts` (`jspdf` + `jspdf-autotable`), botões no `Dashboard.tsx` e testes em `src/lib/export.test.ts`.
+- [x] **Pré-Projeto Automático — Válvulas, Bocal BP, Perfis e $\beta_{1\text{sk}}$**: HP `1..4`, `pipeNozzle` BP, sincronização de cones no `ValveSizingPanel.tsx`, seleção automática de perfil/pé/ângulo em `preliminaryDesign.ts` e refinamentos de layout em `GeometryEditor.tsx`.
 - [x] Suíte de testes (`npm test` — **36 passed, 1 skipped, 0 failed**), `npm run calibrate` (**14/14 LP + 3/3 presets OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---

@@ -434,6 +434,27 @@ const valveSizing_1 = require("./valveSizing");
         strict_1.default.ok(withExt.suggestedValves.lp.pipeNozzle);
         strict_1.default.equal(withExt.suggestedValves.lp.pipeNozzle.name, "Bocal Admissão BP");
         strict_1.default.ok(withExt.suggestedValves.lp.pipeNozzle.inner_diameter_mm >= 50);
+        // 2b. Seleção automática de perfil, pé (fixação) e ângulo β1sk por estágio
+        for (const sec of withExt.sections_geometry) {
+            strict_1.default.equal(sec.profile_ref?.length, sec.d_mean_m.length);
+            strict_1.default.equal(sec.root_axial_width_mm?.length, sec.d_mean_m.length);
+            strict_1.default.equal(sec.cascade?.length, sec.d_mean_m.length);
+            for (let i = 0; i < sec.d_mean_m.length; i++) {
+                const pref = sec.profile_ref[i];
+                strict_1.default.ok(pref !== null);
+                const resolved = (0, mechanics_1.resolveStageCatalog)(pref);
+                strict_1.default.ok(resolved !== null, `Perfil ${JSON.stringify(pref)} não resolvido no catálogo`);
+                const beta1 = sec.cascade[i]?.inlet_blade_angle_deg;
+                strict_1.default.ok(beta1 != null && Number.isFinite(beta1) && beta1 >= 15 && beta1 <= 135, `β1sk fora da faixa física: ${beta1}`);
+            }
+        }
+        const firstHpSize = withExt.sections_geometry[0].profile_ref[0] && "size" in withExt.sections_geometry[0].profile_ref[0]
+            ? withExt.sections_geometry[0].profile_ref[0].size
+            : 0;
+        const lastLpSec = withExt.sections_geometry[withExt.sections_geometry.length - 1];
+        const lastLpRef = lastLpSec.profile_ref[lastLpSec.profile_ref.length - 1];
+        const lastLpSize = lastLpRef && "size" in lastLpRef ? lastLpRef.size : 0;
+        strict_1.default.ok(lastLpSize >= firstHpSize, `Esperado porte final BP (${lastLpSize}) >= porte inicial AP (${firstHpSize})`);
         // 3. Alta tensão centrífuga + efeito proporcional de taperFactorK
         const highStressFull = (0, preliminaryDesign_1.generatePreliminaryDesign)({
             P_in_pa: 65e5,

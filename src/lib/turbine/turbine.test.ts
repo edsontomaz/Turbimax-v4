@@ -518,6 +518,34 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.equal(withExt.suggestedValves!.lp!.pipeNozzle!.name, "Bocal Admissão BP");
     assert.ok(withExt.suggestedValves!.lp!.pipeNozzle!.inner_diameter_mm >= 50);
 
+    // 2b. Seleção automática de perfil, pé (fixação) e ângulo β1sk por estágio
+    for (const sec of withExt.sections_geometry) {
+      assert.equal(sec.profile_ref?.length, sec.d_mean_m.length);
+      assert.equal(sec.root_axial_width_mm?.length, sec.d_mean_m.length);
+      assert.equal(sec.cascade?.length, sec.d_mean_m.length);
+      for (let i = 0; i < sec.d_mean_m.length; i++) {
+        const pref = sec.profile_ref![i];
+        assert.ok(pref !== null);
+        const resolved = resolveStageCatalog(pref);
+        assert.ok(resolved !== null, `Perfil ${JSON.stringify(pref)} não resolvido no catálogo`);
+        const beta1 = sec.cascade![i]?.inlet_blade_angle_deg;
+        assert.ok(
+          beta1 != null && Number.isFinite(beta1) && beta1 >= 15 && beta1 <= 135,
+          `β1sk fora da faixa física: ${beta1}`
+        );
+      }
+    }
+    const firstHpSize = withExt.sections_geometry[0].profile_ref![0] && "size" in withExt.sections_geometry[0].profile_ref![0]!
+      ? withExt.sections_geometry[0].profile_ref![0]!.size
+      : 0;
+    const lastLpSec = withExt.sections_geometry[withExt.sections_geometry.length - 1];
+    const lastLpRef = lastLpSec.profile_ref![lastLpSec.profile_ref!.length - 1];
+    const lastLpSize = lastLpRef && "size" in lastLpRef ? lastLpRef.size : 0;
+    assert.ok(
+      lastLpSize >= firstHpSize,
+      `Esperado porte final BP (${lastLpSize}) >= porte inicial AP (${firstHpSize})`
+    );
+
     // 3. Alta tensão centrífuga + efeito proporcional de taperFactorK
     const highStressFull = generatePreliminaryDesign({
       P_in_pa: 65e5,

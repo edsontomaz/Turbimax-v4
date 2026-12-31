@@ -43,3 +43,6 @@ next-env.d.ts
 data/SteamSizedb.db
 data/SteamSizedb.db-shm
 data/SteamSizedb.db-wal
+
+# local notes / links (never commit)
+link.txt
