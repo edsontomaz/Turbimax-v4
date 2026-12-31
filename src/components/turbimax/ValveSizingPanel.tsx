@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import type { SuggestedValveGroup } from "@/lib/turbine";
 import { sizeOrEvaluateValves } from "@/services/turbineApi";
 import type {
   FullTurbineRequest,
@@ -22,6 +23,8 @@ interface Props {
   defaultTinC?: number;
   defaultFlowTH?: number;
   hasSolverData?: boolean;
+  /** Grupo de válvulas sugerido pelo Pré-Projeto Automático (sincroniza geometria e cones) */
+  suggestedValveGroup?: SuggestedValveGroup | null;
   onSizingResultChange?: (result: ValveSizingResponse | null) => void;
 }
 
@@ -145,6 +148,7 @@ export function ValveSizingPanel({
   defaultTinC,
   defaultFlowTH,
   hasSolverData = true,
+  suggestedValveGroup,
   onSizingResultChange,
 }: Props) {
   const [profileMode, setProfileMode] = useState<ValveProfile>("auto");
@@ -234,6 +238,65 @@ export function ValveSizingPanel({
     defaultTinC,
     defaultFlowTH,
   ]);
+
+  // Sincroniza válvulas e cones sequenciais quando o Pré-Projeto Automático sugere um grupo AP/BP
+  useEffect(() => {
+    if (!suggestedValveGroup || suggestedValveGroup.valves.length === 0) return;
+
+    setProfileMode("custom");
+    setPInBar(Number((suggestedValveGroup.P_in_pa / 1e5).toFixed(2)));
+    setTInC(Number((suggestedValveGroup.T_in_k - 273.15).toFixed(1)));
+
+    const mapped: ValveRowState[] = suggestedValveGroup.valves.map((v) => {
+      const g = v.recommended_geometry;
+      const d1Mm = Number((g.d1_m * 1000).toFixed(1));
+      const d2Mm = g.d2_m != null ? Number((g.d2_m * 1000).toFixed(1)) : null;
+      const strokeMm = Number(((g.stroke_m ?? 0.03) * 1000).toFixed(1));
+      const cones = g.cones ?? [];
+      // Cones sequenciais proporcionais ao curso quando não vierem explícitos na geometria
+      const lCone1 =
+        cones[0]?.l_cone_m != null
+          ? Number((cones[0].l_cone_m * 1000).toFixed(1))
+          : Number(Math.max(2.0, strokeMm * 0.15).toFixed(1));
+      const aCone1 = cones[0]?.alpha_cone_deg ?? 20.0;
+      const lCone2 =
+        cones[1]?.l_cone_m != null
+          ? Number((cones[1].l_cone_m * 1000).toFixed(1))
+          : Number(Math.max(3.0, strokeMm * 0.25).toFixed(1));
+      const aCone2 = cones[1]?.alpha_cone_deg ?? 26.0;
+      const lCone3 =
+        cones[2]?.l_cone_m != null ? Number((cones[2].l_cone_m * 1000).toFixed(1)) : null;
+      const aCone3 = cones[2]?.alpha_cone_deg ?? null;
+
+      return {
+        name: v.name,
+        seat_type: g.seat_type ?? "double",
+        flow_t_h: Number((v.target_flow_kg_s * 3.6).toFixed(2)),
+        d1_mm: d1Mm,
+        d2_mm: d2Mm,
+        d2_minus_d1_mm: d2Mm != null ? Number(Math.max(0, d2Mm - d1Mm).toFixed(1)) : 1,
+        d_stem_mm: Number(((g.d_stem_m ?? 0) * 1000).toFixed(1)),
+        l_cone1_mm: lCone1,
+        alpha_cone1_deg: aCone1,
+        l_cone2_mm: lCone2,
+        alpha_cone2_deg: aCone2,
+        l_cone3_mm: lCone3,
+        alpha_cone3_deg: aCone3,
+        stroke_mm: strokeMm,
+        zeta_open: g.zeta_open ?? 3.0,
+        n_nozzles: null,
+      };
+    });
+
+    setValves(mapped);
+
+    if (suggestedValveGroup.pipeNozzle) {
+      setNozzleEnabled(true);
+      setNozzleName(suggestedValveGroup.pipeNozzle.name);
+      setNozzleIdMm(Number(suggestedValveGroup.pipeNozzle.inner_diameter_mm.toFixed(0)));
+      setNozzleVelLimit(suggestedValveGroup.pipeNozzle.velocity_limit_m_s);
+    }
+  }, [suggestedValveGroup]);
 
   const runCalc = useCallback(async () => {
     if (valves.length === 0) return;

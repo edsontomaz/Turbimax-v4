@@ -155,12 +155,15 @@ function generatePreliminaryDesign(input) {
         const cTarget = input.valveTargetVelocityMs ?? 55;
         const maxDpRel = input.valveMaxDpRel ?? 0.04;
         const zetaOpen = input.valveZetaOpen ?? 3.0;
-        const countHP = input.valveCountHP ?? (input.m_dot_in_kg_s <= 25 ? 3 : 4);
-        const fracsHP = countHP === 4
-            ? [0.35, 0.35, 0.15, 0.15]
-            : countHP === 3
-                ? [0.42, 0.43, 0.15]
-                : Array.from({ length: countHP }, () => 1 / countHP);
+        const HP_VALVE_FRACTIONS = {
+            1: [1.0],
+            2: [0.6, 0.4],
+            3: [0.42, 0.43, 0.15],
+            4: [0.35, 0.35, 0.15, 0.15],
+        };
+        const rawCountHP = input.valveCountHP ?? (input.m_dot_in_kg_s <= 25 ? 3 : 4);
+        const countHP = Math.min(4, Math.max(1, Math.round(rawCountHP)));
+        const fracsHP = HP_VALVE_FRACTIONS[countHP];
         const hpValves = fracsHP.map((f, idx) => valveSizing_1.ValveSizing.size_valve({
             name: `V${idx + 1}`,
             flow_kg_s: input.m_dot_in_kg_s * f,

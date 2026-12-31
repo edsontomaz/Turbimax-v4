@@ -142,11 +142,16 @@ export function TurbimaxDashboard() {
   const [prelimTaperK, setPrelimTaperK] = useState("0.75");
   const [prelimIncludeValves, setPrelimIncludeValves] = useState(true);
   const [prelimValveSeat, setPrelimValveSeat] = useState<"double" | "single">("double");
-  const [prelimValveCountHP, setPrelimValveCountHP] = useState<"auto" | "3" | "4">("auto");
+  const [prelimValveCountHP, setPrelimValveCountHP] = useState<
+    "auto" | "1" | "2" | "3" | "4"
+  >("auto");
   const [prelimValveVel, setPrelimValveVel] = useState("55");
   const [prelimValveMaxDpPct, setPrelimValveMaxDpPct] = useState("4");
   const [prelimRunning, setPrelimRunning] = useState(false);
   const [prelimSummary, setPrelimSummary] = useState<PreliminaryDesignResult["summary"] | null>(null);
+  const [prelimSuggestedValves, setPrelimSuggestedValves] = useState<
+    PreliminaryDesignResult["suggestedValves"] | null
+  >(null);
 
   async function handleGeneratePreliminary() {
     setPrelimRunning(true);
@@ -189,6 +194,10 @@ export function TurbimaxDashboard() {
       };
       setReq(nextReq);
       setPrelimSummary(json.summary);
+      setPrelimSuggestedValves(json.suggestedValves ?? null);
+      if (json.suggestedValves?.hp?.weightedDpRel != null) {
+        setHpValveWeightedDpRel(json.suggestedValves.hp.weightedDpRel);
+      }
       setPrelimModalOpen(false);
 
       // Dispara automaticamente o solver com a geometria gerada
@@ -1476,6 +1485,7 @@ export function TurbimaxDashboard() {
                     req={req}
                     projectName={projectName}
                     hasSolverData={Boolean(data)}
+                    suggestedValveGroup={prelimSuggestedValves?.hp ?? null}
                     onSizingResultChange={(res) =>
                       setHpValveWeightedDpRel(res?.weighted_dp_rel ?? null)
                     }
@@ -1501,6 +1511,7 @@ export function TurbimaxDashboard() {
                       req={req}
                       projectName={projectName}
                       hasSolverData={Boolean(data)}
+                      suggestedValveGroup={prelimSuggestedValves?.lp ?? null}
                       title={`Válvulas de Baixa Pressão (BP) — Após Extração (${(firstExt.pressure_pa / 1e5).toFixed(2)} bar)`}
                       stageType="LP"
                       defaultPinBar={
@@ -1789,30 +1800,6 @@ export function TurbimaxDashboard() {
                     <option value="curtis_action">Curtis + Ação (1º est. regulador)</option>
                   </select>
                 </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
-                    <span>Material da Palheta</span>
-                    <FieldHelp
-                      title="Material da Palheta"
-                      description="Define a densidade (ρ) e o limite de escoamento em função da temperatura da seção para calcular a tensão centrífuga admissível."
-                      align="right"
-                    />
-                  </div>
-                  <select
-                    value={req.blade_material_id ?? "X20CrMo13"}
-                    onChange={(e) =>
-                      setReq({ ...req, blade_material_id: e.target.value as MaterialId })
-                    }
-                    className="h-8 w-full rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground"
-                  >
-                    {BLADE_MATERIALS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.id}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               </div>
 
               <details className="rounded-xs border border-border bg-surface-2 p-2.5">
@@ -1917,11 +1904,15 @@ export function TurbimaxDashboard() {
                         <select
                           value={prelimValveCountHP}
                           onChange={(e) =>
-                            setPrelimValveCountHP(e.target.value as "auto" | "3" | "4")
+                            setPrelimValveCountHP(
+                              e.target.value as "auto" | "1" | "2" | "3" | "4"
+                            )
                           }
                           className="h-8 w-full rounded-xs border border-border bg-surface px-1.5 text-xs"
                         >
                           <option value="auto">Auto</option>
+                          <option value="1">1</option>
+                          <option value="2">2</option>
                           <option value="3">3</option>
                           <option value="4">4</option>
                         </select>

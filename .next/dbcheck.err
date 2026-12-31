@@ -162798,3 +162798,13 @@ Import trace:
 https://nextjs.org/docs/messages/module-not-found
 
 
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)

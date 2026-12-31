@@ -323,10 +323,56 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
       </div>
 
       <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
-        <div className="px-2.5 py-1.5 bg-surface-2 border-b border-border">
+        <div className="px-2.5 py-1.5 bg-surface-2 border-b border-border flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
             Geometria do Canal (<span className="normal-case">Dm / ρ</span>)
           </h3>
+          <div
+            className="flex items-center gap-2.5 text-[11px] text-foreground"
+            role="group"
+            aria-label="Referência de diâmetro do canal"
+          >
+            <label
+              className="inline-flex items-center gap-1 cursor-pointer select-none"
+              title="Diâmetro informado em cada estágio é o diâmetro médio (Dm)"
+            >
+              <input
+                type="checkbox"
+                checked={(req.sections_geometry[0]?.diameter_mode ?? "mean") === "mean"}
+                onChange={() => {
+                  onChange({
+                    ...req,
+                    sections_geometry: req.sections_geometry.map((s) => ({
+                      ...s,
+                      diameter_mode: "mean",
+                    })),
+                  });
+                }}
+                className="h-3.5 w-3.5 rounded-xs border-border accent-primary cursor-pointer"
+              />
+              <span>Ø médio</span>
+            </label>
+            <label
+              className="inline-flex items-center gap-1 cursor-pointer select-none"
+              title="Diâmetro informado em cada estágio é o diâmetro do colar/base (Dc)"
+            >
+              <input
+                type="checkbox"
+                checked={req.sections_geometry[0]?.diameter_mode === "collar"}
+                onChange={() => {
+                  onChange({
+                    ...req,
+                    sections_geometry: req.sections_geometry.map((s) => ({
+                      ...s,
+                      diameter_mode: "collar",
+                    })),
+                  });
+                }}
+                className="h-3.5 w-3.5 rounded-xs border-border accent-primary cursor-pointer"
+              />
+              <span>Ø colar</span>
+            </label>
+          </div>
         </div>
 
         <div className="p-2 space-y-2">
@@ -341,48 +387,16 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                 className="border border-border rounded-xs bg-surface-2"
               >
                 <div className="px-2 py-1 bg-surface-2 border-b border-border flex items-center justify-between gap-1 text-[11px]">
-                  <span className="font-semibold text-primary">
+                  <span className="text-[11px] font-semibold text-primary">
                     Seção {sIdx + 1} ({sec.d_mean_m.length} est.)
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    <div
-                      className="inline-flex overflow-hidden rounded-xs border border-border bg-surface-2 p-0.5 text-[9px]"
-                      role="group"
-                      aria-label="Referência de diâmetro da seção"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => updateSectionDiameterMode(sIdx, "mean")}
-                        className={`rounded-xs px-1.5 py-0.5 font-medium transition-colors cursor-pointer ${
-                          (sec.diameter_mode ?? "mean") === "mean"
-                            ? "bg-white dark:bg-[#222830] text-primary shadow-xs"
-                            : "text-neutral-muted hover:text-gray-900 dark:hover:text-gray-200"
-                        }`}
-                        title="Diâmetro informado em cada estágio é o diâmetro médio (Dm)"
-                      >
-                        Ø médio
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateSectionDiameterMode(sIdx, "collar")}
-                        className={`rounded-xs px-1.5 py-0.5 font-medium transition-colors cursor-pointer ${
-                          sec.diameter_mode === "collar"
-                            ? "bg-white dark:bg-[#222830] text-primary shadow-xs"
-                            : "text-neutral-muted hover:text-gray-900 dark:hover:text-gray-200"
-                        }`}
-                        title="Diâmetro informado em cada estágio é o diâmetro do colar/base (Dc)"
-                      >
-                        Ø colar
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => addStage(sIdx)}
-                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary hover:underline cursor-pointer"
-                    >
-                      <PlusIcon className="w-3 h-3" /> Estágio
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addStage(sIdx)}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    <PlusIcon className="w-3 h-3" /> Estágio
+                  </button>
                 </div>
                 <div className="p-1.5 space-y-1.5">
                   {sec.d_mean_m.map((d, stIdx) => {

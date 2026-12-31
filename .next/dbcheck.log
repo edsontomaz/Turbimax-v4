@@ -96,3 +96,30 @@
  POST /api/v1/valves/size 200 in 147ms (next.js: 137ms, application-code: 10ms)
 ✓ Compiled in 487ms
 ✓ Compiled in 12ms
+✓ Compiled in 643ms
+ GET / 200 in 4.4s (next.js: 1124ms, application-code: 3.3s)
+ GET /api/v1/catalog 500 in 1300ms (next.js: 1255ms, application-code: 46ms)
+ GET /api/v1/steam/saturation-dome 200 in 1745ms (next.js: 1703ms, application-code: 42ms)
+ GET /api/v1/projects 200 in 2.6s (next.js: 2.6s, application-code: 49ms)
+ GET /api/v1/presets 200 in 2.6s (next.js: 272ms, application-code: 2.4s)
+ GET /api/v1/projects 200 in 14ms (next.js: 4ms, application-code: 10ms)
+✓ Compiled in 368ms
+ GET /api/v1/projects/2 200 in 491ms (next.js: 471ms, application-code: 20ms)
+ POST /api/v1/turbine/preliminary 200 in 688ms (next.js: 654ms, application-code: 34ms)
+ POST /api/v1/turbine/solve 200 in 459ms (next.js: 368ms, application-code: 91ms)
+✓ Compiled in 131ms
+ POST /api/v1/turbine/preliminary 200 in 14ms (next.js: 5ms, application-code: 9ms)
+ POST /api/v1/turbine/solve 200 in 113ms (next.js: 3ms, application-code: 109ms)
+ GET /.well-known/appspecific/com.chrome.devtools.json 200 in 9.6s (next.js: 8.6s, generate-params: 6.3s, application-code: 940ms)
+ GET /.well-known/appspecific/com.chrome.devtools.json 200 in 1140ms (next.js: 453ms, generate-params: 8ms, application-code: 687ms)
+✓ Compiled in 568ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 200 in 1247ms (next.js: 464ms, generate-params: 13ms, application-code: 782ms)
+✓ Compiled in 114ms
+ POST /api/v1/turbine/preliminary 200 in 17ms (next.js: 4ms, application-code: 14ms)
+ POST /api/v1/turbine/solve 200 in 92ms (next.js: 4ms, application-code: 88ms)
+ GET /api/v1/projects 200 in 12ms (next.js: 4ms, application-code: 8ms)
+ GET /api/v1/projects/1 200 in 22ms (next.js: 11ms, application-code: 11ms)
+ POST /api/v1/turbine/solve 200 in 182ms (next.js: 4ms, application-code: 178ms)
+ POST /api/v1/turbine/solve 200 in 392ms (next.js: 4ms, application-code: 388ms)
+✓ Compiled in 386ms
+✓ Compiled in 1097ms
