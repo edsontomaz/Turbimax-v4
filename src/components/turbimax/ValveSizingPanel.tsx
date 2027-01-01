@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { SuggestedValveGroup } from "@/lib/turbine";
 import { sizeOrEvaluateValves } from "@/services/turbineApi";
 import type {
   FullTurbineRequest,
+  HpValveInput,
   ValveSeatType,
   ValveSizingMode,
   ValveSizingRequest,
@@ -25,6 +26,7 @@ interface Props {
   hasSolverData?: boolean;
   /** Grupo de válvulas sugerido pelo Pré-Projeto Automático (sincroniza geometria e cones) */
   suggestedValveGroup?: SuggestedValveGroup | null;
+  onHpValvesChange?: (valves: HpValveInput[] | null) => void;
   onSizingResultChange?: (result: ValveSizingResponse | null) => void;
 }
 
@@ -150,6 +152,7 @@ export function ValveSizingPanel({
   hasSolverData = true,
   suggestedValveGroup,
   onSizingResultChange,
+  onHpValvesChange,
 }: Props) {
   const [profileMode, setProfileMode] = useState<ValveProfile>("auto");
   const [mode, setMode] = useState<ValveSizingMode>("evaluate");
@@ -181,7 +184,13 @@ export function ValveSizingPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const revision = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+  const [pending, setPending] = useState(false);
+
   useEffect(() => {
+    // Ao personalizar, preserve as linhas do perfil que deu origem à edição.
+    if (profileMode === "custom") return;
     if (effectiveProfile === "custom" && !hasSolverData) {
       setPInBar(0);
       setTInC(0);
@@ -228,6 +237,7 @@ export function ValveSizingPanel({
     setNozzleIdMm(bundle.nozzleIdMm);
     setNozzleVelLimit(bundle.nozzleVelLimit);
   }, [
+    profileMode,
     effectiveProfile,
     hasSolverData,
     req.P_in_pa,
@@ -300,6 +310,9 @@ export function ValveSizingPanel({
 
   const runCalc = useCallback(async () => {
     if (valves.length === 0) return;
+    window.clearTimeout(timer.current);
+    const current = ++revision.current;
+    setPending(false);
     setLoading(true);
     setError(null);
 
@@ -313,7 +326,7 @@ export function ValveSizingPanel({
       max_dp_rel: maxDpPct / 100,
       round_to_mm: 5,
       stroke_margin_factor: 1.15,
-      valves: valves.map((v) => {
+      valves: valves.map((v, i) => {
         const cones = [
           { l: v.l_cone1_mm, a: v.alpha_cone1_deg },
           { l: v.l_cone2_mm, a: v.alpha_cone2_deg },
@@ -326,7 +339,7 @@ export function ValveSizingPanel({
           .map((c) => ({ l_cone_m: c.l / 1000, alpha_cone_deg: c.a }));
 
         return {
-          name: v.name || "V",
+          name: v.name.trim() || "V" + (i + 1),
           flow_kg_s: v.flow_t_h / 3.6,
           seat_type: v.seat_type,
           d1_m: mode === "evaluate" ? v.d1_mm / 1000 : null,
@@ -355,14 +368,16 @@ export function ValveSizingPanel({
 
     try {
       const res = await sizeOrEvaluateValves(payload);
+      if (current !== revision.current) return;
       setResult(res);
       onSizingResultChange?.(res);
     } catch (e) {
+      if (current !== revision.current) return;
       setError(e instanceof Error ? e.message : "Erro ao calcular válvulas.");
       setResult(null);
       onSizingResultChange?.(null);
     } finally {
-      setLoading(false);
+      if (current === revision.current) setLoading(false);
     }
   }, [
     mode,
@@ -380,26 +395,45 @@ export function ValveSizingPanel({
   ]);
 
   useEffect(() => {
-    if (valves.length === 0) return;
-    const id = window.setTimeout(() => {
-      void runCalc();
-    }, 250);
-    return () => window.clearTimeout(id);
+    setLoading(false);
+    setResult(null);
+    setPending(valves.length > 0);
+    setError(null);
+    if (!valves.length) return;
+    timer.current = window.setTimeout(() => void runCalc(), 250);
+    return () => {
+      revision.current++;
+      window.clearTimeout(timer.current);
+    };
   }, [runCalc, valves.length]);
+
+  useEffect(() => {
+    if (stageType !== "HP" || !onHpValvesChange) return;
+    onHpValvesChange(profileMode === "custom" ? valves.map((v, i) => ({
+      name: v.name.trim() || "V" + (i + 1),
+      max_flow_kg_s: v.flow_t_h / 3.6,
+      n_nozzles: v.n_nozzles ?? undefined,
+      dp_rel: result?.results[i]?.evaluation.dp_rel,
+    })) : null);
+  }, [stageType, profileMode, valves, result, onHpValvesChange]);
 
   function updateValve<K extends keyof ValveRowState>(
     idx: number,
     field: K,
     value: ValveRowState[K]
   ) {
+    setProfileMode("custom");
     setValves((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
   }
 
   function addValve() {
+    setProfileMode("custom");
+    let next = valves.length + 1;
+    while (valves.some(v => v.name === "V" + next)) next++;
     setValves((prev) => [
       ...prev,
       {
-        name: `V${prev.length + 1}`,
+        name: "V" + next,
         seat_type: "double",
         flow_t_h: 15.0,
         d1_mm: 90,
@@ -420,11 +454,13 @@ export function ValveSizingPanel({
   }
 
   function removeValve(idx: number) {
+    setProfileMode("custom");
     setValves((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
   }
 
   function applySizedToEvaluate() {
     if (!result || result.mode !== "size") return;
+    setProfileMode("custom");
     setValves((prev) =>
       prev.map((row, i) => {
         const sz = result.results[i]?.sizing;
@@ -482,11 +518,11 @@ export function ValveSizingPanel({
           </select>
           <button
             onClick={() => void runCalc()}
-            disabled={loading}
+            disabled={!valves.length || (loading && !pending)}
             className="inline-flex items-center gap-1 bg-primary-solid hover:bg-primary-strong disabled:opacity-50 text-white font-semibold px-2.5 py-1 rounded-[3px] cursor-pointer"
           >
             <PlayIcon className="w-3 h-3" />
-            {loading ? "Calculando..." : "Recalcular"}
+            {pending && profileMode === "custom" ? "Recalcular • pendente" : loading ? "Calculando..." : "Recalcular"}
           </button>
         </div>
       </div>
@@ -583,7 +619,7 @@ export function ValveSizingPanel({
                       </select>
                     </td>
                     <td className="py-1 px-1.5 text-right">
-                      <input type="number" step={0.5} value={v.flow_t_h} onChange={(e) => updateValve(idx, "flow_t_h", Number(e.target.value))} className={`w-16 ${inputCls}`} />
+                      <input type="number" step={0.01} value={v.flow_t_h} onChange={(e) => updateValve(idx, "flow_t_h", Number(e.target.value))} className={`w-16 ${inputCls}`} />
                     </td>
                     <td className="py-1 px-1.5 text-right">
                       <input type="number" value={v.d1_mm} disabled={mode === "size"} onChange={(e) => updateValve(idx, "d1_mm", Number(e.target.value))} className={`w-14 ${inputCls} disabled:opacity-40`} />

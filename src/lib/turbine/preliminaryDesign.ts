@@ -32,10 +32,15 @@ export function inferPreliminaryArchitecture(sections: { reaction: number[] }[])
   return mean >= REACTION_THRESHOLD ? "reaction" : "action";
 }
 
+function estimateRotorBladeCount(dMeanMm: number, chordMm: number, pitchToChord: number) {
+  return Math.max(20, Math.round((Math.PI * dMeanMm) / (pitchToChord * chordMm)));
+}
+
 export interface PreliminaryStatorProfile {
   id?: number;
   code: string;
   chord_mm?: number | null;
+  pitch_mm?: number | null;
   trailing_edge_mm?: number | null;
   inlet_angle_deg?: number | null;
   outlet_angle_deg?: number | null;
@@ -606,9 +611,22 @@ export function generatePreliminaryDesign(
         alpha1Deg,
       });
       if (stator) assignedStatorStages++;
-      const partial = globalStageIdx === 1 && input.injector_segments?.length
-        ? injectorAdmission(input.injector_segments, dmStage, input.e_partial_first_stage).e
-        : input.e_partial_first_stage ?? 1;
+      const segments = globalStageIdx === 1 ? input.injector_segments : undefined;
+      const partial = segments?.length
+        ? injectorAdmission(segments, dmStage, input.e_partial_first_stage).e
+        : globalStageIdx === 1 ? input.e_partial_first_stage ?? 1 : 1;
+
+      // O diâmetro armazenado em modo colar é Dc, não Dm.
+      const dMeanMm = 1000 * (secDiameterMode === "collar" ? dmStage : d_mean_m[stIdx]);
+      const pitchToChord = architecture === "reaction" ? 0.65 : 0.70;
+      const statorPitch = stator?.pitch_mm != null && Number.isFinite(stator.pitch_mm) && stator.pitch_mm > 0
+        ? stator.pitch_mm
+        : stator?.chord_mm ? pitchToChord * stator.chord_mm : undefined;
+      const nozzleCount = segments?.length
+        ? segments.reduce((sum, segment) => sum + segment.nozzle_count, 0)
+        : statorPitch && Number.isFinite(partial) && partial > 0
+          ? Math.max(1, Math.round((partial * Math.PI * dMeanMm) / statorPitch))
+          : undefined;
       cascade.push({
         stator_role: globalStageIdx === 1 &&
           (architecture === "curtis_action" || partial < 1)
@@ -617,6 +635,8 @@ export function generatePreliminaryDesign(
         stator_profile_code: stator?.code,
         stator_chord_axial_mm: stator?.chord_mm ?? undefined,
         trailing_edge_mm: stator?.trailing_edge_mm ?? undefined,
+        blade_count_nozzle: nozzleCount,
+        blade_count_rotor: estimateRotorBladeCount(dMeanMm, profileSel.chordMm, pitchToChord),
         chord_axial_mm: profileSel.chordMm,
         inlet_blade_angle_deg: beta1Deg,
       });

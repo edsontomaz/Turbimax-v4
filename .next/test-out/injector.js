@@ -59,6 +59,9 @@ function evaluateInjectorRingPreliminary(ring, diameterM, inletPa, chamberPa, te
     if (![diameterM, height, wall, inletPa, chamberPa, tempC].every(Number.isFinite) ||
         height <= 0 || height >= diameterM || wall <= 0 || chamberPa <= 0 || deltaPa < 0)
         throw new Error("Geometria ou pressões do anel injetor inválidas.");
+    const curve = materials_1.MATERIALS[ring.material_id]?.curve;
+    if (!curve || tempC < curve[0].tempC || tempC > curve[curve.length - 1].tempC)
+        throw new Error("Temperatura fora da curva do material do anel.");
     const axialN = deltaPa * Math.PI * diameterM * height;
     // Membrana cilíndrica fina. Não avalia flexão, fixações ou concentrações locais.
     const stressMPa = deltaPa * diameterM / (2 * wall * 1e6);

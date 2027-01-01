@@ -37,6 +37,8 @@ import {
 } from "@/services/turbineApi";
 import type {
   FullTurbineRequest,
+  HpValveInput,
+  StageProfileRef,
   FullTurbineResponse,
   RevampBaseline,
 } from "@/types/turbine";
@@ -78,6 +80,53 @@ import { ValveSizingPanel } from "./ValveSizingPanel";
 
 type ActiveTab = "analysis" | "table" | "offdesign" | "revamp" | "curtis";
 
+const statorLabels = {
+  injector_segment: "Segmento Injetor",
+  diaphragm: "Diafragma / Estator",
+  reverser_ring: "Anel Reversor",
+};
+
+function rotorLabel(ref?: StageProfileRef | null) {
+  if (!ref) return "—";
+  switch (ref.type) {
+    case "CUSTOM_COMBO": return ref.label?.trim() || "—";
+    case "TB": return Number.isFinite(ref.size) ? "TB" + ref.size : "—";
+    case "20R60": return Number.isFinite(ref.size) ? "20R60 — " + ref.size : "—";
+    case "36A115": return "36A115 / TB-32";
+    case "50A127": return "50A127 / TB-40";
+    case "32A115":
+      if (ref.fixationTB25) return "32A115 / TB-25";
+      return ref.fixationHG ? "32A115 / HG-20" : "32A115";
+    case "20A115":
+    case "25A115": return ref.type + " / HG-" + ref.fixationHG;
+    default: return "—";
+  }
+}
+
+function oneDecimal(value?: number | null) {
+  return value != null && Number.isFinite(value) ? value.toFixed(1) : "—";
+}
+
+function stageTableRows(request: FullTurbineRequest) {
+  const numeric = (value?: number | null) => Number.isFinite(value) ? value : "—";
+  return request.sections_geometry.flatMap((section) =>
+    section.d_mean_m.map((_, i) => {
+      const cascade = section.cascade?.[i];
+      return {
+        role: statorLabels[cascade?.stator_role ?? "diaphragm"] ?? statorLabels.diaphragm,
+        stator: cascade?.stator_profile_code?.trim() || "—",
+        fixedChord: oneDecimal(cascade?.stator_chord_axial_mm),
+        alpha: oneDecimal(section.alpha1_deg?.[i]),
+        nozzles: numeric(cascade?.blade_count_nozzle),
+        rotor: rotorLabel(section.profile_ref?.[i]),
+        rotorChord: oneDecimal(cascade?.chord_axial_mm),
+        beta: oneDecimal(cascade?.inlet_blade_angle_deg),
+        blades: numeric(cascade?.blade_count_rotor),
+      };
+    })
+  );
+}
+
 const EMPTY_REQ: FullTurbineRequest = {
   P_in_pa: 0,
   T_in_k: 273.15,
@@ -101,6 +150,7 @@ export function TurbimaxDashboard() {
   const [presets, setPresets] = useState<string[]>([]);
   const [selectedPreset, setSelectedPreset] = useState("");
   const [data, setData] = useState<FullTurbineResponse | null>(null);
+  const [stageRows, setStageRows] = useState<ReturnType<typeof stageTableRows>>([]);
   const [dome, setDome] = useState<SaturationDome | null>(null);
   const [selectedStage, setSelectedStage] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>("analysis");
@@ -124,6 +174,7 @@ export function TurbimaxDashboard() {
   >([]);
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
   const [projectResetCounter, setProjectResetCounter] = useState(0);
+  const [hpValves, setHpValves] = useState<HpValveInput[] | null>(null);
   const [hpValveWeightedDpRel, setHpValveWeightedDpRel] = useState<number | null>(null);
   const sessionKey = `${activeProjectId ?? "new"}-${projectResetCounter}`;
   const [selectedModalProjectId, setSelectedModalProjectId] = useState<number | null>(null);
@@ -212,6 +263,7 @@ export function TurbimaxDashboard() {
       try {
         const solved = await solveFullTurbine(nextReq);
         setData(solved);
+        setStageRows(stageTableRows(nextReq));
         if (solved.stages.length > 0) {
           setSelectedStage(solved.stages[0].stage_global);
         }
@@ -256,6 +308,8 @@ export function TurbimaxDashboard() {
       setReq(proj.payload);
       setActiveProjectId(proj.id);
       setHpValveWeightedDpRel(null);
+      setHpValves(null);
+      setPrelimSuggestedValves(null);
       setProjectResetCounter((c) => c + 1);
       setProjectName(proj.model || proj.code);
       setSelectedPreset("");
@@ -392,6 +446,8 @@ export function TurbimaxDashboard() {
         setSelectedStage(null);
         setPrelimSummary(null);
         setHpValveWeightedDpRel(null);
+        setHpValves(null);
+        setPrelimSuggestedValves(null);
         setReq(EMPTY_REQ);
         setProjectName("Novo Projeto");
         setProjectResetCounter((c) => c + 1);
@@ -450,6 +506,7 @@ export function TurbimaxDashboard() {
     try {
       const res = await solveFullTurbine(req);
       setData(res);
+      setStageRows(stageTableRows(req));
       if (res.stages.length > 0) {
         setSelectedStage(res.stages[0].stage_global);
       }
@@ -1366,99 +1423,146 @@ export function TurbimaxDashboard() {
           )}
 
           {activeTab === "table" && (
-            <div className="bg-surface border border-border rounded-[3px] overflow-x-auto">
+            <div className="min-w-0 space-y-3">
               {!data ? (
                 <div className="p-6 text-center text-xs text-gray-500">
                   Execute o solver para visualizar a planilha de estágios.
                 </div>
               ) : (
-                <table className="w-full text-[11px] tabular-nums">
-                  <thead className="bg-surface-2 border-b border-border">
-                    <tr>
-                      <th className="py-1.5 px-2 text-left">Est.</th>
-                      <th className="py-1.5 px-2 text-center">Seç.</th>
-                      <th className="py-1.5 px-2 text-center">Ref.</th>
-                      <th className="py-1.5 px-2 text-right">Dc (mm)</th>
-                      <th className="py-1.5 px-2 text-right">Dm (mm)</th>
-                      <th
-                        className="py-1.5 px-2 text-right"
-                        title="Altura útil da palheta calculada pelo solver 1D (Dm - Dc)"
-                      >
-                        Hd (mm)
-                      </th>
-                      <th className="py-1.5 px-2 text-right">l₁ (mm)</th>
-                      <th className="py-1.5 px-2 text-right">l₂ (mm)</th>
-                      <th className="py-1.5 px-2 text-right">u/C₀</th>
-                      <th className="py-1.5 px-2 text-right">M₁</th>
-                      <th className="py-1.5 px-2 text-right">η_oi (%)</th>
-                      <th className="py-1.5 px-2 text-right">Pot. (kW)</th>
-                      <th className="py-1.5 px-2 text-right">P_out (bar)</th>
-                      <th className="py-1.5 px-2 text-right">T_out (°C)</th>
-                      <th className="py-1.5 px-2 text-right">Ra (kN)</th>
-                      <th className="py-1.5 px-2 text-right">σ_raiz (MPa)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {data.stages.map((st) => {
-                      const mode = st.diameter_mode ?? "mean";
-                      const dmMm = st.d_mean_m * 1000;
-                      const dcMm =
-                        st.d_collar_m !== undefined ? st.d_collar_m * 1000 : dmMm - st.l2_mm;
-                      return (
-                        <tr
-                          key={st.stage_global}
-                          onClick={() => setSelectedStage(st.stage_global)}
-                          className="hover:bg-surface-3 cursor-pointer"
-                        >
-                          <td className="py-1 px-2 font-semibold">E{st.stage_global}</td>
-                          <td className="py-1 px-2 text-center">{st.section}</td>
-                          <td className="py-1 px-2 text-center">
-                            <span
-                              className={`rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold border ${
-                                mode === "collar"
-                                  ? "bg-[#fef3c7] text-[#b45309] border-[#f59e0b]"
-                                  : "bg-surface-2 text-neutral border-border"
-                              }`}
-                            >
-                              {mode === "collar" ? "Dc" : "Dm"}
-                            </span>
-                          </td>
-                          <td
-                            className={`py-1 px-2 text-right ${
-                              mode === "collar" ? "font-semibold" : "text-neutral-muted"
-                            }`}
+                <>
+                  <div className="overflow-x-auto rounded-[3px] border border-border bg-surface">
+                    <table className="w-full text-[10px] xl:text-[11px] tabular-nums [&_td]:whitespace-nowrap">
+                      <caption className="px-3 py-2 text-left text-xs font-semibold">Termodinâmica 1D</caption>
+                      <thead className="bg-surface-2 border-b border-border">
+                        <tr>
+                          <th className="py-1.5 px-1 text-left">Est.</th>
+                          <th className="py-1.5 px-1 text-center">Seç.</th>
+                          <th className="py-1.5 px-1 text-center">Ref.</th>
+                          <th className="py-1.5 px-1 text-right">Dc<br />(mm)</th>
+                          <th className="py-1.5 px-1 text-right">Dm<br />(mm)</th>
+                          <th
+                            className="py-1.5 px-1 text-right"
+                            title="Altura útil da palheta calculada pelo solver 1D (Dm - Dc)"
                           >
-                            {dcMm.toFixed(1)}
-                          </td>
-                          <td
-                            className={`py-1 px-2 text-right ${
-                              mode === "mean" ? "font-semibold" : "text-neutral-muted"
-                            }`}
-                          >
-                            {dmMm.toFixed(1)}
-                          </td>
-                          <td className="py-1 px-2 text-right font-mono font-medium text-primary">
-                            {st.l2_mm.toFixed(1)}
-                          </td>
-                          <td className="py-1 px-2 text-right">{st.l1_mm.toFixed(1)}</td>
-                          <td className="py-1 px-2 text-right">{st.l2_mm.toFixed(1)}</td>
-                          <td className="py-1 px-2 text-right">{st.u_over_c0.toFixed(3)}</td>
-                          <td className="py-1 px-2 text-right">{st.mach1.toFixed(2)}</td>
-                          <td className="py-1 px-2 text-right">{(st.eta_oi * 100).toFixed(1)}</td>
-                          <td className="py-1 px-2 text-right font-semibold">
-                            {st.power_kw.toFixed(1)}
-                          </td>
-                          <td className="py-1 px-2 text-right">{st.P_out_bar.toFixed(3)}</td>
-                          <td className="py-1 px-2 text-right">{st.T_out_c.toFixed(1)}</td>
-                          <td className="py-1 px-2 text-right">{st.axial_thrust_kn.toFixed(2)}</td>
-                          <td className="py-1 px-2 text-right">
-                            {st.centrifugal_stress_mpa.toFixed(1)}
-                          </td>
+                            Hd<br />(mm)
+                          </th>
+                          <th className="py-1.5 px-1 text-right">l₁<br />(mm)</th>
+                          <th className="py-1.5 px-1 text-right">l₂<br />(mm)</th>
+                          <th className="py-1.5 px-1 text-right">u/C₀</th>
+                          <th className="py-1.5 px-1 text-right">M₁</th>
+                          <th className="py-1.5 px-1 text-right">η_oi<br />(%)</th>
+                          <th className="py-1.5 px-1 text-right">Pot.<br />(kW)</th>
+                          <th className="py-1.5 px-1 text-right">P_out<br />(bar)</th>
+                          <th className="py-1.5 px-1 text-right">T_out<br />(°C)</th>
+                          <th className="py-1.5 px-1 text-right">Ra<br />(kN)</th>
+                          <th className="py-1.5 px-1 text-right">σ_raiz<br />(MPa)</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {data.stages.map((st) => {
+                          const mode = st.diameter_mode ?? "mean";
+                          const dmMm = st.d_mean_m * 1000;
+                          const dcMm =
+                            st.d_collar_m !== undefined ? st.d_collar_m * 1000 : dmMm - st.l2_mm;
+                          return (
+                            <tr
+                              key={st.stage_global}
+                              onClick={() => setSelectedStage(st.stage_global)}
+                              className="hover:bg-surface-3 cursor-pointer"
+                            >
+                              <td className="py-1 px-1 font-semibold">E{st.stage_global}</td>
+                              <td className="py-1 px-1 text-center">{st.section}</td>
+                              <td className="py-1 px-1 text-center">
+                                <span
+                                  className={`rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold border ${
+                                    mode === "collar"
+                                      ? "bg-[#fef3c7] text-[#b45309] border-[#f59e0b]"
+                                      : "bg-surface-2 text-neutral border-border"
+                                  }`}
+                                >
+                                  {mode === "collar" ? "Dc" : "Dm"}
+                                </span>
+                              </td>
+                              <td
+                                className={`py-1 px-1 text-right ${
+                                  mode === "collar" ? "font-semibold" : "text-neutral-muted"
+                                }`}
+                              >
+                                {dcMm.toFixed(1)}
+                              </td>
+                              <td
+                                className={`py-1 px-1 text-right ${
+                                  mode === "mean" ? "font-semibold" : "text-neutral-muted"
+                                }`}
+                              >
+                                {dmMm.toFixed(1)}
+                              </td>
+                              <td className="py-1 px-1 text-right font-mono font-medium text-primary">
+                                {st.l2_mm.toFixed(1)}
+                              </td>
+                              <td className="py-1 px-1 text-right">{st.l1_mm.toFixed(1)}</td>
+                              <td className="py-1 px-1 text-right">{st.l2_mm.toFixed(1)}</td>
+                              <td className="py-1 px-1 text-right">{st.u_over_c0.toFixed(3)}</td>
+                              <td className="py-1 px-1 text-right">{st.mach1.toFixed(2)}</td>
+                              <td className="py-1 px-1 text-right">{(st.eta_oi * 100).toFixed(1)}</td>
+                              <td className="py-1 px-1 text-right font-semibold">
+                                {st.power_kw.toFixed(1)}
+                              </td>
+                              <td className="py-1 px-1 text-right">{st.P_out_bar.toFixed(3)}</td>
+                              <td className="py-1 px-1 text-right">{st.T_out_c.toFixed(1)}</td>
+                              <td className="py-1 px-1 text-right">{st.axial_thrust_kn.toFixed(2)}</td>
+                              <td className="py-1 px-1 text-right">
+                                {st.centrifugal_stress_mpa.toFixed(1)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="overflow-x-auto rounded-[3px] border border-border bg-surface">
+                    <table className="w-full text-right text-[11px] tabular-nums [&_td]:px-1.5 [&_td]:py-1 [&_th]:p-1.5">
+                      <caption className="px-3 py-2 text-left text-xs font-semibold">
+                        Sequência do Canal / Palhetamento
+                      </caption>
+                      <thead className="border-b border-border bg-surface-2">
+                        <tr>
+                          <th className="text-left">Est.</th>
+                          <th className="text-left">Elemento</th>
+                          <th className="text-left">Perfil / Pé</th>
+                          <th>Dm (mm)</th>
+                          <th>Altura (mm)</th>
+                          <th title="Fixa: α₁ · Rotativa: β₁sk">Ângulo (°)</th>
+                          <th>Corda b (mm)</th>
+                          <th>Z (qtd.)</th>
+                          <th>σ_raiz (MPa)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {data.stages.map((st) => {
+                          const row = stageRows[st.stage_global - 1];
+                          return [false, true].map((rotor) => (
+                            <tr
+                              key={st.stage_global + (rotor ? "-rotor" : "-fixa")}
+                              onClick={() => setSelectedStage(st.stage_global)}
+                              className={rotor ? "cursor-pointer hover:bg-surface-3" : "cursor-pointer bg-surface-2/60 hover:bg-surface-3"}
+                            >
+                              <td className="text-left font-semibold">E{st.stage_global}</td>
+                              <td className="text-left">{rotor ? "Palheta Rotativa" : row?.role ?? statorLabels.diaphragm}</td>
+                              <td className="text-left [overflow-wrap:anywhere]">{(rotor ? row?.rotor : row?.stator) ?? "—"}</td>
+                              <td>{oneDecimal(st.d_mean_m * 1000)}</td>
+                              <td>{oneDecimal(rotor ? st.l2_mm : st.l1_mm)}</td>
+                              <td>{(rotor ? row?.beta : row?.alpha) ?? "—"}</td>
+                              <td>{(rotor ? row?.rotorChord : row?.fixedChord) ?? "—"}</td>
+                              <td>{(rotor ? row?.blades : row?.nozzles) ?? "—"}</td>
+                              <td>{rotor ? oneDecimal(st.centrifugal_stress_mpa) : "—"}</td>
+                            </tr>
+                          ));
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1488,6 +1592,7 @@ export function TurbimaxDashboard() {
                   req={req}
                   projectName={projectName}
                   hasSolverData={Boolean(data)}
+                  hpValves={hpValves}
                   defaultValveDpRelFullOpen={hpValveWeightedDpRel}
                 />
                 <div id="steamsize-valve-hp">
@@ -1497,6 +1602,7 @@ export function TurbimaxDashboard() {
                     projectName={projectName}
                     hasSolverData={Boolean(data)}
                     suggestedValveGroup={prelimSuggestedValves?.hp ?? null}
+                    onHpValvesChange={setHpValves}
                     onSizingResultChange={(res) =>
                       setHpValveWeightedDpRel(res?.weighted_dp_rel ?? null)
                     }
@@ -1552,6 +1658,7 @@ export function TurbimaxDashboard() {
                 if (!baseline) return;
                 setReq(baseline.req);
                 setData(baseline.data);
+                setStageRows(stageTableRows(baseline.req));
               }}
             />
           )}

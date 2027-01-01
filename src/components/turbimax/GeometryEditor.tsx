@@ -249,6 +249,10 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
     onChange({ ...req, sections_geometry: next });
   }
 
+  function hasCascadeParams(cascade?: StageCascadeIn | null) {
+    return Object.values(cascade ?? {}).some((v) => v != null && v !== "" && !Number.isNaN(v));
+  }
+
   function handleCascadeChange(
     secIdx: number,
     stIdx: number,
@@ -263,7 +267,7 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
       );
       const cur: StageCascadeIn = { ...(nextCascade[stIdx] ?? {}) };
       cur[field] = raw === "" ? null : Number(raw);
-      const hasAny = Object.values(cur).some((v) => v != null && !Number.isNaN(v));
+      const hasAny = hasCascadeParams(cur);
       nextCascade[stIdx] = hasAny ? cur : null;
       return {
         ...sec,
@@ -511,30 +515,49 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                             </button>
                           )}
                         </div>
-                        {hasSerieAFixation && (
-                          <div className="flex items-center gap-1.5 pl-7 text-[10px]">
-                            <label className="text-neutral-muted whitespace-nowrap">
-                              Larg. axial raiz:
-                            </label>
+                        <div className="flex flex-nowrap items-center gap-3 whitespace-nowrap pl-7 text-[10px] text-neutral-muted">
+                          <label className="flex items-center min-w-0 gap-1">
+                            β₁sk (°)
                             <input
                               type="number"
-                              step="0.5"
-                              min="1"
-                              placeholder={String(getDefaultRootWidthMm(stageRef))}
-                              value={sec.root_axial_width_mm?.[stIdx] ?? ""}
+                              step="1"
+                              placeholder="—"
+                              value={sec.cascade?.[stIdx]?.inlet_blade_angle_deg ?? ""}
                               onChange={(e) =>
-                                handleRootAxialWidthChange(sIdx, stIdx, e.target.value)
+                                handleCascadeChange(
+                                  sIdx,
+                                  stIdx,
+                                  "inlet_blade_angle_deg",
+                                  e.target.value
+                                )
                               }
-                              className="w-16 bg-surface-2 border border-border rounded-xs px-1.5 py-0.5 text-right tabular-nums text-foreground"
-                              title="Largura axial da raiz no disco (mm)"
+                              className="w-12 min-w-0 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground"
+                              title="Ângulo construtivo de entrada β_1sk (°)"
                             />
-                            <span className="text-neutral-muted">mm</span>
-                          </div>
-                        )}
+                          </label>
+                          {hasSerieAFixation && (
+                            <label className="flex min-w-0 items-center gap-1">
+                              Larg. raiz:
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="1"
+                                placeholder={String(getDefaultRootWidthMm(stageRef))}
+                                value={sec.root_axial_width_mm?.[stIdx] ?? ""}
+                                onChange={(e) =>
+                                  handleRootAxialWidthChange(sIdx, stIdx, e.target.value)
+                                }
+                                className="w-12 min-w-0 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground"
+                                title="Largura axial da raiz no disco (mm)"
+                              />
+                              <span>mm</span>
+                            </label>
+                          )}
+                        </div>
                         <details className="pl-7 text-[10px]">
                           <summary className="cursor-pointer text-neutral-muted hover:text-primary select-none">
                             Cascata (opcional)
-                            {sec.cascade?.[stIdx] ? " • ativo" : ""}
+                            {hasCascadeParams(sec.cascade?.[stIdx]) ? " • ativo" : ""}
                           </summary>
                           <div className="mt-1 space-y-1.5 rounded-xs border border-border bg-surface p-1.5">
                             {sec.alpha1_deg?.[stIdx] != null && (
@@ -700,25 +723,6 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                                 }
                                 className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
                                 title="Espessura do bordo de fuga Δ_kr (mm)"
-                              />
-                            </label>
-                            <label className="flex flex-col gap-0.5 text-[9px] text-neutral-muted">
-                              β₁sk (°)
-                              <input
-                                type="number"
-                                step="1"
-                                placeholder="—"
-                                value={sec.cascade?.[stIdx]?.inlet_blade_angle_deg ?? ""}
-                                onChange={(e) =>
-                                  handleCascadeChange(
-                                    sIdx,
-                                    stIdx,
-                                    "inlet_blade_angle_deg",
-                                    e.target.value
-                                  )
-                                }
-                                className="w-full bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-right tabular-nums text-foreground text-[10px]"
-                                title="Ângulo construtivo de entrada β_1sk (°)"
                               />
                             </label>
                             </div>

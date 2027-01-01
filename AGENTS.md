@@ -3,6 +3,20 @@
     ##
     REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+    - 2027-01-01 — Atualização do Andamento.md e checkpoint de interface, palhetamento, Z₁/Z₂ e válvulas AP — main — npm test (46 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
+
+    - 2027-01-01 — Sincronização das válvulas AP personalizadas com curvas e ponto inspecionado, recálculo e aviso de segmentos incompatíveis — main local — componentes e rotas locais com 4→2→3→4 válvulas (2 × 66,01 t/h), npm test (46 aprovados, 1 ignorado, 0 falhas) e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Estimativa de Z₂ por Dm e corda e de Z₁ por segmentos ou perfil de estator no pré-projeto, com admissão parcial apenas em E1 — main local — npm test (46 aprovados, 1 ignorado, 0 falhas), npm run calibrate OK e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Planilha dividida em Termodinâmica 1D e Sequência do Canal com linhas fixa e rotativa por estágio — main local — npx tsc --noEmit sem erros, npm test (44 aprovados, 1 ignorado), renderização React (16 e 9 colunas, 3 estágios), largura visual pendente
+
+    - 2027-01-01 — Sete colunas de estator e rotor na Planilha de Estágios com geometria do cálculo — main local — npx tsc --noEmit sem erros, npm test (44 aprovados, 1 ignorado, 0 falhas), 23 colunas e duas seções verificadas
+
+    - 2027-01-01 — Alinhamento horizontal de β₁sk e Larg. raiz (mm) no GeometryEditor — main local — npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Campo β₁sk antes da largura axial da raiz em GeometryEditor e marcador de cascata por parâmetros preenchidos — main local — npx tsc --noEmit sem erros e 8 cenários do marcador verificados
+
     - 2027-01-01 — Consolidação de estator, arquitetura inicial, injetores, suporte opcional a PostgreSQL com SQLite padrão e documentação — main — git diff --cached --check OK
 
     - 2027-01-01 — Registro do adiamento da migração para PostgreSQL na seção 3 de Andamento.md — main local — revisão documental

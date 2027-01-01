@@ -131,6 +131,7 @@ const valveSizing_1 = require("./valveSizing");
         strict_1.default.equal(check(12).deltaPa, 2010000);
         strict_1.default.ok(Math.abs(check(12).axialN - 2010000 * Math.PI * 0.671 * 0.04) < 1e-6);
         strict_1.default.equal(check(12).status, "ok");
+        strict_1.default.equal(check(2).status, "warning");
         strict_1.default.equal(check(1).status, "fail");
         strict_1.default.throws(() => check(0));
     });
@@ -459,6 +460,45 @@ const valveSizing_1 = require("./valveSizing");
         P_in_pa: 65e5, T_in_k: 758.15, P_ex_pa: 2.5e5,
         m_dot_in_kg_s: 20, rpm: 6000, architecture: "action",
     };
+    (0, node_test_1.it)("estima Z₂ pelo Dm e pela corda do rotor sem inventar Z₁", () => {
+        for (const architecture of ["action", "curtis_action", "reaction"]) {
+            const result = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...preliminaryInput, architecture });
+            const ratio = architecture === "reaction" ? 0.65 : 0.70;
+            for (const sec of result.sections_geometry) {
+                sec.d_mean_m.forEach((dm, i) => {
+                    const row = sec.cascade[i];
+                    const z = row.blade_count_rotor;
+                    strict_1.default.ok(Number.isInteger(z) && z >= 20);
+                    strict_1.default.equal(z, Math.max(20, Math.round(Math.PI * dm * 1000 / (ratio * row.chord_axial_mm))));
+                    strict_1.default.equal(row.blade_count_nozzle, undefined);
+                });
+            }
+        }
+    });
+    (0, node_test_1.it)("prioriza os segmentos em E1 e aplica admissão parcial apenas no primeiro estágio global", () => {
+        const input = {
+            ...preliminaryInput, e_partial_first_stage: 0.6,
+            extractions: [{ pressure_pa: 12e5, mass_flow_kg_s: 3 }],
+            fixedStagesPerSection: [2, 2],
+        };
+        const injector_segments = [12, 12, 6, 6].map(nozzle_count => ({ nozzle_count }));
+        for (const statorProfiles of [[], [{ code: "S", chord_mm: 30, pitch_mm: 17 }]]) {
+            const result = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, injector_segments, statorProfiles });
+            strict_1.default.equal(result.sections_geometry[0].cascade[0]?.blade_count_nozzle, 36);
+            const next = result.sections_geometry[1];
+            strict_1.default.equal(next.cascade[0]?.blade_count_nozzle, statorProfiles.length ? Math.round(Math.PI * next.d_mean_m[0] * 1000 / 17) : undefined);
+        }
+        for (const pitch_mm of [undefined, 17]) {
+            const statorProfiles = [{ code: "S", chord_mm: 30, pitch_mm }];
+            const result = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, statorProfiles });
+            result.sections_geometry.forEach((sec, section) => {
+                sec.d_mean_m.forEach((dm, i) => {
+                    const e = section === 0 && i === 0 ? 0.6 : 1;
+                    strict_1.default.equal(sec.cascade[i]?.blade_count_nozzle, Math.round(e * Math.PI * dm * 1000 / (pitch_mm ?? 21)));
+                });
+            });
+        }
+    });
     (0, node_test_1.it)("infere a arquitetura pela reação média de todos os estágios", () => {
         strict_1.default.equal((0, preliminaryDesign_1.inferPreliminaryArchitecture)([{ reaction: [0.35] }]), "reaction");
         strict_1.default.equal((0, preliminaryDesign_1.inferPreliminaryArchitecture)([{ reaction: [0.5] }, { reaction: [0.25, 0.25] }]), "action");

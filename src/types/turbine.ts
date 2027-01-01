@@ -303,7 +303,11 @@ export interface StageOffDesignResponse {
 export interface ValveGroupIn {
   name: string;
   max_flow_kg_s: number;
-  n_nozzles: number;
+  n_nozzles?: number;
+}
+
+export interface HpValveInput extends ValveGroupIn {
+  dp_rel?: number;
 }
 
 export interface NozzleGoverningRequest {

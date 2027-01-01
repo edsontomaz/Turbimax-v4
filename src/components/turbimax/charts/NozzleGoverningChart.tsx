@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { solveNozzleGoverning } from "@/services/turbineApi";
 import type {
   FullTurbineRequest,
+  HpValveInput,
   NozzleGoverningPoint,
   NozzleGoverningRequest,
 } from "@/types/turbine";
@@ -13,6 +14,7 @@ interface Props {
   req: FullTurbineRequest;
   projectName: string;
   hasSolverData?: boolean;
+  hpValves?: HpValveInput[] | null;
   defaultValveDpRelFullOpen?: number | null;
 }
 
@@ -110,6 +112,7 @@ export function NozzleGoverningChart({
   req,
   projectName,
   hasSolverData = true,
+  hpValves = null,
   defaultValveDpRelFullOpen = null,
 }: Props) {
   const [profileMode, setProfileMode] = useState<MachineProfile>("auto");
@@ -121,6 +124,11 @@ export function NozzleGoverningChart({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (hpValves) setProfileMode("custom");
+    else setProfileMode((mode) => mode === "custom" ? "auto" : mode);
+  }, [hpValves]);
+
   const effectiveProfile = useMemo(() => {
     if (profileMode !== "auto") return profileMode;
     const lower = projectName.toLowerCase();
@@ -129,16 +137,39 @@ export function NozzleGoverningChart({
     return "custom";
   }, [profileMode, projectName]);
 
-  const isEmptyCustom = effectiveProfile === "custom" && !hasSolverData;
+  const isEmptyCustom = effectiveProfile === "custom" && !hasSolverData && !hpValves?.length;
 
-  const baseConfig = useMemo(() => {
+  const design = useMemo(() => {
     if (effectiveProfile === "modelo_1") return buildModelo1Base();
     if (effectiveProfile === "modelo_2") return buildModelo2Base();
     if (isEmptyCustom) return null;
     return buildCustomBase(req);
   }, [effectiveProfile, req, isEmptyCustom]);
 
+  const synced = effectiveProfile === "custom" ? hpValves : null;
+  const baseConfig = useMemo(() => {
+    if (!design || !synced) return design;
+    const valves = synced.map(({ name, max_flow_kg_s, n_nozzles }) => ({
+      name, max_flow_kg_s, n_nozzles,
+    }));
+    return {
+      ...design,
+      valves,
+      m_dot_design_kg_s: valves.reduce((sum, v) => sum + v.max_flow_kg_s, 0),
+    };
+  }, [design, synced]);
+
+  // Não associe segmentos órfãos a outra válvula após uma remoção.
+  const segments = req.injector_segments;
+  const incompatibleSegments = useMemo(() => {
+    if (!synced || !segments?.length) return false;
+    const names = new Set(synced.map(v => v.name));
+    const assigned = new Set(segments.map((seg, i) => seg.valve_label || synced[i]?.name));
+    return assigned.size !== names.size || [...assigned].some(name => !names.has(name));
+  }, [synced, segments]);
+
   useEffect(() => {
+    const baseConfig = design;
     if (!baseConfig) {
       setTOpC(0);
       setPOpBar(0);
@@ -150,9 +181,17 @@ export function NozzleGoverningChart({
     setTOpC(Number((baseConfig.T_in_design_k - 273.15).toFixed(1)));
     setPOpBar(Number((baseConfig.P_in_design_pa / 1e5).toFixed(2)));
     setPExOpBar(Number((baseConfig.P_ex_design_pa / 1e5).toFixed(3)));
-  }, [baseConfig]);
+  }, [design]);
 
   useEffect(() => {
+    setPoints([]);
+    setError(null);
+    if (synced && (synced.some(v => !Number.isFinite(v.max_flow_kg_s) || v.max_flow_kg_s <= 0)
+      || new Set(synced.map(v => v.name)).size !== synced.length)) {
+      setError("Informe vazões positivas e nomes distintos para as válvulas AP.");
+      setLoading(false);
+      return;
+    }
     if (!baseConfig || pOpBar <= 0 || baseConfig.m_dot_design_kg_s <= 0) {
       setPoints([]);
       setLoading(false);
@@ -170,7 +209,7 @@ export function NozzleGoverningChart({
 
     const payload: NozzleGoverningRequest = {
       ...baseConfig,
-      injector_segments: req.injector_segments,
+      injector_segments: incompatibleSegments ? undefined : segments,
       e_partial_first_stage: req.e_partial_first_stage,
       ...(defaultValveDpRelFullOpen != null && defaultValveDpRelFullOpen > 0
         ? { valve_dp_rel_full_open: defaultValveDpRelFullOpen }
@@ -181,27 +220,30 @@ export function NozzleGoverningChart({
       P_ex_op_pa: pExOpBar * 1e5,
     };
 
-    solveNozzleGoverning(payload)
-      .then((res) => {
-        if (!cancelled) {
-          setPoints(res);
-          setCursorIdx(Math.max(res.length - 2, 0));
-          setError(null);
-        }
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Erro ao simular válvulas.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const timer = window.setTimeout(() => {
+      solveNozzleGoverning(payload)
+        .then((res) => {
+          if (!cancelled) {
+            setPoints(res);
+            setCursorIdx(Math.max(res.length - 2, 0));
+            setError(null);
+          }
+        })
+        .catch((e) => {
+          if (!cancelled) {
+            setError(e instanceof Error ? e.message : "Erro ao simular válvulas.");
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, synced ? 100 : 0);
 
     return () => {
+      window.clearTimeout(timer);
       cancelled = true;
     };
-  }, [baseConfig, pOpBar, tOpC, pExOpBar, defaultValveDpRelFullOpen, req.injector_segments, req.e_partial_first_stage]);
+  }, [synced, baseConfig, pOpBar, tOpC, pExOpBar, defaultValveDpRelFullOpen, incompatibleSegments, segments, req.e_partial_first_stage]);
 
   const cumulativeBreakpoints = useMemo(() => {
     if (!baseConfig) return [];
@@ -290,7 +332,7 @@ export function NozzleGoverningChart({
         <div className="flex items-center gap-2">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-foreground">
             Regulação por Grupos de Bocais
-            {baseConfig ? ` (V1–V${baseConfig.valves.length} — Eqs. 2.98 e 6.29)` : ""}
+            {baseConfig ? ` (${baseConfig.valves.map(v => v.name).join(", ")} — Eqs. 2.98 e 6.29)` : ""}
           </h3>
           {baseConfig && (
             <span className="text-[10px] font-mono text-neutral-muted">
@@ -363,6 +405,12 @@ export function NozzleGoverningChart({
       )}
 
       <div className="p-3 space-y-3">
+        {incompatibleSegments && (
+          <div role="status" className="text-xs text-amber-700 dark:text-amber-300">
+            Os segmentos do injetor não correspondem às válvulas AP. Curvas calculadas sem
+            os segmentos. Revise os vínculos no editor do injetor.
+          </div>
+        )}
         {error && (
           <div className="bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-800 text-red-800 dark:text-red-200 px-3 py-1.5 rounded-[3px] text-xs">
             {error}

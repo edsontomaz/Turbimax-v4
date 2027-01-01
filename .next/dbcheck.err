@@ -162835,3 +162835,123 @@ Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_m
   41 | ... {
   code: 'SQLITE_ERROR'
 }
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+⨯ ReferenceError: hasCascadeParams is not defined
+    at <unknown> (D:\VsCode\Turbimax-v4\.next\dev\server\chunks\ssr\src_components_turbimax_02zeijt._.js:1838:75)
+    at Array.map (<anonymous>)
+    at <unknown> (src\components\turbimax\GeometryEditor.tsx:412:33)
+    at Array.map (<anonymous>)
+    at GeometryEditor (src\components\turbimax\GeometryEditor.tsx:389:34)
+  410 |                 </div>
+  411 |                 <div className="p-1.5 space-y-1.5">
+> 412 |                   {sec.d_mean_m.map((d, stIdx) => {
+      |                                 ^
+  413 |                     const globalStageNumber = stageOffset + stIdx + 1;
+  414 |                     const statorRole = sec.cascade?.[stIdx]?.stator_role;
+  415 |                     const stageRef = sec.profile_ref?.[stIdx]; {
+  digest: '882576930'
+}
+⨯ ReferenceError: hasCascadeParams is not defined
+    at <unknown> (D:\VsCode\Turbimax-v4\.next\dev\server\chunks\ssr\src_components_turbimax_02zeijt._.js:1838:75)
+    at Array.map (<anonymous>)
+    at <unknown> (src\components\turbimax\GeometryEditor.tsx:412:33)
+    at Array.map (<anonymous>)
+    at GeometryEditor (src\components\turbimax\GeometryEditor.tsx:389:34)
+  410 |                 </div>
+  411 |                 <div className="p-1.5 space-y-1.5">
+> 412 |                   {sec.d_mean_m.map((d, stIdx) => {
+      |                                 ^
+  413 |                     const globalStageNumber = stageOffset + stIdx + 1;
+  414 |                     const statorRole = sec.cascade?.[stIdx]?.stator_role;
+  415 |                     const stageRef = sec.profile_ref?.[stIdx]; {
+  digest: '882576930'
+}
+[browser] Uncaught Error: Switched to client rendering because the server rendering errored:
+
+hasCascadeParams is not defined
+    at <unknown> (D:\VsCode\Turbimax-v4\.next\dev\server\chunks\ssr\src_components_turbimax_02zeijt._.js:1838:75)
+    at Array.map (<anonymous>)
+    at <unknown> (src\components\turbimax\GeometryEditor.tsx:412:33)
+    at Array.map (<anonymous>)
+    at GeometryEditor (src\components\turbimax\GeometryEditor.tsx:389:34)
+  410 |                 </div>
+  411 |                 <div className="p-1.5 space-y-1.5">
+> 412 |                   {sec.d_mean_m.map((d, stIdx) => {
+      |                                 ^
+  413 |                     const globalStageNumber = stageOffset + stIdx + 1;
+  414 |                     const statorRole = sec.cascade?.[stIdx]?.stator_role;
+  415 |                     const stageRef = sec.profile_ref?.[stIdx];
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)

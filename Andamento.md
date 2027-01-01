@@ -73,7 +73,9 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Pré-Projeto Automático — Estator/Diafragma e $\alpha_1$**: seleção automática de estator/reversor, estimativa de $\alpha_1$ por estágio e preenchimento do seletor de cascata (`npm test` **39 passed, 1 skipped**, `npm run calibrate` **14/14 LP + 3/3 presets OK**, `npx tsc --noEmit` **0 erros**, API SQLite temp **6/6**).
 - [x] **Pré-Projeto Automático — Número de estágios do Modelo 2**. A estimativa passou de 12 para 8 estágios em reação e de 5 para 8 em ação. Com `fixedStagesPerSection: [7]`, o cálculo reproduz os 7 estágios da carcaça real.
 - [x] **Papel do estator (`stator_role`) e arquitetura inicial no Pré-Projeto**: diferenciação por arquitetura e admissão parcial (`injector_segment` / `diaphragm` / `reverser_ring`), rótulos na cascata do `GeometryEditor.tsx` e inicialização automática de `architecture` pela reação média no modal (Modelo 2 em ação: 8 estágios automáticos ou 7 fixos).
-- [x] Suíte de testes atualizada (`npm test` — **42 passed, 1 skipped, 0 failed**), `npm run calibrate` (**14/14 LP + 3/3 presets OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Interface e Pré-Projeto (`GeometryEditor`, `Planilha de Estágios` e `Z₁`/`Z₂`)**: `β₁sk (°)` alinhado na horizontal com `Larg. raiz:`, planilha dividida em **Termodinâmica 1D** (16 colunas) + **Sequência do Canal / Palhetamento** (9 colunas, linha fixa e rotativa por estágio) e estimativa automática de `Z₂` (por `Dm` e corda) e `Z₁` (por `injector_segments` ou perfil de estator, com admissão parcial apenas em `E1`).
+- [x] **Sincronização de Válvulas AP (`ValveSizingPanel` ↔ `NozzleGoverningChart`)**: edição, adição ou remoção de válvulas personalizadas (testado `4→2→3→4`, `2 × 66,01 t/h`) reflete diretamente nas curvas e no ponto inspecionado, com recálculo e aviso de segmentos incompatíveis.
+- [x] Suíte de testes atualizada (`npm test` — **46 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 

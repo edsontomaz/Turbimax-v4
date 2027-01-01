@@ -6,6 +6,7 @@ exports.estimatePreliminaryBeta1Deg = estimatePreliminaryBeta1Deg;
 exports.estimatePreliminaryAlpha1Deg = estimatePreliminaryAlpha1Deg;
 exports.selectPreliminaryStatorProfileForStage = selectPreliminaryStatorProfileForStage;
 exports.generatePreliminaryDesign = generatePreliminaryDesign;
+const injector_1 = require("./injector");
 const cycleBalance_1 = require("./cycleBalance");
 const materials_1 = require("./materials");
 const mechanics_1 = require("./mechanics");
@@ -16,6 +17,9 @@ function inferPreliminaryArchitecture(sections) {
     const values = sections.flatMap(section => section.reaction).filter(Number.isFinite);
     const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
     return mean >= REACTION_THRESHOLD ? "reaction" : "action";
+}
+function estimateRotorBladeCount(dMeanMm, chordMm, pitchToChord) {
+    return Math.max(20, Math.round((Math.PI * dMeanMm) / (pitchToChord * chordMm)));
 }
 const PRELIMINARY_PROFILE_CANDIDATES = [
     {
@@ -396,14 +400,31 @@ function generatePreliminaryDesign(input) {
             });
             if (stator)
                 assignedStatorStages++;
+            const segments = globalStageIdx === 1 ? input.injector_segments : undefined;
+            const partial = segments?.length
+                ? (0, injector_1.injectorAdmission)(segments, dmStage, input.e_partial_first_stage).e
+                : globalStageIdx === 1 ? input.e_partial_first_stage ?? 1 : 1;
+            // O diâmetro armazenado em modo colar é Dc, não Dm.
+            const dMeanMm = 1000 * (secDiameterMode === "collar" ? dmStage : d_mean_m[stIdx]);
+            const pitchToChord = architecture === "reaction" ? 0.65 : 0.70;
+            const statorPitch = stator?.pitch_mm != null && Number.isFinite(stator.pitch_mm) && stator.pitch_mm > 0
+                ? stator.pitch_mm
+                : stator?.chord_mm ? pitchToChord * stator.chord_mm : undefined;
+            const nozzleCount = segments?.length
+                ? segments.reduce((sum, segment) => sum + segment.nozzle_count, 0)
+                : statorPitch && Number.isFinite(partial) && partial > 0
+                    ? Math.max(1, Math.round((partial * Math.PI * dMeanMm) / statorPitch))
+                    : undefined;
             cascade.push({
                 stator_role: globalStageIdx === 1 &&
-                    (architecture === "curtis_action" || (input.e_partial_first_stage ?? 1) < 1)
+                    (architecture === "curtis_action" || partial < 1)
                     ? "injector_segment"
                     : architecture === "reaction" ? "reverser_ring" : "diaphragm",
                 stator_profile_code: stator?.code,
                 stator_chord_axial_mm: stator?.chord_mm ?? undefined,
                 trailing_edge_mm: stator?.trailing_edge_mm ?? undefined,
+                blade_count_nozzle: nozzleCount,
+                blade_count_rotor: estimateRotorBladeCount(dMeanMm, profileSel.chordMm, pitchToChord),
                 chord_axial_mm: profileSel.chordMm,
                 inlet_blade_angle_deg: beta1Deg,
             });
