@@ -12,7 +12,7 @@ export const airfoils = sqliteTable("dt_airfoils", {
   code: text("code").notNull().unique(),
   full_designation: text("full_designation").notNull(),
   kind: text("kind", { enum: ["airfoil_coords", "parametric"] }).notNull(),
-  component_type: text("component_type", { enum: ["rotor", "reversor"] })
+  component_type: text("component_type", { enum: ["rotor", "reversor", "stator"] })
     .notNull()
     .default("rotor"),
   area_mm2: real("area_mm2"),

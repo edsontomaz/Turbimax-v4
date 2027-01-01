@@ -10,7 +10,7 @@ export interface CatalogAirfoil {
   code: string;
   fullDesignation: string;
   kind: "airfoil_coords" | "parametric";
-  componentType?: "rotor" | "reversor";
+  componentType?: "rotor" | "reversor" | "stator";
   areaMm2: number | null;
   weightKgPerM: number | null;
   axialChordMm?: number | null;

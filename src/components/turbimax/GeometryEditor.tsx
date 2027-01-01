@@ -126,6 +126,9 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
     "36A115 / TB-32",
     "50A127 / TB-40",
   ]);
+  const stators = (catalog?.airfoils ?? []).filter(
+    (a) => a.componentType === "stator" || a.componentType === "reversor"
+  );
   const customCombos = (catalog?.combos ?? []).filter(
     (c) => !BUILTIN_COMBO_LABELS.has(c.label) && c.airfoilCode && c.rootCode
   );
@@ -242,7 +245,7 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
   function handleCascadeChange(
     secIdx: number,
     stIdx: number,
-    field: keyof StageCascadeIn,
+    field: Exclude<keyof StageCascadeIn, "stator_profile_code" | "stator_chord_axial_mm">,
     raw: string
   ) {
     const next = req.sections_geometry.map((sec, i) => {
@@ -526,18 +529,21 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                             {sec.cascade?.[stIdx] ? " • ativo" : ""}
                           </summary>
                           <div className="mt-1 space-y-1.5 rounded-xs border border-border bg-surface p-1.5">
-                            {(catalog?.airfoils ?? []).some(
-                              (a) => a.componentType === "reversor"
-                            ) && (
+                            {sec.alpha1_deg?.[stIdx] != null && (
+                              <div className="text-[10px] text-neutral-muted">
+                                α₁ preliminar {sec.alpha1_deg[stIdx]}°
+                              </div>
+                            )}
+                            {(stators.length > 0 || sec.cascade?.[stIdx]?.stator_profile_code) && (
                               <label className="flex items-center gap-1.5 text-[9px] text-neutral-muted">
-                                <span className="whitespace-nowrap">Estator (catálogo):</span>
+                                <span className="whitespace-nowrap">Perfil de Estator / Reversor</span>
                                 <select
-                                  defaultValue=""
+                                  value={sec.cascade?.[stIdx]?.stator_profile_code ?? ""}
                                   onChange={(e) => {
-                                    const af = (catalog?.airfoils ?? []).find(
+                                    const af = stators.find(
                                       (a) => a.code === e.target.value
                                     );
-                                    if (!af) return;
+
                                     const next = req.sections_geometry.map((s, i) => {
                                       if (i !== sIdx) return s;
                                       const nextCascade: (StageCascadeIn | null)[] = Array.from(
@@ -546,12 +552,9 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                                       );
                                       nextCascade[stIdx] = {
                                         ...(nextCascade[stIdx] ?? {}),
-                                        ...(af.axialChordMm != null
-                                          ? { chord_axial_mm: af.axialChordMm }
-                                          : {}),
-                                        ...(af.trailingEdgeMm != null
-                                          ? { trailing_edge_mm: af.trailingEdgeMm }
-                                          : {}),
+                                        stator_profile_code: af?.code,
+                                        stator_chord_axial_mm: af?.axialChordMm ?? undefined,
+                                        trailing_edge_mm: af?.trailingEdgeMm ?? undefined,
                                       };
                                       return { ...s, cascade: nextCascade };
                                     });
@@ -559,10 +562,14 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                                   }}
                                   className="flex-1 min-w-0 bg-surface-2 border border-border rounded-xs px-1 py-0.5 text-[10px] text-foreground"
                                 >
-                                  <option value="">Aplicar b / Δ_kr do estator...</option>
-                                  {(catalog?.airfoils ?? [])
-                                    .filter((a) => a.componentType === "reversor")
-                                    .map((a) => (
+                                  <option value="">Sem perfil</option>
+                                  {sec.cascade?.[stIdx]?.stator_profile_code &&
+                                    !stators.some(a => a.code === sec.cascade?.[stIdx]?.stator_profile_code) && (
+                                      <option value={sec.cascade[stIdx].stator_profile_code}>
+                                        {sec.cascade[stIdx].stator_profile_code}
+                                      </option>
+                                    )}
+                                  {stators.map((a) => (
                                       <option key={a.id} value={a.code}>
                                         {a.code}
                                         {a.axialChordMm ? ` (b=${a.axialChordMm} mm)` : ""}

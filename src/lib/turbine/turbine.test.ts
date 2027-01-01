@@ -47,7 +47,7 @@ import {
 } from "./mechanics";
 import { evaluateRotorDynamics, evaluateThermalClearance } from "./rotorDynamics";
 import { NozzleGoverningSolver } from "./nozzleGoverning";
-import { generatePreliminaryDesign } from "./preliminaryDesign";
+import { estimatePreliminaryAlpha1Deg, generatePreliminaryDesign } from "./preliminaryDesign";
 import { computeRadialEquilibrium } from "./radialEquilibrium";
 import { getProfile20R60, PROFILES_20R60 } from "./profiles20R60";
 import { PROFILE_25A115 } from "./profiles25A115";
@@ -470,6 +470,79 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.ok(Math.abs(byCollar.bladeHeightM - 0.05) < 1e-9);
     assert.ok(Math.abs(byCollar.dMeanM - 0.65) < 1e-9);
     assert.ok(Math.abs(byCollar.dTipM - 0.7) < 1e-9);
+  });
+
+  it("aproxima os 7 estágios do Modelo 2 e respeita a carcaça fixa", () => {
+    const preset = JSON.parse(readFileSync(path.join(process.cwd(), "presets", "modelo_2.tmx.json"), "utf8"));
+    const realZ = preset.sections_geometry[0].d_mean_m.length;
+    assert.equal(realZ, 7);
+    const input = { ...preset, architecture: "action" };
+    const action = generatePreliminaryDesign(input);
+    const reaction = generatePreliminaryDesign({ ...input, architecture: "reaction" });
+    for (const result of [action, reaction]) {
+      assert.ok(Math.abs(result.summary.totalStages - realZ) <= 1);
+      assert.ok(result.sections_geometry[0].d_mean_m.every(d => Math.PI * d * preset.rpm / 60 <= 280.02));
+    }
+    assert.ok(reaction.warnings.some(w => w.includes("incompatível")));
+    const fixed = generatePreliminaryDesign({ ...input, fixedStagesPerSection: [realZ] });
+    assert.equal(fixed.summary.totalStages, 7);
+    assert.equal(fixed.sections_geometry[0].cascade?.length, 7);
+    const higherRatio = generatePreliminaryDesign({ ...input, uOverC0Target: 0.55 });
+    assert.ok(higherRatio.summary.totalStages > action.summary.totalStages);
+    const faster = generatePreliminaryDesign({ ...input, referenceAxialVelocityMs: 200 });
+    assert.ok(faster.summary.totalStages > action.summary.totalStages);
+    assert.throws(() => generatePreliminaryDesign({ ...input, fixedStagesPerSection: [0] }));
+    assert.throws(() => generatePreliminaryDesign({ ...input, referenceAxialVelocityMs: 0 }));
+  });
+
+  const preliminaryInput = {
+    P_in_pa: 65e5, T_in_k: 758.15, P_ex_pa: 2.5e5,
+    m_dot_in_kg_s: 20, rpm: 6000, architecture: "action" as const,
+  };
+
+  it("estima α1 finito e crescente de Curtis a reação", () => {
+    for (const uOverC0 of [0.48, NaN, Infinity, -100, 100]) {
+      const curtis = estimatePreliminaryAlpha1Deg({ architecture: "curtis_action", reaction: 0.05, uOverC0 });
+      const action = estimatePreliminaryAlpha1Deg({ architecture: "action", reaction: 0.15, uOverC0 });
+      const reaction = estimatePreliminaryAlpha1Deg({ architecture: "reaction", reaction: 0.5, uOverC0 });
+      assert.ok(curtis >= 12 && curtis <= 16 && action >= 14 && action <= 20);
+      assert.ok(reaction >= 18 && reaction <= 26 && curtis < action && action < reaction);
+    }
+  });
+
+  it("seleciona estatores por porte e ângulo sem alterar o rotor", () => {
+    const baseline = generatePreliminaryDesign(preliminaryInput);
+    const result = generatePreliminaryDesign({
+      ...preliminaryInput,
+      statorProfiles: [
+        { code: "grande", chord_mm: 300, outlet_angle_deg: 17 },
+        { code: "desviado", chord_mm: 30, outlet_angle_deg: 40 },
+        { code: "E30", chord_mm: 30, outlet_angle_deg: 17, trailing_edge_mm: 0.6 },
+      ],
+    });
+    assert.equal(result.summary.assignedStatorStages, result.summary.totalStages);
+    for (const [i, sec] of result.sections_geometry.entries()) {
+      assert.equal(sec.alpha1_deg?.length, sec.d_mean_m.length);
+      for (const [j, row] of sec.cascade!.entries()) {
+        assert.equal(row?.stator_profile_code, "E30");
+        assert.equal(row?.stator_chord_axial_mm, 30);
+        assert.equal(row?.trailing_edge_mm, 0.6);
+        const rotor = baseline.sections_geometry[i].cascade![j];
+        assert.equal(row?.chord_axial_mm, rotor?.chord_axial_mm);
+        assert.equal(row?.inlet_blade_angle_deg, rotor?.inlet_blade_angle_deg);
+      }
+    }
+  });
+
+  it("mantém α1 sem catálogo e avisa uma única vez", () => {
+    for (const statorProfiles of [undefined, []]) {
+      const result = generatePreliminaryDesign({ ...preliminaryInput, statorProfiles });
+      assert.equal(result.warnings.filter(w => w.includes("component_type")).length, 1);
+      for (const sec of result.sections_geometry) {
+        assert.ok(sec.alpha1_deg?.every(Number.isFinite));
+        assert.ok(sec.cascade?.every(row => row?.stator_profile_code === undefined));
+      }
+    }
   });
 
   it("gera pré-projeto automático (ação, reação, curtis+ação, tensão centrífuga e válvulas AP/BP)", () => {

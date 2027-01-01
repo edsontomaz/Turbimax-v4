@@ -3,6 +3,10 @@
     ##
     REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+    - 2026-12-31 — Revisão de Z com velocidades Curtis e média da rampa, Dm de referência, avisos e parâmetros opcionais no pré-projeto do Modelo 2 (reação 12 → 8 estágios, ação 5 → 8, carcaça fixa 7) — main local — npm test (40 aprovados, 1 ignorado, 0 falhas), npm run calibrate (14/14 LP + 3/3 presets OK) e npx tsc --noEmit (0 erros)
+
+    - 2026-12-31 — Seleção automática de estator/diafragma (stator e reversor), estimativa de α₁ por estágio e preenchimento do seletor de cascata — main local — npm test (39 aprovados, 1 ignorado, 0 falhas), npm run calibrate (14/14 LP + 3/3 presets OK), npx tsc --noEmit (0 erros) e API com SQLite temporário (6/6)
+
     - 2026-12-31 — Seleção automática de perfil, pé (`profile_ref`, `root_axial_width_mm`) e ângulo construtivo $\beta_{1\text{sk}}$ (`cascade` com `chord_axial_mm` e `inlet_blade_angle_deg`) por estágio em `src/lib/turbine/preliminaryDesign.ts` (`selectPreliminaryProfileForStage`, `estimatePreliminaryBeta1Deg`, `assignedProfileStages`), aplicado diretamente no `Dashboard.tsx`/`GeometryEditor.tsx` e coberto em `turbine.test.ts` — main local — `npm test` (36 passed, 1 skipped, 0 failed), `npm run calibrate` (14/14 LP + 3/3 presets OK) e `npx tsc --noEmit` (0 erros)
 
     - 2026-12-31 — Adicionado cálculo de `pipeNozzle` (`Bocal Admissão BP`) no grupo BP (`suggestedValves.lp`) em `src/lib/turbine/preliminaryDesign.ts` (sincronizado automaticamente pelo `ValveSizingPanel.tsx` via `Dashboard.tsx`) e cobertura no teste de `generatePreliminaryDesign` em `turbine.test.ts` — main local — `npm test` (36 passed, 1 skipped, 0 failed) e `npx tsc --noEmit` (0 erros)

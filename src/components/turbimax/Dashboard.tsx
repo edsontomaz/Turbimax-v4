@@ -169,6 +169,9 @@ export function TurbimaxDashboard() {
           rpm: req.rpm,
           extractions: req.extractions,
           architecture: prelimArch,
+          sections_geometry: req.sections_geometry.map(({ d_mean_m, reaction, diameter_mode }) => ({
+            d_mean_m, reaction, diameter_mode,
+          })),
           diameterMode: req.sections_geometry[0]?.diameter_mode ?? "mean",
           sectionDiameterModes: req.sections_geometry.map(
             (s) => s.diameter_mode ?? "mean"
@@ -1584,6 +1587,16 @@ export function TurbimaxDashboard() {
                   ? "Atenção"
                   : "OK"}
             </span>
+            {prelimSummary.stageCountWarnings?.map(message => (
+              <span key={message} className="text-amber-700 dark:text-amber-300">{message}</span>
+            ))}
+            {prelimSummary.assignedStatorStages != null && (
+              <span>
+                {prelimSummary.assignedStatorStages
+                  ? `Estatores: ${prelimSummary.assignedStatorStages}/${prelimSummary.totalStages}`
+                  : "Nenhum perfil de estator disponível no catálogo."}
+              </span>
+            )}
             {prelimSummary.hpValveCount !== undefined && (
               <span>
                 Válvulas AP: <strong>{prelimSummary.hpValveCount}</strong> (ΔP/P₀ ≈{" "}

@@ -44,6 +44,8 @@ export function resolveAnnulusFromArea(params: {
 }
 
 export interface StageCascadeIn {
+  stator_profile_code?: string;
+  stator_chord_axial_mm?: number;
   /** Corda axial b [mm] */
   chord_axial_mm?: number | null;
   /** Número de palhetas fixas (estator) Z1 */
