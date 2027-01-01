@@ -90,6 +90,8 @@ export interface RotorDynamicsInput {
   nominalRpm: number;
   /** Rotação de desarme/trip [rpm] (padrão: 1.1 * nominalRpm) */
   tripRpm?: number;
+  minContinuousRpm?: number;
+  maxContinuousRpm?: number;
   /** Módulo de elasticidade E [Pa] (padrão: 200e9 Pa) */
   youngModulusPa?: number;
   /** Módulo de cisalhamento G [Pa] (padrão: 78e9 Pa) */

@@ -147,3 +147,279 @@ describe("Exportação Excel (.xlsx) e PDF", () => {
     assert.ok(pdfData.materialWarning && pdfData.materialWarning.includes("typical"));
   });
 });
+
+import { buildCfdExportPackage, formatCfdBoundaryCsv, formatCfdBoundaryJson } from "./turbine/exportCfd";
+
+describe("CFD", () => {
+  it("exports periodic geometry, SI units and nullable fields", () => {
+    const pkg = buildCfdExportPackage('A,"B"', SAMPLE_DATA, {
+      ...SAMPLE_REQ, sections_geometry: [{
+        ...SAMPLE_REQ.sections_geometry[0], cascade: [{ blade_count_rotor: 60, blade_count_nozzle: NaN }],
+      }],
+    });
+    const s = pkg.stages[0];
+    assert.equal(s.sectorAngleRotorDeg, 6);
+    assert.equal(s.pitchRotorMm, Math.PI * s.dMeanMm! / 60);
+    assert.equal(s.z1, null);
+    assert.equal(s.pitchStatorMm, null);
+    assert.equal(s.ePartial, 0.86);
+    assert.equal(s.p2StaticPa, SAMPLE_DATA.stages[0].P_out_bar * 1e5);
+    assert.deepEqual(JSON.parse(formatCfdBoundaryJson(pkg)), pkg);
+    const csv = formatCfdBoundaryCsv(pkg).split("\r\n");
+    assert.equal(csv.length, pkg.stages.length + 1);
+    assert.ok(csv[0].includes("sectorAngleRotorDeg"));
+    assert.ok(csv[1].startsWith('"A,""B""",E1,'));
+  });
+
+  it("checks shock, compressibility and wet steam thresholds on both rows", () => {
+    const physics = (mach1: number, mach2: number, x_out: number | null) =>
+      buildCfdExportPackage("Test", { ...SAMPLE_DATA, stages: [
+        { ...SAMPLE_DATA.stages[0], mach1, mach2, x_out },
+      ] }, SAMPLE_REQ).stages[0].recommendedPhysics;
+    assert.ok(physics(0.9, 0, null).transonicShockModel);
+    assert.ok(physics(0, 0.9, null).transonicShockModel);
+    assert.ok(!physics(0.899, 0.3, 0.98).transonicShockModel);
+    assert.ok(physics(0, 0.3, null).compressible);
+    assert.ok(!physics(0.29, 0, null).compressible);
+    assert.ok(physics(0, 0, 0.979).wetSteamModel);
+    assert.ok(!physics(0, 0, 0.98).wetSteamModel);
+    assert.ok(!physics(0, 0, null).wetSteamModel);
+  });
+});
+
+it("exports solved CFD states from the 1D API", async () => {
+  const { POST } = await import("../app/api/v1/turbine/solve/route");
+  const result = await POST(new Request("http://localhost/api/v1/turbine/solve", {
+    method: "POST", body: JSON.stringify(SAMPLE_REQ),
+  }));
+  const data = await result.json();
+  assert.equal(result.status, 200, data.detail);
+  const { stages } = buildCfdExportPackage("API", data, SAMPLE_REQ);
+  assert.deepEqual(stages.map(s => s.ePartial), [0.86, null]);
+  assert.deepEqual(stages.map(s => s.turbulenceIntensityPct), [5, 4]);
+  for (const s of stages) {
+    for (const n of [s.p0InPa, s.t0InK, s.massFlowKgS, s.p1StaticPa, s.t1StaticK, s.reynolds1, s.mach2]) {
+      assert.ok(n != null && Number.isFinite(n) && n > 0);
+    }
+  }
+});
+
+import { buildFeaExportPackage, formatFeaBoundaryCsv, formatFeaBoundaryJson } from "./turbine/exportFea";
+
+describe("FEA", () => {
+  it("checks thermal thresholds independently and serializes missing loads safely", () => {
+    const checks = (input: number, output: number) => buildFeaExportPackage("Test", {
+      ...SAMPLE_DATA, stages: [{ ...SAMPLE_DATA.stages[0], inletStaticK: input + 273.15, T_out_c: output }],
+    }, SAMPLE_REQ).stages[0].recommendedChecks;
+    assert.ok(checks(360, 340).creepRequired);
+    assert.ok(!checks(359, 340).creepRequired);
+    assert.ok(checks(400, 380).thermalTransientRequired);
+    assert.ok(checks(390, 310).thermalTransientRequired);
+    assert.ok(!checks(390, 311).thermalTransientRequired);
+    const pkg = buildFeaExportPackage('A,"B"', SAMPLE_DATA, SAMPLE_REQ);
+    const s = pkg.stages[0];
+    assert.equal(s.sectorAngleRotorDeg, null);
+    assert.equal(s.tangentialForceRuN, null);
+    assert.equal(s.centrifugalForceN, null);
+    assert.equal(s.creepLifeHours, null);
+    assert.equal(s.thermalExpansionCoeff1e6K, null);
+    assert.ok(s.recommendedChecks.notchFactorWarning);
+    assert.deepEqual(JSON.parse(formatFeaBoundaryJson(pkg)), pkg);
+    const csv = formatFeaBoundaryCsv(pkg).split("\r\n");
+    assert.equal(csv.length, 3);
+    assert.ok(csv[0].includes("thermalTransientRequired"));
+    assert.ok(csv[1].startsWith('"A,""B""",E1,'));
+  });
+
+  it("uses the solved loads, TB section and specified rotor count", async () => {
+    const { POST } = await import("../app/api/v1/turbine/solve/route");
+    const req: FullTurbineRequest = {
+      ...SAMPLE_REQ, sections_geometry: [{
+        ...SAMPLE_REQ.sections_geometry[0],
+        profile_ref: [{ type: "32A115", size: 32, fixationTB25: 25 }, null],
+        cascade: [{ blade_count_rotor: 60 }, null],
+      }],
+    };
+    const result = await POST(new Request("http://localhost/api/v1/turbine/solve", {
+      method: "POST", body: JSON.stringify(req),
+    }));
+    const data = await result.json();
+    assert.equal(result.status, 200, data.detail);
+    const vibration = buildForcedVibrationExportPackage("Test", data, req);
+    const modal = vibration.stages[0];
+    assert.ok(modal.f1MinHz! > 0 && modal.f1MaxHz! >= modal.f1MinHz!);
+    assert.ok(modal.f1MaxTripHz! > modal.f1MaxHz!);
+    assert.equal(modal.hcfStatus, data.stages[0].bladeStress.fatigue.status);
+    assert.ok(Number.isFinite(modal.goodmanAllowableAlternatingMPa));
+    assert.deepEqual(JSON.parse(formatForcedVibrationJson(vibration)), vibration);
+    const pkg = buildFeaExportPackage("Test", data, req);
+    assert.deepEqual(JSON.parse(formatFeaBoundaryJson(pkg)), pkg);
+    const [s, next] = pkg.stages;
+    assert.equal(s.sectorAngleRotorDeg, 6);
+    assert.equal(s.fixationCode, "TB25");
+    assert.equal(s.rootAxialWidthMm, 25);
+    assert.equal(s.rootSecondNeckWidthMm, 8.75);
+    assert.equal(s.rootFlankAngleDeg, 14);
+    assert.ok(s.recommendedChecks.toothContactAnalysis);
+    for (const n of [s.areaMm2, s.iMinMm4, s.massPerMeterKgM, s.elasticModulusAtTempGPa,
+      s.rotorDensityKgM3, s.centrifugalForceN, s.bendingMomentNm, s.safetyFactor, s.fatigueGoodmanRatio]) {
+      assert.ok(n != null && Number.isFinite(n) && n > 0);
+    }
+    assert.ok(Math.abs(s.tangentialForceRuN! * 60 - s.tangentialForceRuTotalN!) < 1e-6);
+    assert.ok(Math.abs(s.axialForceRaN! * 60 - s.axialForceRaTotalN!) < 1e-6);
+    assert.equal(next.axialForceRaN, null);
+    assert.ok(Number.isFinite(next.axialForceRaTotalN));
+    assert.equal(next.tSteamInC, data.stages[1].inletStaticK - 273.15);
+  });
+});
+
+import {
+  buildRotordynamicsExportPackage,
+  formatRotordynamicsCsv,
+  formatRotordynamicsJson,
+} from "./turbine/exportRotordynamics";
+
+describe("Rotordynamics", () => {
+  it("exports global data, safe nulls and per-stage rows", () => {
+    const pkg = buildRotordynamicsExportPackage('Rotor "A", B', SAMPLE_DATA, SAMPLE_REQ);
+    assert.equal(pkg.flywheelGD2_kgm2, 4 * pkg.polarInertiaJ_kgm2!);
+    assert.equal(pkg.tripRpm, 6600);
+    assert.ok(pkg.tripRpmEstimated);
+    assert.equal(pkg.minContinuousRpm, null);
+    assert.equal(pkg.disks[0].radialClearanceHotMm, null);
+    assert.equal(pkg.disks[0].estimatedBladeRingMassKg, null);
+    assert.equal(pkg.disks[0].axialForceRaN, 18400);
+    assert.deepEqual(JSON.parse(formatRotordynamicsJson(pkg)), pkg);
+    const csv = formatRotordynamicsCsv(pkg).split("\r\n");
+    assert.equal(csv.length, 3);
+    assert.ok(csv[0].includes("diskPolarInertiaKgM2"));
+    assert.ok(csv[1].startsWith('"Rotor ""A"", B",'));
+    const missing = buildRotordynamicsExportPackage("legacy", {
+      ...SAMPLE_DATA, rotorDynamics: undefined, rotorInertia: undefined,
+      stages: [{ ...SAMPLE_DATA.stages[0], axial_thrust_kn: NaN }],
+    }, SAMPLE_REQ);
+    assert.equal(missing.disks[0].axialForceRaN, null);
+    assert.equal(missing.flywheelGD2_kgm2, null);
+    assert.deepEqual(JSON.parse(formatRotordynamicsJson(missing)), missing);
+  });
+
+  it("screens pressure and speed independently and uses continuous limits instead of trip", () => {
+    function flags(rpm: number, bar: number, critical: number) {
+      const pkg = buildRotordynamicsExportPackage("Test", {
+        ...SAMPLE_DATA, rotorDynamics: { ...SAMPLE_DATA.rotorDynamics!, firstLateralCriticalRpm: critical },
+      }, { ...SAMPLE_REQ, rpm, P_in_pa: bar * 1e5,
+        rotor_dynamics: { tripRpm: 5500, minContinuousRpm: 3000, maxContinuousRpm: 4800 } });
+      assert.equal(pkg.tripRpm, 5500);
+      assert.equal(pkg.tripRpmEstimated, false);
+      return pkg.api612Checks.unbalanceAndStabilityFlags;
+    }
+    assert.ok(flags(4500, 39, 6000).checkSubsynchronousStability);
+    assert.ok(flags(4400, 40, 6000).checkSubsynchronousStability);
+    assert.ok(!flags(4499, 39, 6000).checkSubsynchronousStability);
+    assert.ok(flags(4400, 39, 2250).checkLateralCritical);
+    assert.ok(flags(4400, 39, 6000).checkLateralCritical);
+    assert.ok(!flags(4400, 39, 6001).checkLateralCritical);
+    assert.ok(!flags(4400, 39, 2249).checkLateralCritical);
+  });
+
+  it("reconciles solved disks with shaft inertia and keeps clearances at the ends", async () => {
+    const { POST } = await import("../app/api/v1/turbine/solve/route");
+    const req: FullTurbineRequest = { ...SAMPLE_REQ, sections_geometry: [{
+      d_mean_m: [0.67,0.64,0.6], reaction: [0.05,0.1,0.1],
+      profile_ref: [{ type: "32A115", size: 32, fixationTB25: 25 }, null, null],
+      cascade: [{ blade_count_rotor: 60 }, null, null],
+    }] };
+    const result = await POST(new Request("http://localhost/api/v1/turbine/solve", {
+      method: "POST", body: JSON.stringify(req),
+    }));
+    const data = await result.json();
+    assert.equal(result.status, 200, data.detail);
+    const pkg = buildRotordynamicsExportPackage("API",data,req);
+    const [a,b,c] = pkg.disks;
+    assert.ok(a.estimatedBladeRingMassKg! > 0);
+    assert.equal(a.radialClearanceColdMm, 0.6);
+    assert.equal(b.radialClearanceHotMm, null);
+    assert.equal(c.radialClearanceHotMm, data.thermalClearances[1].hotClearanceMm);
+    const r = pkg.shaftDiameterMm! / 2000;
+    const shaftMass = Math.PI * r*r * pkg.bearingSpanMm! / 1000 * 7850;
+    const j = pkg.disks.reduce((sum,d)=>sum+d.diskPolarInertiaKgM2!, shaftMass*r*r/2);
+    assert.ok(Math.abs(j-pkg.polarInertiaJ_kgm2!) < 1e-9);
+    assert.equal(pkg.flywheelGD2_kgm2, data.rotorInertia.gd2KgM2);
+    assert.deepEqual(JSON.parse(formatRotordynamicsJson(pkg)), pkg);
+  });
+});
+
+import {
+  buildForcedVibrationExportPackage,
+  formatForcedVibrationCsv,
+  formatForcedVibrationJson,
+} from "./turbine/exportForcedVibration";
+
+describe("Forced vibration", () => {
+  it("keeps missing modal and nozzle data null and exports the six shaft orders", () => {
+    const pkg = buildForcedVibrationExportPackage("Test", SAMPLE_DATA, SAMPLE_REQ);
+    const [first, second] = pkg.stages;
+    assert.equal(first.fShaftNominalHz, 100);
+    assert.equal(first.fShaftTripHz, 110);
+    assert.ok(first.tripRpmEstimated);
+    assert.deepEqual(first.harmonics.shaft.map(h => h.nominalHz), [100,200,300,400,500,600]);
+    assert.equal(first.z1, null);
+    assert.equal(first.harmonics.npf.nominalHz, null);
+    assert.equal(first.harmonics.admission[0].order, null);
+    assert.equal(first.f1MinHz, null);
+    assert.equal(first.resonanceChecks.minMarginPct, null);
+    assert.ok(first.recommendedChecks.partialAdmissionExcitation);
+    assert.ok(!second.recommendedChecks.partialAdmissionExcitation);
+    assert.deepEqual(JSON.parse(formatForcedVibrationJson(pkg)), pkg);
+  });
+
+  it("exports active injector orders, NPF, nodal diameter and consistent CSV columns", () => {
+    const pkg = buildForcedVibrationExportPackage("Test", {
+      ...SAMPLE_DATA, stages: SAMPLE_DATA.stages.map((s,i)=>({
+        ...s, mach1:i===0?0.4:0.9,
+        admission:i===0?{e:0.65,activeSegments:3,activeEdges:6,activeArcMm:1000,edgeFraction:0.1}:undefined,
+      })),
+    }, {
+      ...SAMPLE_REQ, rotor_dynamics:{tripRpm:7200},
+      injector_segments:[12,12,6,6].map(nozzle_count=>({nozzle_count})),
+      sections_geometry:[{...SAMPLE_REQ.sections_geometry[0],
+        cascade:[{blade_count_nozzle:36,blade_count_rotor:71},null]}],
+    });
+    const [a,b]=pkg.stages;
+    assert.equal(a.tripRpmEstimated,false);
+    assert.equal(a.harmonics.npf.nominalHz,3600);
+    assert.equal(a.harmonics.npf.tripHz,4320);
+    assert.equal(a.resonanceChecks.npfNodalDiameter,35);
+    assert.ok(a.resonanceChecks.safeDiagramRecommended);
+    assert.equal(a.injectorSegments,"12 / 12 / 6 / 6");
+    assert.deepEqual(a.harmonics.admission.map(h=>h.nominalHz),[300,600,900]);
+    assert.equal(b.injectorSegments,null);
+    assert.equal(b.harmonics.admission[0].nominalHz,null);
+    assert.ok(a.recommendedChecks.acousticInteractionCheck && b.recommendedChecks.acousticInteractionCheck);
+    const rows=formatForcedVibrationCsv(pkg).split("\r\n").map(row=>row.split(","));
+    assert.equal(rows.length,3);
+    assert.ok(rows.every(row=>row.length===rows[0].length));
+    assert.equal(rows[1][rows[0].indexOf("NPFNominalHz")],"3600");
+    assert.equal(rows[2][rows[0].indexOf("NPFNominalHz")],"");
+  });
+
+  it("detects a 6EO crossing between nominal and trip and clears it at lower speed", () => {
+    const data={...SAMPLE_DATA,stages:[{...SAMPLE_DATA.stages[0],l2_mm:100,d_collar_m:0.5725}]};
+    const stage=(rpm:number)=>buildForcedVibrationExportPackage("Test",data,{
+      ...SAMPLE_REQ,rpm,sections_geometry:[{d_mean_m:[0.6725],reaction:[0.05],
+        profile_ref:[{type:"32A115",size:32,fixationTB25:25}]}],
+    }).stages[0];
+    const reference=stage(6000);
+    const staticSquared=reference.f1MinHz! ** 2 - 1.8 * 100 ** 2;
+    const crossingRpm=60*Math.sqrt(staticSquared/(36-1.8));
+    const near=stage(crossingRpm/1.05);
+    assert.ok(near.f1MinHz! > near.harmonics.shaft[5].nominalHz!);
+    assert.ok(near.f1MinTripHz! < near.harmonics.shaft[5].tripHz!);
+    assert.equal(near.resonanceChecks.nearestHarmonicOrder,"6EO");
+    assert.equal(near.resonanceChecks.minMarginPct,0);
+    assert.ok(near.recommendedChecks.harmonicResponseRequired);
+    const far=stage(crossingRpm/2);
+    assert.ok(far.resonanceChecks.minMarginPct! > 10);
+    assert.ok(!far.recommendedChecks.harmonicResponseRequired);
+  });
+});

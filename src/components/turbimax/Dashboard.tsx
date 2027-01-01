@@ -15,6 +15,10 @@ import {
   type PreliminaryDesignResult,
   setCatalogSnapshot,
 } from "@/lib/turbine";
+import { buildForcedVibrationExportPackage, formatForcedVibrationCsv, formatForcedVibrationJson } from "@/lib/turbine/exportForcedVibration";
+import { buildRotordynamicsExportPackage, formatRotordynamicsCsv, formatRotordynamicsJson } from "@/lib/turbine/exportRotordynamics";
+import { buildFeaExportPackage, formatFeaBoundaryCsv, formatFeaBoundaryJson } from "@/lib/turbine/exportFea";
+import { buildCfdExportPackage, formatCfdBoundaryCsv, formatCfdBoundaryJson } from "@/lib/turbine/exportCfd";
 import { downloadTurbineExcel } from "@/lib/exportExcel";
 import { exportTurbineToPdf } from "@/lib/exportPdf";
 import {
@@ -77,6 +81,19 @@ import { InjectorEditor } from "./InjectorEditor";
 import { NumericField } from "./NumericField";
 import { RevampComparator } from "./RevampComparator";
 import { ValveSizingPanel } from "./ValveSizingPanel";
+
+function downloadBoundaries(name: string, json: string, csv: string) {
+  for (const [ext, content, type] of [
+    ["json", json, "application/json"],
+    ["csv", csv, "text/csv;charset=utf-8"],
+  ]) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([content], { type }));
+    link.download = "steamsize-" + name + "." + ext;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+}
 
 type ActiveTab = "analysis" | "table" | "offdesign" | "revamp" | "curtis";
 
@@ -150,6 +167,7 @@ export function TurbimaxDashboard() {
   const [presets, setPresets] = useState<string[]>([]);
   const [selectedPreset, setSelectedPreset] = useState("");
   const [data, setData] = useState<FullTurbineResponse | null>(null);
+  const [solvedRequest, setSolvedRequest] = useState<FullTurbineRequest | null>(null);
   const [stageRows, setStageRows] = useState<ReturnType<typeof stageTableRows>>([]);
   const [dome, setDome] = useState<SaturationDome | null>(null);
   const [selectedStage, setSelectedStage] = useState<number | null>(null);
@@ -263,6 +281,7 @@ export function TurbimaxDashboard() {
       try {
         const solved = await solveFullTurbine(nextReq);
         setData(solved);
+        setSolvedRequest(nextReq);
         setStageRows(stageTableRows(nextReq));
         if (solved.stages.length > 0) {
           setSelectedStage(solved.stages[0].stage_global);
@@ -506,6 +525,7 @@ export function TurbimaxDashboard() {
     try {
       const res = await solveFullTurbine(req);
       setData(res);
+      setSolvedRequest(req);
       setStageRows(stageTableRows(req));
       if (res.stages.length > 0) {
         setSelectedStage(res.stages[0].stage_global);
@@ -546,8 +566,8 @@ export function TurbimaxDashboard() {
   const currentStageObj =
     data?.stages.find((s) => s.stage_global === selectedStage) ?? data?.stages[0] ?? null;
 
-  const nominalRpm = req.rpm > 0 ? req.rpm : 6000;
-  const tripRpm = nominalRpm * 1.1;
+  const nominalRpm = solvedRequest?.rpm ?? (req.rpm > 0 ? req.rpm : 6000);
+  const tripRpm = solvedRequest?.rotor_dynamics?.tripRpm ?? nominalRpm * 1.1;
 
   const campbellData = useMemo(() => {
     if (!currentStageObj) return null;
@@ -805,7 +825,7 @@ export function TurbimaxDashboard() {
               </div>
               <div className="px-3 py-2 bg-surface">
                 <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
-                  <CalculationHelp label="Tensão Máx. Raiz" text="Maior tensão centrífuga nominal na raiz do aerofólio da palheta (seção de engaste junto ao colar/cubo) entre todos os estágios: σ_cf = k · ρ · ω² · r_m · l₂. As tensões específicas do pé de fixação (pescoço, esmagamento e cisalhamento) são exibidas no card Tensão na Raiz (Catálogo)." />
+                  <CalculationHelp label="Tensão Máx. Raiz" text="Maior tensão centrífuga nominal na raiz do aerofólio da palheta (seção de engaste junto ao colar/cubo) entre todos os estágios: σ_cf = k · ρ · ω² · r_m · l₂. As tensões específicas do pé de fixação (pescoço, esmagamento e cisalhamento) são exibidas no card Tensão na Raiz." />
                 </div>
                 <div
                   className={`text-base font-bold tabular-nums ${
@@ -890,8 +910,8 @@ export function TurbimaxDashboard() {
             <div className="space-y-3">
               {!data ? (
                 <div className="bg-surface border border-border rounded-[3px] p-8 text-center text-xs text-gray-500">
-                  Selecione um preset na barra superior (ex.: <strong>Modelo 1</strong> ou{" "}
-                  <strong>Modelo 2</strong>) ou preencha os parâmetros à esquerda e clique em{" "}
+                  No menu lateral, clique em <strong>Abrir</strong> e escolha um projeto da lista.{" "}
+                  Se preferir, preencha os parâmetros à esquerda. Depois, clique em{" "}
                   <strong>Executar Solver</strong>.
                 </div>
               ) : (
@@ -909,7 +929,7 @@ export function TurbimaxDashboard() {
                         <div className="bg-surface border border-border rounded-[3px] overflow-hidden text-xs">
                           <div className="px-3 py-1.5 bg-surface-2 border-b border-border flex items-center justify-between gap-2">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
-                              Tensão na Raiz (Catálogo) — Estágio {currentStageObj.stage_global}
+                              Tensão na Raiz — Estágio {currentStageObj.stage_global}
                             </span>
                             <div className="flex items-center gap-2">
                               {currentStageObj.bladeStress.safety && (
@@ -1431,6 +1451,38 @@ export function TurbimaxDashboard() {
               ) : (
                 <>
                   <div className="overflow-x-auto rounded-[3px] border border-border bg-surface">
+                    {solvedRequest && (
+                      <>
+                        <button type="button" className="m-2 rounded-xs border border-border bg-surface-2 px-2 py-1 text-[11px] hover:border-primary print:hidden"
+                          onClick={() => {
+                            const pkg = buildCfdExportPackage(projectName, data, solvedRequest);
+                            downloadBoundaries("cfd", formatCfdBoundaryJson(pkg), formatCfdBoundaryCsv(pkg));
+                          }}>
+                          Exportar CFD (.json / .csv)
+                        </button>
+                        <button type="button" className="m-2 rounded-xs border border-border bg-surface-2 px-2 py-1 text-[11px] hover:border-primary print:hidden"
+                          onClick={() => {
+                            const pkg = buildFeaExportPackage(projectName, data, solvedRequest);
+                            downloadBoundaries("fea", formatFeaBoundaryJson(pkg), formatFeaBoundaryCsv(pkg));
+                          }}>
+                          Exportar FEA (.json / .csv)
+                        </button>
+                        <button type="button" className="m-2 rounded-xs border border-border bg-surface-2 px-2 py-1 text-[11px] hover:border-primary print:hidden"
+                          onClick={() => {
+                            const pkg = buildRotordynamicsExportPackage(projectName, data, solvedRequest);
+                            downloadBoundaries("rotordynamics", formatRotordynamicsJson(pkg), formatRotordynamicsCsv(pkg));
+                          }}>
+                          Exportar Rotordinâmica (.json / .csv)
+                        </button>
+                        <button type="button" className="m-2 rounded-xs border border-border bg-surface-2 px-2 py-1 text-[11px] hover:border-primary print:hidden"
+                          onClick={() => {
+                            const pkg = buildForcedVibrationExportPackage(projectName, data, solvedRequest);
+                            downloadBoundaries("forced-vibration", formatForcedVibrationJson(pkg), formatForcedVibrationCsv(pkg));
+                          }}>
+                          Exportar Vibração Forçada (.json / .csv)
+                        </button>
+                      </>
+                    )}
                     <table className="w-full text-[10px] xl:text-[11px] tabular-nums [&_td]:whitespace-nowrap">
                       <caption className="px-3 py-2 text-left text-xs font-semibold">Termodinâmica 1D</caption>
                       <thead className="bg-surface-2 border-b border-border">
@@ -1658,6 +1710,7 @@ export function TurbimaxDashboard() {
                 if (!baseline) return;
                 setReq(baseline.req);
                 setData(baseline.data);
+                setSolvedRequest(baseline.req);
                 setStageRows(stageTableRows(baseline.req));
               }}
             />

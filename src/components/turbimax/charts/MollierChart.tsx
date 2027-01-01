@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { SaturationDome } from "@/services/turbineApi";
 import type { MollierPoint } from "@/types/turbine";
@@ -20,18 +20,23 @@ const WEG_COLORS = {
 
 export function MollierChart({ points, dome }: Props) {
   const [hovered, setHovered] = useState<MollierPoint | null>(null);
-  const [visibleSeries, setVisibleSeries] = useState({
-    expansion: true,
-    saturation: true,
-    erosion: true,
-    isentropic: true,
-  });
 
-  if (points.length === 0) return null;
+  const plot = useRef<HTMLDivElement>(null);
+  const [{ width, height }, setSize] = useState({ width: 480, height: 360 });
+  const hasPoints = points.length > 0;
 
-  const width = 700;
-  const height = 340;
-  const padL = 58;
+  useEffect(() => {
+    if (!plot.current) return;
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      setSize({ width: Math.max(260, contentRect.width), height: contentRect.height });
+    });
+    observer.observe(plot.current);
+    return () => observer.disconnect();
+  }, [hasPoints]);
+
+  if (!hasPoints) return null;
+
+  const padL = 60;
   const padR = 22;
   const padT = 20;
   const padB = 40;
@@ -42,8 +47,10 @@ export function MollierChart({ points, dome }: Props) {
     ...(dome ? dome.x_088.map((p) => p.h) : []),
   ];
 
-  const minS = Math.min(...points.map((p) => p.s_kj_kgk)) - 0.5;
-  const maxS = Math.max(...points.map((p) => p.s_kj_kgk)) + 0.5;
+  const entropy = points.map((p) => p.s_kj_kgk);
+  const marginS = Math.max(0.05, (Math.max(...entropy) - Math.min(...entropy)) * 0.25);
+  const minS = Math.min(...entropy) - marginS;
+  const maxS = Math.max(...entropy) + marginS;
   const minH = Math.min(...points.map((p) => p.h_kj_kg), ...allH.filter((h) => h > 1800)) - 120;
   const maxH = Math.max(...points.map((p) => p.h_kj_kg)) + 120;
 
@@ -82,11 +89,7 @@ export function MollierChart({ points, dome }: Props) {
       : "";
 
   const yTicks = 5;
-  const xTicks = 5;
-
-  function toggleSeries(key: keyof typeof visibleSeries) {
-    setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
+  const xTicks = width < 340 ? 3 : 5;
 
   function handleSvgMouseMove(e: React.MouseEvent<SVGSVGElement>) {
     const svg = e.currentTarget;
@@ -136,10 +139,10 @@ export function MollierChart({ points, dome }: Props) {
       </div>
 
       <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
-        <div className="relative">
+        <div ref={plot} className="relative h-90">
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-90 bg-surface-2 rounded-xs cursor-crosshair"
+            className="absolute inset-0 w-full h-full bg-surface-2 rounded-xs cursor-crosshair"
             onMouseMove={handleSvgMouseMove}
             onMouseLeave={() => setHovered(null)}
           >
@@ -186,7 +189,7 @@ export function MollierChart({ points, dome }: Props) {
                     x={padL - 8}
                     y={y + 3.5}
                     textAnchor="end"
-                    fontSize="10"
+                    fontSize="11"
                     fill="#64748b"
                     className="tabular-nums"
                   >
@@ -214,7 +217,7 @@ export function MollierChart({ points, dome }: Props) {
                     x={x}
                     y={plotBottom + 16}
                     textAnchor="middle"
-                    fontSize="10"
+                    fontSize="11"
                     fill="#64748b"
                     className="tabular-nums"
                   >
@@ -226,7 +229,7 @@ export function MollierChart({ points, dome }: Props) {
 
             {/* Curvas e áreas recortadas à área útil */}
             <g clipPath="url(#mollier-plot-clip)">
-              {dome && visibleSeries.erosion && (
+              {dome && (
                 <>
                   <path
                     d={toAreaPath(dome.x_088)}
@@ -242,7 +245,7 @@ export function MollierChart({ points, dome }: Props) {
                 </>
               )}
 
-              {dome && visibleSeries.saturation && (
+              {dome && (
                 <path
                   d={toPath(dome.x_100)}
                   fill="none"
@@ -252,17 +255,15 @@ export function MollierChart({ points, dome }: Props) {
               )}
 
               {/* Linha isentrópica (s = const) */}
-              {visibleSeries.isentropic && (
-                <line
-                  x1={mapX(points[0].s_kj_kgk)}
-                  y1={mapY(points[0].h_kj_kg)}
-                  x2={mapX(points[0].s_kj_kgk)}
-                  y2={plotBottom}
-                  stroke={WEG_COLORS.isentropic}
-                  strokeWidth="1.4"
-                  strokeDasharray="5 4"
-                />
-              )}
+              <line
+                x1={mapX(points[0].s_kj_kgk)}
+                y1={mapY(points[0].h_kj_kg)}
+                x2={mapX(points[0].s_kj_kgk)}
+                y2={plotBottom}
+                stroke={WEG_COLORS.isentropic}
+                strokeWidth="1.4"
+                strokeDasharray="5 4"
+              />
 
               {/* Crosshair vertical no ponto em hover */}
               {hovered && (
@@ -280,48 +281,46 @@ export function MollierChart({ points, dome }: Props) {
               )}
 
               {/* Área + Linha da Expansão Real (WEG Custom Color) */}
-              {visibleSeries.expansion && (
-                <>
-                  {expAreaPath && (
-                    <path d={expAreaPath} fill="url(#weg-mollier-exp-area)" />
-                  )}
-                  <path
-                    d={expPath}
-                    fill="none"
-                    stroke={WEG_COLORS.expansion}
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  {points.map((pt, idx) => {
-                    const isActive = hovered?.stage === pt.stage;
-                    return (
-                      <g key={idx}>
-                        {isActive && (
-                          <circle
-                            cx={mapX(pt.s_kj_kgk)}
-                            cy={mapY(pt.h_kj_kg)}
-                            r={9}
-                            fill={WEG_COLORS.expansion}
-                            fillOpacity={0.18}
-                          />
-                        )}
+              <>
+                {expAreaPath && (
+                  <path d={expAreaPath} fill="url(#weg-mollier-exp-area)" />
+                )}
+                <path
+                  d={expPath}
+                  fill="none"
+                  stroke={WEG_COLORS.expansion}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                {points.map((pt, idx) => {
+                  const isActive = hovered?.stage === pt.stage;
+                  return (
+                    <g key={idx}>
+                      {isActive && (
                         <circle
                           cx={mapX(pt.s_kj_kgk)}
                           cy={mapY(pt.h_kj_kg)}
-                          r={isActive ? 5 : 3.5}
-                          fill={isActive ? "#ffffff" : WEG_COLORS.expansion}
-                          stroke={isActive ? WEG_COLORS.expansion : "#ffffff"}
-                          strokeWidth={isActive ? "2.2" : "1.4"}
-                          className="cursor-pointer transition-all"
-                          onMouseEnter={() => setHovered(pt)}
-                          onMouseLeave={() => setHovered(null)}
+                          r={9}
+                          fill={WEG_COLORS.expansion}
+                          fillOpacity={0.18}
                         />
-                      </g>
-                    );
-                  })}
-                </>
-              )}
+                      )}
+                      <circle
+                        cx={mapX(pt.s_kj_kgk)}
+                        cy={mapY(pt.h_kj_kg)}
+                        r={isActive ? 5 : 3.5}
+                        fill={isActive ? "#ffffff" : WEG_COLORS.expansion}
+                        stroke={isActive ? WEG_COLORS.expansion : "#ffffff"}
+                        strokeWidth={isActive ? "2.2" : "1.4"}
+                        className="cursor-pointer transition-all"
+                        onMouseEnter={() => setHovered(pt)}
+                        onMouseLeave={() => setHovered(null)}
+                      />
+                    </g>
+                  );
+                })}
+              </>
             </g>
 
             {/* Rótulos dos eixos */}
@@ -329,7 +328,7 @@ export function MollierChart({ points, dome }: Props) {
               x={padL + (width - padL - padR) / 2}
               y={height - 6}
               textAnchor="middle"
-              fontSize="10.5"
+              fontSize="12"
               fontWeight="500"
               fill="#475569"
             >
@@ -339,7 +338,7 @@ export function MollierChart({ points, dome }: Props) {
               x={15}
               y={padT + (plotBottom - padT) / 2}
               textAnchor="middle"
-              fontSize="10.5"
+              fontSize="12"
               fontWeight="500"
               fill="#475569"
               transform={`rotate(-90 15 ${padT + (plotBottom - padT) / 2})`}
@@ -366,71 +365,39 @@ export function MollierChart({ points, dome }: Props) {
           )}
         </div>
 
-        {/* Legenda interativa estilo WEG Design System */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-border text-[11px]">
-          <button
-            type="button"
-            onClick={() => toggleSeries("expansion")}
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-opacity cursor-pointer ${
-              visibleSeries.expansion
-                ? "border-border bg-surface-2 text-foreground"
-                : "border-transparent opacity-40 text-gray-500"
-            }`}
-          >
+        {/* Legenda */}
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-2 border-t border-border text-[11px]">
+          <span className="inline-flex items-center gap-1.5 text-foreground">
             <span
               className="w-2.5 h-2.5 rounded-full inline-block"
               style={{ backgroundColor: WEG_COLORS.expansion }}
             />
             Expansão Real
-          </button>
+          </span>
 
-          <button
-            type="button"
-            onClick={() => toggleSeries("saturation")}
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-opacity cursor-pointer ${
-              visibleSeries.saturation
-                ? "border-border bg-surface-2 text-foreground"
-                : "border-transparent opacity-40 text-gray-500"
-            }`}
-          >
+          <span className="inline-flex items-center gap-1.5 text-foreground">
             <span
               className="w-2.5 h-2.5 rounded-full inline-block"
               style={{ backgroundColor: WEG_COLORS.saturation }}
             />
             Saturação (x = 1,00)
-          </button>
+          </span>
 
-          <button
-            type="button"
-            onClick={() => toggleSeries("erosion")}
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-opacity cursor-pointer ${
-              visibleSeries.erosion
-                ? "border-border bg-surface-2 text-foreground"
-                : "border-transparent opacity-40 text-gray-500"
-            }`}
-          >
+          <span className="inline-flex items-center gap-1.5 text-foreground">
             <span
               className="w-2.5 h-2.5 rounded-full inline-block"
               style={{ backgroundColor: WEG_COLORS.erosion }}
             />
             Limite Erosão (x = 0,88)
-          </button>
+          </span>
 
-          <button
-            type="button"
-            onClick={() => toggleSeries("isentropic")}
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-opacity cursor-pointer ${
-              visibleSeries.isentropic
-                ? "border-border bg-surface-2 text-foreground"
-                : "border-transparent opacity-40 text-gray-500"
-            }`}
-          >
+          <span className="inline-flex items-center gap-1.5 text-foreground">
             <span
               className="w-2.5 h-2.5 rounded-full inline-block"
               style={{ backgroundColor: WEG_COLORS.isentropic }}
             />
             Isentrópica (s = const)
-          </button>
+          </span>
         </div>
       </div>
     </div>

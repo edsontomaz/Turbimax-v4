@@ -82,7 +82,7 @@ function evalStaticMode1Hz(
 }
 
 /** Fórmula de Southwell: f_dyn^2 = f_stat^2 + B * (N/60)^2 */
-function evalDynamicHz(fStatHz: number, rpm: number, southwellB: number): number {
+export function evalDynamicHz(fStatHz: number, rpm: number, southwellB = 1.8): number {
   const fRev = rpm / 60;
   return Math.sqrt(fStatHz * fStatHz + southwellB * fRev * fRev);
 }

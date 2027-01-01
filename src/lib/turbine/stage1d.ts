@@ -178,6 +178,13 @@ export interface StageInput {
 }
 
 export interface StageOutput {
+  inletStaticK: number;
+  inletStaticPa: number;
+  inletH0: number;
+  inletEntropy: number;
+  massFlowKgS: number;
+  t1StaticK: number;
+  inletNu: number;
   admission?: InjectorAdmission;
   d_mean_m: number;
   d_collar_m: number;
@@ -428,6 +435,13 @@ export class Stage1DSolver {
       : undefined;
 
     return {
+      inletStaticK: inp.inlet_state.T,
+      inletStaticPa: inp.inlet_state.P,
+      inletH0: h0_stag,
+      inletEntropy: inp.inlet_state.s,
+      massFlowKgS: inp.mass_flow,
+      t1StaticK: state_1.T,
+      inletNu: inp.inlet_state.mu * inp.inlet_state.v,
       ...(admission && { admission }),
       d_mean_m: inp.d_mean,
       d_collar_m: inp.d_mean - l2,

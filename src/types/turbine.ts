@@ -136,6 +136,7 @@ export interface FullTurbineRequest {
 }
 
 export interface StageBladeStress {
+  stressBladeCount?: number;
   usedCatalog: boolean;
   airfoilCode?: string;
   fixationCode?: string;
@@ -164,6 +165,17 @@ export interface StageBladeStress {
 }
 
 export interface StageSummaryOut {
+  inletStaticK?: number;
+  inletStaticPa?: number;
+  p0InPa?: number;
+  t0InK?: number;
+  massFlowKgS?: number;
+  p1StaticPa?: number;
+  t1StaticK?: number;
+  alpha1_deg?: number;
+  beta2_deg?: number;
+  mach2?: number;
+  reynolds1?: number;
   admission?: InjectorAdmission;
   section: number;
   stage_global: number;

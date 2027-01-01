@@ -289,6 +289,7 @@ export async function POST(request: Request) {
 
           bladeStress = {
             ...baseStress,
+            stressBladeCount: estimatedBladeCount,
             bearingStressMPa,
             shearStressMPa,
             bendingStressMPa: combined?.bendingStressMPa,
@@ -336,7 +337,20 @@ export async function POST(request: Request) {
           );
         }
 
+        const totalIn = SteamProperties.from_hs(st.inletH0, st.inletEntropy);
+        const chord = req.sections_geometry[sec_idx].cascade?.[st_idx]?.chord_axial_mm;
         stages_out.push({
+          inletStaticK: st.inletStaticK,
+          inletStaticPa: st.inletStaticPa,
+          p0InPa: totalIn.P,
+          t0InK: totalIn.T,
+          massFlowKgS: st.massFlowKgS,
+          p1StaticPa: st.P1_pa,
+          t1StaticK: st.t1StaticK,
+          alpha1_deg: st.alpha1_deg,
+          beta2_deg: st.beta2_deg,
+          mach2: st.mach2,
+          reynolds1: st.c1 * (chord && chord > 0 ? chord / 1000 : 0.045) / st.inletNu,
           admission: st.admission,
           section: sec_idx + 1,
           stage_global,

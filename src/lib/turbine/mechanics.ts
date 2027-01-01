@@ -842,6 +842,16 @@ export interface RotorInertiaStageInput {
   diskMassKg?: number;
 }
 
+export function equivalentRotorDisk(st: RotorInertiaStageInput, dShaft: number, rho = 7850) {
+  const rOuter = Math.max(st.dMeanM / 2.0, dShaft / 2.0);
+  const diskMass =
+    st.diskMassKg ??
+    rho * Math.PI * Math.max(rOuter * rOuter - Math.pow(dShaft / 2.0, 2), 0.001) * Math.max(st.bladeHeightM * 0.35, 0.025);
+  const diskJ = 0.5 * diskMass * (rOuter * rOuter + Math.pow(dShaft / 2.0, 2));
+
+  return { diskMass, diskJ };
+}
+
 export interface RotorInertiaInput {
   bearingSpanM: number;
   shaftDiameterM: number;
@@ -874,12 +884,7 @@ export function computeRotorInertia(inp: RotorInertiaInput): RotorInertiaResult 
   let totalJ = shaftJ;
 
   for (const st of inp.stages) {
-    const rOuter = Math.max(st.dMeanM / 2.0, dShaft / 2.0);
-    const diskMass =
-      st.diskMassKg ??
-      rho * Math.PI * Math.max(rOuter * rOuter - Math.pow(dShaft / 2.0, 2), 0.001) * Math.max(st.bladeHeightM * 0.35, 0.025);
-    const diskJ = 0.5 * diskMass * (rOuter * rOuter + Math.pow(dShaft / 2.0, 2));
-
+    const { diskMass, diskJ } = equivalentRotorDisk(st, dShaft, rho);
     totalMassKg += diskMass;
     momentAxialKgM += diskMass * st.axialPosM;
     totalJ += diskJ;

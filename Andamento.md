@@ -47,7 +47,7 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
   - Rotas ativas: `/api/health`, `/api/v1/presets`, `/api/v1/presets/[filename]`, `/api/v1/steam/saturation-dome`, `/api/v1/turbine/solve`, `/api/v1/turbine/preliminary`, `/api/v1/curtis/solve`, `/api/v1/offdesign/stodola`, `/api/v1/offdesign/stages`, `/api/v1/offdesign/nozzle-governing`, `/api/v1/valves/size`, `/api/v1/catalog` (com `component_type`) e `/api/v1/projects`.
 - **Interface CAE (`src/components/turbimax/` e `src/components/steamsize/`)**:
   - Interface restaurada em **React + Tailwind** (sem dependência de `@weg-react-ui`), com barra lateral **SteamSize** (busca, ícones, recolhimento e 7 ações originais).
-  - `Dashboard.tsx`: Inspector lateral, KPIs, planilha de estágios (`Ref.`, `Dc`, `Dm`, `Hd`), tabela **Equilíbrio Radial**, card **Perdas em Cascata**, card **Tensão na Raiz (Catálogo)** (com badge `dataSource`), card **Dinâmica do Rotor & Inércia**, impressão limpa e modais **Gerar Pré-Projeto** / **Abrir Projeto**.
+  - `Dashboard.tsx`: Inspector lateral, KPIs, planilha de estágios (`Ref.`, `Dc`, `Dm`, `Hd`), tabela **Equilíbrio Radial**, card **Perdas em Cascata**, card **Tensão na Raiz** (com badge `dataSource`), card **Dinâmica do Rotor & Inércia**, impressão limpa e modais **Gerar Pré-Projeto** / **Abrir Projeto**.
   - `GeometryEditor.tsx`: numeração global (`E1..En`), `Ø médio | Ø colar`, seletor `<optgroup>`, bloco **Cascata (opcional)** com seletor de **Perfil de Estator / Reversor**, `Larg. axial raiz (mm)` e override de altura fixa `h`.
   - `CatalogManagerModal.tsx` e `FieldHelp.tsx`: cadastro separado **Rotor - Perfil** e **Estator - Perfil** (`component_type` no SQLite), ajuda visual `?` e exportação CSV/DXF R12.
   - `MollierChart.tsx`, `OffDesignChart.tsx`, `NozzleGoverningChart.tsx`, `ValveSizingPanel.tsx`, `MechanicalSummaryBar.tsx`, `CampbellChart.tsx`, `RevampComparator.tsx`, `AirfoilCrossSection.tsx` e croquis paramétricos (`TB25`, `TB32`, `TB40`, `HG-16`, `HG-20`, `ST20,2`).
@@ -75,7 +75,12 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Papel do estator (`stator_role`) e arquitetura inicial no Pré-Projeto**: diferenciação por arquitetura e admissão parcial (`injector_segment` / `diaphragm` / `reverser_ring`), rótulos na cascata do `GeometryEditor.tsx` e inicialização automática de `architecture` pela reação média no modal (Modelo 2 em ação: 8 estágios automáticos ou 7 fixos).
 - [x] **Interface e Pré-Projeto (`GeometryEditor`, `Planilha de Estágios` e `Z₁`/`Z₂`)**: `β₁sk (°)` alinhado na horizontal com `Larg. raiz:`, planilha dividida em **Termodinâmica 1D** (16 colunas) + **Sequência do Canal / Palhetamento** (9 colunas, linha fixa e rotativa por estágio) e estimativa automática de `Z₂` (por `Dm` e corda) e `Z₁` (por `injector_segments` ou perfil de estator, com admissão parcial apenas em `E1`).
 - [x] **Sincronização de Válvulas AP (`ValveSizingPanel` ↔ `NozzleGoverningChart`)**: edição, adição ou remoção de válvulas personalizadas (testado `4→2→3→4`, `2 × 66,01 t/h`) reflete diretamente nas curvas e no ponto inspecionado, com recálculo e aviso de segmentos incompatíveis.
-- [x] Suíte de testes atualizada (`npm test` — **46 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Frente 1 — CFD 2D/3D**: exportação JSON/CSV por estágio com dados do solver e periodicidade na Planilha.
+- [x] **Frente 2 — FEA 3D**: exportação JSON/CSV por estágio com cargas, materiais, geometria, vida e alertas na Planilha.
+- [x] **Frente 3 — Rotordinâmica (API 612)**: exportação JSON/CSV com discos, inércias, folgas e triagem.
+- [x] **Frente 4 — Vibração Forçada**: exportação JSON/CSV com Campbell, `1EO–6EO`, `NPF`, segmentos, SAFE e Goodman.
+- [x] **UI (`MollierChart` e menu inicial)**: Diagrama de Mollier responsivo com legenda fixa de quatro cores e texto inicial atualizado para **Abrir** no menu lateral.
+- [x] Suíte de testes atualizada (`npm test` — **57 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 

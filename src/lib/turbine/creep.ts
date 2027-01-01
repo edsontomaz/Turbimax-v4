@@ -46,7 +46,7 @@ export interface GoverningAllowableResult {
   warnings: string[];
 }
 
-function interpolateLmpFromStress(
+export function interpolateLmpFromStress(
   curve: readonly { stressMPa: number; lmp: number }[],
   stressMPa: number
 ): number {

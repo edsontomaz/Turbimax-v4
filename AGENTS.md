@@ -3,6 +3,22 @@
     ##
     REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+    - 2027-01-01 — Atualização da seção 2 de Andamento.md e checkpoint das quatro frentes, Mollier e menu inicial — main — npm test (57 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
+
+    - 2027-01-01 — Frente 4 Vibração Forçada em JSON/CSV com Campbell, 1EO a 6EO, NPF, segmentos, SAFE e Goodman — main local — npm test (57 aprovados, 1 ignorado, 0 falhas), cruzamento 6EO, API com TB25 e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Frente 3 Rotordinâmica em JSON/CSV com discos, inércias, folgas e triagem para API 612 — main local — npm test (54 aprovados, 1 ignorado, 0 falhas), API com 3 estágios e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Texto inicial da aba de análise atualizado para Abrir no menu lateral — main local — rótulos conferidos no menu e na janela de projetos e git diff --check OK
+
+    - 2027-01-01 — Frente 2 FEA por estágio com cargas, materiais, geometria, vida e alertas em JSON/CSV na Planilha — main local — npm test (51 aprovados, 1 ignorado, 0 falhas), API com TB25 e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Legenda fixa do diagrama de Mollier com quatro cores e sem controles de visibilidade — main local — npx tsc --noEmit sem erros e conferência do JSX
+
+    - 2027-01-01 — Diagrama de Mollier responsivo com eixos maiores e margem de entropia adaptativa — main local — npx tsc --noEmit, SVG React 480 x 360 e git diff --check OK
+
+    - 2027-01-01 — Frente 1 CFD por estágio com dados do solver, periodicidade e exportação JSON/CSV na Planilha — main local — npm test (49 aprovados, 1 ignorado, 0 falhas), API com 2 estágios, npm run calibrate OK e npx tsc --noEmit sem erros
+
     - 2027-01-01 — Atualização do Andamento.md e checkpoint de interface, palhetamento, Z₁/Z₂ e válvulas AP — main — npm test (46 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
 
     - 2027-01-01 — Sincronização das válvulas AP personalizadas com curvas e ponto inspecionado, recálculo e aviso de segmentos incompatíveis — main local — componentes e rotas locais com 4→2→3→4 válvulas (2 × 66,01 t/h), npm test (46 aprovados, 1 ignorado, 0 falhas) e npx tsc --noEmit sem erros
@@ -155,7 +171,7 @@
 
     - 2026-12-22 — Adição de `root_axial_width_mm` em `SectionGeometryIn`/`GeometryEditor.tsx`/`solve/route.ts`, tabela `BladeStressComparisonTable` em `RevampComparator.tsx` e componente SVG `AirfoilCrossSection.tsx` integrado ao `Dashboard.tsx` — workspace local — `npx tsc --noEmit` (0 erros)
 
-    - 2026-12-22 — Integração de `bladeStress` (`StageBladeStress`) em `src/types/turbine.ts`, no Route Handler `src/app/api/v1/turbine/solve/route.ts` via `evaluateBladeRootStressFromCatalog` e exibição do card **Tensão na Raiz (Catálogo)** no `Dashboard.tsx` — workspace local — `npm test` (12/12 passed) e `npx tsc --noEmit` (0 erros)
+    - 2026-12-22 — Integração de `bladeStress` (`StageBladeStress`) em `src/types/turbine.ts`, no Route Handler `src/app/api/v1/turbine/solve/route.ts` via `evaluateBladeRootStressFromCatalog` e exibição do card **Tensão na Raiz** no `Dashboard.tsx` — workspace local — `npm test` (12/12 passed) e `npx tsc --noEmit` (0 erros)
 
     - 2026-12-22 — Implementação de `evaluateBladeRootStressFromCatalog` e atualização de `resolveStageCatalog` (`AirfoilCatalogSummary`, `BladeRootStressInput`, `BladeRootStressResult`) em `src/lib/turbine/mechanics.ts` para cálculo de força centrífuga e tensões no aerofólio e pescoço `HG-20`, com testes em `src/lib/turbine/turbine.test.ts` — workspace local — `npm test` (12/12 passed) e `npx tsc --noEmit` (0 erros)
 
