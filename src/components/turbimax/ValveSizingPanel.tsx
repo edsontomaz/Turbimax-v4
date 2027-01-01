@@ -13,6 +13,7 @@ import type {
   ValveSizingResponse,
 } from "@/types/turbine";
 
+import { HpFlowNotice, resizeHpValves } from "./HpFlowNotice";
 import { AlertIcon, CheckCircleIcon, PlayIcon, PlusIcon, TrashIcon } from "./Icons";
 
 interface Props {
@@ -426,7 +427,7 @@ export function ValveSizingPanel({
     setValves((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
   }
 
-  function addValve() {
+  function addValve(flowTH = 15) {
     setProfileMode("custom");
     let next = valves.length + 1;
     while (valves.some(v => v.name === "V" + next)) next++;
@@ -435,7 +436,7 @@ export function ValveSizingPanel({
       {
         name: "V" + next,
         seat_type: "double",
-        flow_t_h: 15.0,
+        flow_t_h: flowTH,
         d1_mm: 90,
         d2_mm: 91,
         d2_minus_d1_mm: 1,
@@ -571,7 +572,7 @@ export function ValveSizingPanel({
             </span>
             <button
               type="button"
-              onClick={addValve}
+              onClick={() => addValve()}
               className="inline-flex items-center gap-1 text-[10px] font-semibold bg-surface-2 border border-border text-primary px-2 py-0.5 rounded-xs cursor-pointer"
             >
               <PlusIcon className="w-3 h-3" /> Válvula
@@ -666,6 +667,18 @@ export function ValveSizingPanel({
               </tbody>
             </table>
           </div>
+          {stageType === "HP" && (
+            <HpFlowNotice
+              rows={valves}
+              targetTH={defaultFlowTH}
+              onAdd={addValve}
+              onResize={(target) => {
+                setProfileMode("custom");
+                setMode("size");
+                setValves(prev => resizeHpValves(prev, target));
+              }}
+            />
+          )}
         </div>
 
         {/* Bocal de Admissão */}

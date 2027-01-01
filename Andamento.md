@@ -80,7 +80,8 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Frente 3 — Rotordinâmica (API 612)**: exportação JSON/CSV com discos, inércias, folgas e triagem.
 - [x] **Frente 4 — Vibração Forçada**: exportação JSON/CSV com Campbell, `1EO–6EO`, `NPF`, segmentos, SAFE e Goodman.
 - [x] **UI (`MollierChart` e menu inicial)**: Diagrama de Mollier responsivo com legenda fixa de quatro cores e texto inicial atualizado para **Abrir** no menu lateral.
-- [x] Suíte de testes atualizada (`npm test` — **57 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Alertas de Vazão AP (`ValveSizingPanel` / `NozzleGoverningChart`)**: detecção de déficit/excesso em relação à vazão nominal (testado `132,02 / 186,30 t/h`, `-29,1%`), com botões para **Redimensionar restantes** ou **Adicionar haste**.
+- [x] Suíte de testes atualizada (`npm test` — **59 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 

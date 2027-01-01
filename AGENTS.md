@@ -3,6 +3,10 @@
     ##
     REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+    - 2027-01-01 — Atualização da seção 2 de Andamento.md e checkpoint dos alertas de vazão AP — main — npm test (59 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
+
+    - 2027-01-01 — Alertas de vazão AP com redistribuição e haste para o déficit — main local — React 132,02 / 186,30 t/h (-29,1%), npm test (59 aprovados, 1 ignorado, 0 falhas) e npx tsc --noEmit sem erros
+
     - 2027-01-01 — Atualização da seção 2 de Andamento.md e checkpoint das quatro frentes, Mollier e menu inicial — main — npm test (57 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
 
     - 2027-01-01 — Frente 4 Vibração Forçada em JSON/CSV com Campbell, 1EO a 6EO, NPF, segmentos, SAFE e Goodman — main local — npm test (57 aprovados, 1 ignorado, 0 falhas), cruzamento 6EO, API com TB25 e npx tsc --noEmit sem erros

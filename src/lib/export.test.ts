@@ -423,3 +423,41 @@ describe("Forced vibration", () => {
     assert.ok(!far.recommendedChecks.harmonicResponseRequired);
   });
 });
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HpFlowNotice, hpFlowBalance, resizeHpValves } from "../components/turbimax/HpFlowNotice";
+
+describe("HP valve capacity", () => {
+  const pair = [{name:"V1",flow_t_h:66.01},{name:"V2",flow_t_h:66.01}];
+  const render = (rows: typeof pair, targetTH: number) => renderToStaticMarkup(
+    createElement(HpFlowNotice, { rows, targetTH, onAdd: () => {}, onResize: () => {} })
+  );
+
+  it("shows the exact deficit and clears it for either correction", () => {
+    const html = render(pair, 186.30);
+    assert.ok(html.includes("132,02 / 186,30 t/h — déficit de 54,28 t/h (-29,1%)"), html);
+    assert.ok(html.includes("Redimensionar restantes"));
+    assert.ok(html.includes("Adicionar haste"));
+    const balance = hpFlowBalance(pair, 186.30)!;
+    assert.equal(balance.missingFlowTH, 54.28);
+    const resized = resizeHpValves(pair, balance.targetTotalFlowTH);
+    assert.deepEqual(resized.map(v => v.flow_t_h), [93.15, 93.15]);
+    assert.equal(render(resized, 186.30), "");
+    assert.equal(render([...pair, {name:"V3", flow_t_h:balance.missingFlowTH}],186.30), "");
+  });
+
+  it("respects the 2% and 10% thresholds and distributes rounding cents", () => {
+    const notice = (flow_t_h:number) => render([{name:"V1",flow_t_h}],100);
+    assert.equal(notice(98), "");
+    assert.equal(notice(102), "");
+    assert.ok(notice(97.99).includes("Adicionar haste"));
+    assert.ok(notice(110).includes("excesso"));
+    assert.ok(!notice(110).includes("sobredimensionada"));
+    assert.ok(notice(110.01).includes("sobredimensionada"));
+    assert.ok(!notice(110.01).includes("<button"));
+    assert.equal(render(pair,0), "");
+    assert.equal(render([],100), "");
+    assert.deepEqual(resizeHpValves([...pair,pair[0]],100).map(v=>v.flow_t_h),[33.34,33.33,33.33]);
+  });
+});
