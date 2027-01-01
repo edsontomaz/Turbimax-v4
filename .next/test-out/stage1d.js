@@ -4,6 +4,7 @@ exports.Stage1DSolver = void 0;
 exports.resolveAnnulusFromArea = resolveAnnulusFromArea;
 exports.hasCascadeParams = hasCascadeParams;
 exports.computeCascadeDerivedParams = computeCascadeDerivedParams;
+const injector_1 = require("./injector");
 const losses_1 = require("./losses");
 const steamProps_1 = require("./steamProps");
 /**
@@ -100,7 +101,9 @@ class Stage1DSolver {
         const psi = inp.psi ?? 0.92;
         const mu1 = inp.mu1 ?? 0.97;
         const mu2 = inp.mu2 ?? 0.95;
-        const e_partial = inp.e_partial ?? 1.0;
+        const admission = inp.injector_segments?.length && inp.diameter_mode !== "collar"
+            ? (0, injector_1.injectorAdmission)(inp.injector_segments, inp.d_mean, inp.e_partial) : undefined;
+        const e_partial = admission?.e ?? inp.e_partial ?? 1.0;
         const kappa_exit = inp.kappa_exit ?? 0.85;
         const delta_tip = inp.delta_tip ?? 0.0006;
         const d_shaft_seal = inp.d_shaft_seal ?? 0.0;
@@ -203,9 +206,10 @@ class Stage1DSolver {
             ? losses_1.StageLosses.diaphragm_leakage_loss(d_shaft_seal, delta_diaphragm, n_teeth_diaphragm, F1, eta_blading, 0.7, mu1)
             : 0.0;
         const zeta_part = losses_1.StageLosses.partial_admission_loss(e_partial, inp.d_mean, l2, u, state_2_blade.v, inp.mass_flow, E0);
+        const zeta_edges = admission ? (0, injector_1.edgeLossJkg)(admission, u) / E0 : 0;
         const zeta_disk = losses_1.StageLosses.disk_friction_loss(inp.d_mean, u, state_2_blade.v, inp.mass_flow, E0);
         const zeta_wet = losses_1.StageLosses.wetness_loss(inp.inlet_state.x, state_2_blade.x);
-        const eta_oi = Math.max(eta_blading - zeta_tip - zeta_diaph - zeta_part - zeta_disk - zeta_wet, 0.0);
+        const eta_oi = Math.max(eta_blading - zeta_tip - zeta_diaph - zeta_part - zeta_edges - zeta_disk - zeta_wet, 0.0);
         const H_i = E0 * eta_oi;
         const power_kw = (inp.mass_flow * H_i) / 1e3;
         const h2_real = h0_stag - H_i - kappa_exit * 0.5 * c2 * c2;
@@ -240,6 +244,7 @@ class Stage1DSolver {
             })
             : undefined;
         return {
+            ...(admission && { admission }),
             d_mean_m: inp.d_mean,
             d_collar_m: inp.d_mean - l2,
             diameter_mode: "mean",

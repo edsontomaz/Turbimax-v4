@@ -10,6 +10,7 @@ import {
   exportAssembledCascadeToDxf,
   getAirfoilByCode,
   getSerieASectionProperties,
+  inferPreliminaryArchitecture,
   type PreliminaryArchitecture,
   type PreliminaryDesignResult,
   setCatalogSnapshot,
@@ -70,6 +71,7 @@ import {
   UploadIcon,
 } from "./Icons";
 import { MechanicalSummaryBar } from "./MechanicalSummaryBar";
+import { InjectorEditor } from "./InjectorEditor";
 import { NumericField } from "./NumericField";
 import { RevampComparator } from "./RevampComparator";
 import { ValveSizingPanel } from "./ValveSizingPanel";
@@ -169,6 +171,8 @@ export function TurbimaxDashboard() {
           rpm: req.rpm,
           extractions: req.extractions,
           architecture: prelimArch,
+          injector_segments: req.injector_segments,
+          e_partial_first_stage: req.e_partial_first_stage,
           sections_geometry: req.sections_geometry.map(({ d_mean_m, reaction, diameter_mode }) => ({
             d_mean_m, reaction, diameter_mode,
           })),
@@ -541,7 +545,10 @@ export function TurbimaxDashboard() {
           />
           <button
             type="button"
-            onClick={() => setPrelimModalOpen(true)}
+            onClick={() => {
+              setPrelimArch(inferPreliminaryArchitecture(req.sections_geometry));
+              setPrelimModalOpen(true);
+            }}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border border-primary-solid text-primary bg-surface-2 rounded-xs hover:bg-primary-soft cursor-pointer"
           >
             Gerar Pré-Projeto
@@ -640,6 +647,7 @@ export function TurbimaxDashboard() {
                 max={1}
                 onChange={(v) => setReq({ ...req, e_partial_first_stage: v })}
               />
+              <InjectorEditor req={req} onChange={setReq} solvedDiameter={data?.stages[0]?.d_mean_m} />
               <div className="flex items-center justify-between gap-2 py-1.5">
                 <label className="text-[11px] font-medium text-neutral truncate">
                   Material da palheta

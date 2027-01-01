@@ -72,7 +72,8 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Pré-Projeto Automático — Válvulas, Bocal BP, Perfis e $\beta_{1\text{sk}}$**: HP `1..4`, `pipeNozzle` BP, sincronização de cones no `ValveSizingPanel.tsx`, seleção automática de perfil/pé/ângulo em `preliminaryDesign.ts` e refinamentos de layout em `GeometryEditor.tsx`.
 - [x] **Pré-Projeto Automático — Estator/Diafragma e $\alpha_1$**: seleção automática de estator/reversor, estimativa de $\alpha_1$ por estágio e preenchimento do seletor de cascata (`npm test` **39 passed, 1 skipped**, `npm run calibrate` **14/14 LP + 3/3 presets OK**, `npx tsc --noEmit` **0 erros**, API SQLite temp **6/6**).
 - [x] **Pré-Projeto Automático — Número de estágios do Modelo 2**. A estimativa passou de 12 para 8 estágios em reação e de 5 para 8 em ação. Com `fixedStagesPerSection: [7]`, o cálculo reproduz os 7 estágios da carcaça real.
-- [x] Suíte de testes após a revisão de estágios (`npm test` — **40 passed, 1 skipped, 0 failed**), `npm run calibrate` (**14/14 LP + 3/3 presets OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Papel do estator (`stator_role`) e arquitetura inicial no Pré-Projeto**: diferenciação por arquitetura e admissão parcial (`injector_segment` / `diaphragm` / `reverser_ring`), rótulos na cascata do `GeometryEditor.tsx` e inicialização automática de `architecture` pela reação média no modal (Modelo 2 em ação: 8 estágios automáticos ou 7 fixos).
+- [x] Suíte de testes atualizada (`npm test` — **42 passed, 1 skipped, 0 failed**), `npm run calibrate` (**14/14 LP + 3/3 presets OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 
@@ -87,4 +88,4 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [ ] Substituir as curvas típicas de `materials.ts` via `buildCertifiedMaterialSpec` quando os certificados/normas estiverem disponíveis.
 
 ### Evoluções Opcionais de Produto / Infraestrutura
-- [ ] Migração de `data/SteamSizedb.db` (SQLite) para PostgreSQL (`pgSchema("dt_")`).
+- [ ] Migração de `data/SteamSizedb.db` (SQLite) para PostgreSQL (`pgSchema("dt_")`) — *adiado; projeto segue no SQLite por enquanto*.

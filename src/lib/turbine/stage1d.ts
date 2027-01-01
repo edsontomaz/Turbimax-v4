@@ -1,3 +1,4 @@
+import { injectorAdmission, edgeLossJkg, type InjectorSegment, type InjectorAdmission } from "./injector";
 import { StageLosses } from "./losses";
 import { SteamProperties, SteamState } from "./steamProps";
 
@@ -43,7 +44,10 @@ export function resolveAnnulusFromArea(params: {
   };
 }
 
+export type StatorRole = "injector_segment" | "diaphragm" | "reverser_ring";
+
 export interface StageCascadeIn {
+  stator_role?: StatorRole;
   stator_profile_code?: string;
   stator_chord_axial_mm?: number;
   /** Corda axial b [mm] */
@@ -160,6 +164,7 @@ export interface StageInput {
   psi?: number;
   mu1?: number;
   mu2?: number;
+  injector_segments?: InjectorSegment[];
   e_partial?: number;
   kappa_exit?: number;
   delta_tip?: number;
@@ -173,6 +178,7 @@ export interface StageInput {
 }
 
 export interface StageOutput {
+  admission?: InjectorAdmission;
   d_mean_m: number;
   d_collar_m: number;
   diameter_mode: DiameterRefMode;
@@ -217,7 +223,9 @@ export class Stage1DSolver {
     const psi = inp.psi ?? 0.92;
     const mu1 = inp.mu1 ?? 0.97;
     const mu2 = inp.mu2 ?? 0.95;
-    const e_partial = inp.e_partial ?? 1.0;
+    const admission = inp.injector_segments?.length && inp.diameter_mode !== "collar"
+      ? injectorAdmission(inp.injector_segments, inp.d_mean, inp.e_partial) : undefined;
+    const e_partial = admission?.e ?? inp.e_partial ?? 1.0;
     const kappa_exit = inp.kappa_exit ?? 0.85;
     const delta_tip = inp.delta_tip ?? 0.0006;
     const d_shaft_seal = inp.d_shaft_seal ?? 0.0;
@@ -358,6 +366,7 @@ export class Stage1DSolver {
       inp.mass_flow,
       E0
     );
+    const zeta_edges = admission ? edgeLossJkg(admission, u) / E0 : 0;
     const zeta_disk = StageLosses.disk_friction_loss(
       inp.d_mean,
       u,
@@ -368,7 +377,7 @@ export class Stage1DSolver {
     const zeta_wet = StageLosses.wetness_loss(inp.inlet_state.x, state_2_blade.x);
 
     const eta_oi = Math.max(
-      eta_blading - zeta_tip - zeta_diaph - zeta_part - zeta_disk - zeta_wet,
+      eta_blading - zeta_tip - zeta_diaph - zeta_part - zeta_edges - zeta_disk - zeta_wet,
       0.0
     );
     const H_i = E0 * eta_oi;
@@ -419,6 +428,7 @@ export class Stage1DSolver {
       : undefined;
 
     return {
+      ...(admission && { admission }),
       d_mean_m: inp.d_mean,
       d_collar_m: inp.d_mean - l2,
       diameter_mode: "mean",

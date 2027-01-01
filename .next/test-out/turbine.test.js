@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const injector_1 = require("./injector");
 const strict_1 = __importDefault(require("node:assert/strict"));
 const node_fs_1 = require("node:fs");
 const node_path_1 = __importDefault(require("node:path"));
@@ -105,6 +106,34 @@ const valveSizing_1 = require("./valveSizing");
         strict_1.default.ok(out.power_kw > 0);
         strict_1.default.ok(out.energy_closure_error_pct < 0.01);
     });
+    (0, node_test_1.it)("calcula o arco do injetor e desconta divisórias uma única vez", () => {
+        const full = (0, injector_1.injectorAdmission)([{ nozzle_count: 73, pitch_mm: 24.8 }], 0.671);
+        strict_1.default.ok(Math.abs(full.e - 0.859) < 0.001);
+        const parts = [{ nozzle_count: 30, pitch_mm: 24.8, divider_width_mm: 5 },
+            { nozzle_count: 43, pitch_mm: 24.8 }];
+        const split = (0, injector_1.injectorAdmission)(parts, 0.671);
+        strict_1.default.equal(split.activeEdges, 4);
+        strict_1.default.ok(Math.abs(split.activeArcMm - (73 * 24.8 - 5)) < 1e-8);
+        strict_1.default.throws(() => (0, injector_1.injectorAdmission)([{ nozzle_count: 1, pitch_mm: 10, divider_width_mm: 11 }], 0.671));
+        strict_1.default.throws(() => (0, injector_1.injectorAdmission)(parts, 0.1));
+        const input = { inlet_state: steamProps_1.SteamProperties.from_pt(40e5, 713.15),
+            P_out: 32e5, mass_flow: 40, rpm: 3000, d_mean: 0.671, e_partial: split.e };
+        const legacy = stage1d_1.Stage1DSolver.solve(input);
+        strict_1.default.deepEqual(stage1d_1.Stage1DSolver.solve({ ...input, injector_segments: [] }), legacy);
+        const segmented = stage1d_1.Stage1DSolver.solve({ ...input, e_partial: 1, injector_segments: parts });
+        strict_1.default.equal(segmented.l1_mm, legacy.l1_mm);
+        strict_1.default.ok(segmented.eta_oi < legacy.eta_oi);
+    });
+    (0, node_test_1.it)("estima força e tensão de membrana no anel injetor", () => {
+        const check = (wall_mm) => (0, injector_1.evaluateInjectorRingPreliminary)({
+            wall_mm, radial_height_mm: 40, material_id: "X20CrMo13",
+        }, 0.671, 4268000, 2258000, 450);
+        strict_1.default.equal(check(12).deltaPa, 2010000);
+        strict_1.default.ok(Math.abs(check(12).axialN - 2010000 * Math.PI * 0.671 * 0.04) < 1e-6);
+        strict_1.default.equal(check(12).status, "ok");
+        strict_1.default.equal(check(1).status, "fail");
+        strict_1.default.throws(() => check(0));
+    });
     (0, node_test_1.it)("simula abertura sequencial V1–V4 no NozzleGoverningSolver", () => {
         const cfg = {
             P_in_design_pa: 4.268e6,
@@ -123,6 +152,16 @@ const valveSizing_1 = require("./valveSizing");
         };
         const low = nozzleGoverning_1.NozzleGoverningSolver.solve_point(cfg, 15.0);
         const high = nozzleGoverning_1.NozzleGoverningSolver.solve_point(cfg, 50.0);
+        const split = { ...cfg, injector_segments: cfg.valves.map(v => ({
+                valve_label: v.name, nozzle_count: v.n_nozzles, pitch_mm: 24.8,
+            })).reverse() };
+        const one = nozzleGoverning_1.NozzleGoverningSolver.solve_point(split, 15);
+        const four = nozzleGoverning_1.NozzleGoverningSolver.solve_point(split, 50);
+        strict_1.default.equal(one.admission?.activeEdges, 2);
+        strict_1.default.equal(four.admission?.activeEdges, 8);
+        strict_1.default.ok(one.admission.e < four.admission.e);
+        strict_1.default.ok(one.power_reg_kw < low.power_reg_kw);
+        strict_1.default.deepEqual(nozzleGoverning_1.NozzleGoverningSolver.solve_point({ ...cfg, injector_segments: [] }, 15), low);
         strict_1.default.ok(high.P_chamber_bar > low.P_chamber_bar);
         strict_1.default.ok(high.power_internal_kw > low.power_internal_kw);
     });
@@ -390,6 +429,97 @@ const valveSizing_1 = require("./valveSizing");
         strict_1.default.ok(Math.abs(byCollar.bladeHeightM - 0.05) < 1e-9);
         strict_1.default.ok(Math.abs(byCollar.dMeanM - 0.65) < 1e-9);
         strict_1.default.ok(Math.abs(byCollar.dTipM - 0.7) < 1e-9);
+    });
+    (0, node_test_1.it)("aproxima os 7 estágios do Modelo 2 e respeita a carcaça fixa", () => {
+        const preset = JSON.parse((0, node_fs_1.readFileSync)(node_path_1.default.join(process.cwd(), "presets", "modelo_2.tmx.json"), "utf8"));
+        strict_1.default.equal((0, preliminaryDesign_1.inferPreliminaryArchitecture)(preset.sections_geometry), "action");
+        const realZ = preset.sections_geometry[0].d_mean_m.length;
+        strict_1.default.equal(realZ, 7);
+        const input = { ...preset, architecture: "action" };
+        const action = (0, preliminaryDesign_1.generatePreliminaryDesign)(input);
+        const reaction = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, architecture: "reaction" });
+        for (const result of [action, reaction]) {
+            strict_1.default.ok(Math.abs(result.summary.totalStages - realZ) <= 1);
+            strict_1.default.ok(result.sections_geometry[0].d_mean_m.every(d => Math.PI * d * preset.rpm / 60 <= 280.02));
+        }
+        strict_1.default.ok(reaction.warnings.some(w => w.includes("incompatível")));
+        const fixed = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, fixedStagesPerSection: [realZ] });
+        strict_1.default.equal(fixed.summary.totalStages, 7);
+        strict_1.default.equal(fixed.sections_geometry[0].cascade?.[0]?.stator_role, "injector_segment");
+        strict_1.default.ok(fixed.sections_geometry[0].cascade?.slice(1).every(c => c?.stator_role === "diaphragm"));
+        strict_1.default.equal(fixed.sections_geometry[0].cascade?.length, 7);
+        const higherRatio = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, uOverC0Target: 0.55 });
+        strict_1.default.ok(higherRatio.summary.totalStages > action.summary.totalStages);
+        const faster = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, referenceAxialVelocityMs: 200 });
+        strict_1.default.ok(faster.summary.totalStages > action.summary.totalStages);
+        strict_1.default.throws(() => (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, fixedStagesPerSection: [0] }));
+        strict_1.default.throws(() => (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...input, referenceAxialVelocityMs: 0 }));
+    });
+    const preliminaryInput = {
+        P_in_pa: 65e5, T_in_k: 758.15, P_ex_pa: 2.5e5,
+        m_dot_in_kg_s: 20, rpm: 6000, architecture: "action",
+    };
+    (0, node_test_1.it)("infere a arquitetura pela reação média de todos os estágios", () => {
+        strict_1.default.equal((0, preliminaryDesign_1.inferPreliminaryArchitecture)([{ reaction: [0.35] }]), "reaction");
+        strict_1.default.equal((0, preliminaryDesign_1.inferPreliminaryArchitecture)([{ reaction: [0.5] }, { reaction: [0.25, 0.25] }]), "action");
+        strict_1.default.equal((0, preliminaryDesign_1.inferPreliminaryArchitecture)([]), "action");
+    });
+    (0, node_test_1.it)("atribui o elemento fixo por arquitetura e reserva o injetor ao primeiro estágio global", () => {
+        for (const architecture of ["action", "curtis_action", "reaction"]) {
+            for (const e_partial_first_stage of [1, 0.8]) {
+                const result = (0, preliminaryDesign_1.generatePreliminaryDesign)({
+                    ...preliminaryInput, architecture, e_partial_first_stage,
+                    extractions: [{ pressure_pa: 12e5, mass_flow_kg_s: 3 }],
+                    fixedStagesPerSection: [2, 2],
+                });
+                const regular = architecture === "reaction" ? "reverser_ring" : "diaphragm";
+                const first = architecture === "curtis_action" || e_partial_first_stage < 1
+                    ? "injector_segment" : regular;
+                strict_1.default.deepEqual(result.sections_geometry.flatMap(s => s.cascade.map(c => c?.stator_role)), [first, regular, regular, regular]);
+            }
+        }
+    });
+    (0, node_test_1.it)("estima α1 finito e crescente de Curtis a reação", () => {
+        for (const uOverC0 of [0.48, NaN, Infinity, -100, 100]) {
+            const curtis = (0, preliminaryDesign_1.estimatePreliminaryAlpha1Deg)({ architecture: "curtis_action", reaction: 0.05, uOverC0 });
+            const action = (0, preliminaryDesign_1.estimatePreliminaryAlpha1Deg)({ architecture: "action", reaction: 0.15, uOverC0 });
+            const reaction = (0, preliminaryDesign_1.estimatePreliminaryAlpha1Deg)({ architecture: "reaction", reaction: 0.5, uOverC0 });
+            strict_1.default.ok(curtis >= 12 && curtis <= 16 && action >= 14 && action <= 20);
+            strict_1.default.ok(reaction >= 18 && reaction <= 26 && curtis < action && action < reaction);
+        }
+    });
+    (0, node_test_1.it)("seleciona estatores por porte e ângulo sem alterar o rotor", () => {
+        const baseline = (0, preliminaryDesign_1.generatePreliminaryDesign)(preliminaryInput);
+        const result = (0, preliminaryDesign_1.generatePreliminaryDesign)({
+            ...preliminaryInput,
+            statorProfiles: [
+                { code: "grande", chord_mm: 300, outlet_angle_deg: 17 },
+                { code: "desviado", chord_mm: 30, outlet_angle_deg: 40 },
+                { code: "E30", chord_mm: 30, outlet_angle_deg: 17, trailing_edge_mm: 0.6 },
+            ],
+        });
+        strict_1.default.equal(result.summary.assignedStatorStages, result.summary.totalStages);
+        for (const [i, sec] of result.sections_geometry.entries()) {
+            strict_1.default.equal(sec.alpha1_deg?.length, sec.d_mean_m.length);
+            for (const [j, row] of sec.cascade.entries()) {
+                strict_1.default.equal(row?.stator_profile_code, "E30");
+                strict_1.default.equal(row?.stator_chord_axial_mm, 30);
+                strict_1.default.equal(row?.trailing_edge_mm, 0.6);
+                const rotor = baseline.sections_geometry[i].cascade[j];
+                strict_1.default.equal(row?.chord_axial_mm, rotor?.chord_axial_mm);
+                strict_1.default.equal(row?.inlet_blade_angle_deg, rotor?.inlet_blade_angle_deg);
+            }
+        }
+    });
+    (0, node_test_1.it)("mantém α1 sem catálogo e avisa uma única vez", () => {
+        for (const statorProfiles of [undefined, []]) {
+            const result = (0, preliminaryDesign_1.generatePreliminaryDesign)({ ...preliminaryInput, statorProfiles });
+            strict_1.default.equal(result.warnings.filter(w => w.includes("component_type")).length, 1);
+            for (const sec of result.sections_geometry) {
+                strict_1.default.ok(sec.alpha1_deg?.every(Number.isFinite));
+                strict_1.default.ok(sec.cascade?.every(row => row?.stator_profile_code === undefined));
+            }
+        }
     });
     (0, node_test_1.it)("gera pré-projeto automático (ação, reação, curtis+ação, tensão centrífuga e válvulas AP/BP)", () => {
         // 1. Contrapressão sem extração (action e reaction)

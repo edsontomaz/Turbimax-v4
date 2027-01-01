@@ -1,3 +1,4 @@
+import { injectorAdmission, type InjectorSegment } from "./injector";
 import { CycleBalance, Extraction } from "./cycleBalance";
 import {
   evaluateSafetyFactor,
@@ -21,6 +22,16 @@ import {
 
 export type PreliminaryArchitecture = "action" | "reaction" | "curtis_action";
 
+export type { StatorRole } from "./stage1d";
+
+const REACTION_THRESHOLD = 0.35;
+
+export function inferPreliminaryArchitecture(sections: { reaction: number[] }[]): PreliminaryArchitecture {
+  const values = sections.flatMap(section => section.reaction).filter(Number.isFinite);
+  const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+  return mean >= REACTION_THRESHOLD ? "reaction" : "action";
+}
+
 export interface PreliminaryStatorProfile {
   id?: number;
   code: string;
@@ -39,6 +50,8 @@ export interface PreliminaryDesignInput {
   rpm: number;
   extractions?: Array<{ pressure_pa: number; mass_flow_kg_s: number }>;
   architecture: PreliminaryArchitecture;
+  e_partial_first_stage?: number;
+  injector_segments?: InjectorSegment[];
   /** Referência de diâmetro padrão das seções geradas: "mean" (Dm, padrão) ou "collar" (Dc constante) */
   diameterMode?: DiameterRefMode;
   /** Referência de diâmetro por seção (sobrescreve diameterMode quando informado) */
@@ -424,7 +437,7 @@ export function generatePreliminaryDesign(
       ref.d_mean_m.every(d => Number.isFinite(d) && d > 0);
     if (hasReference && ref.diameter_mode !== "collar" && ref.reaction.length) {
       const meanReaction = ref.reaction.reduce((sum, r) => sum + r, 0) / ref.reaction.length;
-      if ((meanReaction >= 0.4) !== (architecture === "reaction")) {
+      if ((meanReaction >= REACTION_THRESHOLD) !== (architecture === "reaction")) {
         stageCountWarnings.push(`Seção ${secIdx + 1}: reação média de referência ${meanReaction.toFixed(2)} incompatível com a arquitetura escolhida. Diâmetros recalculados.`);
       } else {
         // Δh varia com u². Reproduz a média quadrática de Dm das rodas da rampa.
@@ -593,7 +606,14 @@ export function generatePreliminaryDesign(
         alpha1Deg,
       });
       if (stator) assignedStatorStages++;
+      const partial = globalStageIdx === 1 && input.injector_segments?.length
+        ? injectorAdmission(input.injector_segments, dmStage, input.e_partial_first_stage).e
+        : input.e_partial_first_stage ?? 1;
       cascade.push({
+        stator_role: globalStageIdx === 1 &&
+          (architecture === "curtis_action" || partial < 1)
+          ? "injector_segment"
+          : architecture === "reaction" ? "reverser_ring" : "diaphragm",
         stator_profile_code: stator?.code,
         stator_chord_axial_mm: stator?.chord_mm ?? undefined,
         trailing_edge_mm: stator?.trailing_edge_mm ?? undefined,

@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
-import { db } from "@/db";
-import { airfoils, bladeCombos, bladeRoots, materials } from "@/db/schema";
+import { db, airfoils, bladeCombos, bladeRoots, materials } from "@/db";
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -18,7 +17,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const compFilter = url.searchParams.get("componentType");
     const validCompFilter =
-      compFilter === "rotor" || compFilter === "reversor" ? compFilter : null;
+      compFilter === "stator" || compFilter === "rotor" || compFilter === "reversor" ? compFilter : null;
 
     const [afRows, rtRows, cbRows, matRows] = await Promise.all([
       validCompFilter
@@ -119,7 +118,7 @@ export async function POST(request: Request) {
       }
 
       const componentType =
-        body.data.componentType === "reversor" ? "reversor" : "rotor";
+        body.data.componentType === "stator" ? "stator" : body.data.componentType === "reversor" ? "reversor" : "rotor";
       const [inserted] = await db
         .insert(airfoils)
         .values({

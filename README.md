@@ -127,3 +127,21 @@ npx tsc --noEmit
 npm run build
 npm run start
 ```
+
+## Banco de dados
+
+Sem `DATABASE_URL`, o SteamSize usa SQLite em `data/SteamSizedb.db` ou no caminho definido por `DATABASE_PATH`. Para PostgreSQL, defina `DATABASE_URL` no ambiente do servidor e no terminal dos comandos npm. Consulte `.env.example`. As cinco tabelas, incluindo `projects`, ficam no schema `dt_`. Use uma base dedicada e credenciais com permissão para criar esse schema.
+
+1. Execute `npm run db:push` no destino vazio.
+2. Para trazer uma base SQLite existente, suspenda gravações durante a transferência e execute `npm run db:migrate:pg` **antes** do seed. O importador abre a origem em modo de leitura, preserva os IDs, ajusta as sequências e aborta a transação se alguma tabela de destino já tiver registros. Datas sem fuso são interpretadas como UTC.
+3. Execute `npm run db:seed` para incluir dados padrão ausentes. Confira catálogo e projetos antes de trocar a aplicação para a nova URL.
+
+Retirar a URL volta a usar o arquivo SQLite. Os bancos são independentes e as gravações posteriores à importação não são sincronizadas.
+
+## Anel injetor
+
+Em **Dados do Projeto → Anel injetor**, informe os setores na ordem das válvulas ou use os nomes exatos do perfil de governança. A análise por válvula exige cobertura de todas as válvulas. Cada setor com vazão positiva contribui com o arco de seus bocais menos a largura de divisória atribuída a ele. Conte cada parede uma só vez. Para passos omitidos, o arco nominal definido pela parcialidade de referência, descontados os passos conhecidos, é dividido pelos bocais restantes antes de subtrair as paredes.
+
+A admissão usa o diâmetro médio do primeiro estágio. A estimativa de borda considera meio passo por extremidade de setor ativo e energia específica u²/2 na fração afetada. Na governança, a ventilação usa altura nominal estimada por continuidade com velocidade axial de 95 m/s. Essas aproximações não foram calibradas em campo. Sem setores, o cálculo original permanece ativo.
+
+A verificação opcional usa a temperatura de entrada, força axial ΔP·π·Dm·h e tensão de membrana cilíndrica ΔP·Dm/(2t). O semáforo compara essa tensão à curva do material selecionado. A estimativa não cobre flexão, apoios, concentrações de tensão ou fluência e não qualifica o anel para fabricação.

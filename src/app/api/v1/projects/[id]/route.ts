@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
-import { db } from "@/db";
-import { projects } from "@/db/schema";
+import { db, projects } from "@/db";
 
 interface RouteContext {
   params: Promise<{ id: string }>;

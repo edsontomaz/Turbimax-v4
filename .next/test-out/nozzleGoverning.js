@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NozzleGoverningSolver = void 0;
 exports.downstreamLoadEfficiencyFactor = downstreamLoadEfficiencyFactor;
+const injector_1 = require("./injector");
+const losses_1 = require("./losses");
 const powerTrain_1 = require("./powerTrain");
 const solver_1 = require("./solver");
 const steamProps_1 = require("./steamProps");
@@ -169,6 +171,20 @@ class NozzleGoverningSolver {
             const eta_B = this._reg_stage_eta(u_reg, H0_B, eta_reg_design, 0.42, regMinFactor);
             H_i_B = H0_B * eta_B;
         }
+        const admission = cfg.injector_segments?.length
+            ? (0, injector_1.injectorAdmission)(cfg.injector_segments, cfg.d_mean_reg_m, cfg.e_partial_first_stage, valves_state)
+            : undefined;
+        if (admission && cfg.injector_segments) {
+            const design = (0, injector_1.injectorAdmission)(cfg.injector_segments, cfg.d_mean_reg_m, cfg.e_partial_first_stage);
+            // Altura de referência por continuidade no ponto nominal, c_a = 95 m/s.
+            const nominal = steamProps_1.SteamProperties.from_pt(cfg.P_in_design_pa, cfg.T_in_design_k);
+            const height = cfg.m_dot_design_kg_s * nominal.v / (95 * design.activeArcMm / 1000);
+            const v = steamProps_1.SteamProperties.from_ph(P_chamber, h0).v;
+            const ventilation = losses_1.StageLosses.partial_admission_loss(admission.e, cfg.d_mean_reg_m, height, u_reg, v, flow_kg_s, 1);
+            const loss = ventilation + (0, injector_1.edgeLossJkg)(admission, u_reg);
+            H_i_A = Math.max(0, H_i_A - loss);
+            H_i_B = Math.max(0, H_i_B - loss);
+        }
         const h_chamber = h0 - (G_A * H_i_A + G_B * H_i_B) / flow_kg_s;
         const st_chamber = steamProps_1.SteamProperties.from_ph(P_chamber, h_chamber);
         const power_reg_kw = (G_A * H_i_A + G_B * H_i_B) / 1e3;
@@ -204,6 +220,7 @@ class NozzleGoverningSolver {
             power_internal_kw,
             power_coupling_kw,
             power_terminals_kw,
+            ...(admission && { admission }),
             valves_state,
         };
     }

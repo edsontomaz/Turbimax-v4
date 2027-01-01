@@ -1,24 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
-
 import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
+import { drizzle as drizzleSQLite } from "drizzle-orm/better-sqlite3";
+import { drizzle as drizzlePG } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import * as pgTables from "./schema";
+import * as localTables from "./sqliteSchema";
 
-import * as schema from "./schema";
-
-const dbPath = path.resolve(
-  process.cwd(),
-  process.env.DATABASE_PATH ?? "./data/SteamSizedb.db"
-);
-
-const dir = path.dirname(dbPath);
-if (!fs.existsSync(dir)) {
-  fs.mkdirSync(dir, { recursive: true });
+function openSQLite() {
+  const file = path.resolve(process.env.DATABASE_PATH ?? "./data/SteamSizedb.db");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const sqlite = new Database(file);
+  sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("foreign_keys = ON");
+  return sqlite;
 }
 
-const sqlite = new Database(dbPath);
-sqlite.pragma("journal_mode = WAL");
-sqlite.pragma("foreign_keys = ON");
+const url = process.env.DATABASE_URL;
+export const sqlite = url ? null : openSQLite();
+const pg = url ? postgres(url, { max: 5, idle_timeout: 20 }) : null;
 
-export const db = drizzle(sqlite, { schema });
-export { sqlite };
+// Restrinja o adaptador às operações assíncronas comuns aos dois dialetos.
+// Tabelas e conexão são sempre selecionadas juntas.
+type Tables = typeof localTables;
+type Operations = Pick<ReturnType<typeof drizzlePG>, "select" | "insert" | "update" | "delete">;
+export const db: Operations = pg ? drizzlePG(pg) : drizzleSQLite(sqlite!) as unknown as Operations;
+export const { airfoils, bladeRoots, bladeCombos, materials, projects } =
+  (pg ? pgTables : localTables as unknown as Pick<typeof pgTables, keyof Tables>);

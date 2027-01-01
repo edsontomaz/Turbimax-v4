@@ -1,3 +1,5 @@
+import type { InjectorSegment, InjectorRing, InjectorAdmission } from "@/lib/turbine/injector";
+export type { InjectorSegment, InjectorRing };
 import type { ExhaustLossConfig, ExhaustLossResult } from "@/lib/turbine/exhaustLoss";
 import type { GlandSealIn, GlandSealsSummary } from "@/lib/turbine/glandSeals";
 import type { MaterialId, SafetyEvaluation } from "@/lib/turbine/materials";
@@ -14,10 +16,11 @@ import type {
   ThermalClearanceResult,
 } from "@/lib/turbine/rotorDynamics";
 import type { RadialEquilibriumResult } from "@/lib/turbine/radialEquilibrium";
-import type { StageCascadeIn } from "@/lib/turbine/stage1d";
+import type { StageCascadeIn, StatorRole } from "@/lib/turbine/stage1d";
 
 export type {
   StageCascadeIn,
+  StatorRole,
   RadialEquilibriumResult,
   ExhaustLossConfig,
   ExhaustLossResult,
@@ -111,6 +114,9 @@ export interface FullTurbineRequest {
   extractions: ExtractionIn[];
   sections_geometry: SectionGeometryIn[];
   e_partial_first_stage: number;
+  injector_segments?: InjectorSegment[];
+  injector_ring?: InjectorRing;
+  P_chamber_pa?: number | null;
   power_train?: PowerTrainIn | null;
   balance_pistons?: BalancePistonIn[];
   drum_steps?: DrumStepIn[];
@@ -158,6 +164,7 @@ export interface StageBladeStress {
 }
 
 export interface StageSummaryOut {
+  admission?: InjectorAdmission;
   section: number;
   stage_global: number;
   d_mean_m: number;
@@ -300,6 +307,8 @@ export interface ValveGroupIn {
 }
 
 export interface NozzleGoverningRequest {
+  injector_segments?: InjectorSegment[];
+  e_partial_first_stage?: number;
   P_in_design_pa: number;
   T_in_design_k: number;
   P_chamber_design_pa: number;
@@ -326,6 +335,7 @@ export interface ValveStateOut {
 }
 
 export interface NozzleGoverningPoint {
+  admission?: InjectorAdmission;
   flow_kg_s: number;
   flow_t_h: number;
   P_in_bar: number;

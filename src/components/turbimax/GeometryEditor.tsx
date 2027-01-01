@@ -6,9 +6,16 @@ import type {
   FullTurbineRequest,
   StageCascadeIn,
   StageProfileRef,
+  StatorRole,
 } from "@/types/turbine";
 
 import { PlusIcon, TrashIcon } from "./Icons";
+
+const STATOR_LABELS: Record<StatorRole, string> = {
+  injector_segment: "Segmento Injetor",
+  diaphragm: "Diafragma",
+  reverser_ring: "Anel Reversor",
+};
 
 const SERIE_A_HG_OPTIONS = [
   { value: "20A115:20:HG20", label: "20A115 / HG-20" },
@@ -245,7 +252,7 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
   function handleCascadeChange(
     secIdx: number,
     stIdx: number,
-    field: Exclude<keyof StageCascadeIn, "stator_profile_code" | "stator_chord_axial_mm">,
+    field: Exclude<keyof StageCascadeIn, "stator_role" | "stator_profile_code" | "stator_chord_axial_mm">,
     raw: string
   ) {
     const next = req.sections_geometry.map((sec, i) => {
@@ -404,6 +411,7 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                 <div className="p-1.5 space-y-1.5">
                   {sec.d_mean_m.map((d, stIdx) => {
                     const globalStageNumber = stageOffset + stIdx + 1;
+                    const statorRole = sec.cascade?.[stIdx]?.stator_role;
                     const stageRef = sec.profile_ref?.[stIdx];
                     const hasSerieAFixation = Boolean(
                       stageRef &&
@@ -534,10 +542,16 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                                 α₁ preliminar {sec.alpha1_deg[stIdx]}°
                               </div>
                             )}
-                            {(stators.length > 0 || sec.cascade?.[stIdx]?.stator_profile_code) && (
+                            {(statorRole || stators.length > 0 || sec.cascade?.[stIdx]?.stator_profile_code) && (
                               <label className="flex items-center gap-1.5 text-[9px] text-neutral-muted">
-                                <span className="whitespace-nowrap">Perfil de Estator / Reversor</span>
+                                <span>
+                                  Perfil de Estator / Reversor
+                                  {statorRole && (
+                                    <span className="block text-[10px] text-neutral">{STATOR_LABELS[statorRole]}</span>
+                                  )}
+                                </span>
                                 <select
+                                  disabled={!stators.length && !sec.cascade?.[stIdx]?.stator_profile_code}
                                   value={sec.cascade?.[stIdx]?.stator_profile_code ?? ""}
                                   onChange={(e) => {
                                     const af = stators.find(

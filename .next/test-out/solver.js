@@ -108,6 +108,7 @@ class MultiStageSolver {
                     beta2_deg: beta2_i,
                     phi: phi_est,
                     psi: psi_est,
+                    injector_segments: idx === 0 ? cfg.injector_segments : undefined,
                     e_partial: e_part,
                     kappa_exit: kappa,
                     delta_tip: delta_tip_i,
@@ -250,6 +251,7 @@ class TurbineSolver {
                 delta_diaphragm_list: params.section_delta_diaphragm_m?.[sec_idx] ?? null,
                 cascade_list: params.section_cascade?.[sec_idx] ?? null,
                 fixed_blade_height_list: params.section_fixed_blade_heights_m?.[sec_idx] ?? null,
+                injector_segments: sec_idx === 0 ? params.injector_segments : undefined,
                 e_partial_first: sec_idx === 0 ? e_part_first : 1.0,
                 c0_inlet: 50.0,
             });

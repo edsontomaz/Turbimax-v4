@@ -34,3 +34,5 @@ export * from "./glandSeals";
 
 export * from "./rotorDynamics";
 export * from "./exportCad";
+
+export * from "./injector";

@@ -1,3 +1,5 @@
+import { injectorAdmission, edgeLossJkg, type InjectorSegment, type InjectorAdmission } from "./injector";
+import { StageLosses } from "./losses";
 import { PowerTrainConfig, PowerTrainEvaluator } from "./powerTrain";
 import { StodolaOffDesign } from "./solver";
 import { SteamProperties } from "./steamProps";
@@ -11,6 +13,8 @@ export interface ValveGroup {
 }
 
 export interface NozzleGoverningConfig {
+  injector_segments?: InjectorSegment[];
+  e_partial_first_stage?: number;
   P_in_design_pa: number;
   T_in_design_k: number;
   P_chamber_design_pa: number;
@@ -81,6 +85,7 @@ export interface NozzleGoverningPoint {
   power_internal_kw: number;
   power_coupling_kw: number;
   power_terminals_kw: number;
+  admission?: InjectorAdmission;
   valves_state: ValveStateOut[];
 }
 
@@ -266,6 +271,23 @@ export class NozzleGoverningSolver {
       H_i_B = H0_B * eta_B;
     }
 
+    const admission = cfg.injector_segments?.length
+      ? injectorAdmission(cfg.injector_segments, cfg.d_mean_reg_m, cfg.e_partial_first_stage, valves_state)
+      : undefined;
+    if (admission && cfg.injector_segments) {
+      const design = injectorAdmission(cfg.injector_segments, cfg.d_mean_reg_m, cfg.e_partial_first_stage);
+      // Altura de referência por continuidade no ponto nominal, c_a = 95 m/s.
+      const nominal = SteamProperties.from_pt(cfg.P_in_design_pa, cfg.T_in_design_k);
+      const height = cfg.m_dot_design_kg_s * nominal.v / (95 * design.activeArcMm / 1000);
+      const v = SteamProperties.from_ph(P_chamber, h0).v;
+      const ventilation = StageLosses.partial_admission_loss(
+        admission.e, cfg.d_mean_reg_m, height, u_reg, v, flow_kg_s, 1
+      );
+      const loss = ventilation + edgeLossJkg(admission, u_reg);
+      H_i_A = Math.max(0, H_i_A - loss);
+      H_i_B = Math.max(0, H_i_B - loss);
+    }
+
     const h_chamber = h0 - (G_A * H_i_A + G_B * H_i_B) / flow_kg_s;
     const st_chamber = SteamProperties.from_ph(P_chamber, h_chamber);
     const power_reg_kw = (G_A * H_i_A + G_B * H_i_B) / 1e3;
@@ -305,6 +327,7 @@ export class NozzleGoverningSolver {
       power_internal_kw,
       power_coupling_kw,
       power_terminals_kw,
+      ...(admission && { admission }),
       valves_state,
     };
   }

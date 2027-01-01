@@ -1,13 +1,22 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.inferPreliminaryArchitecture = inferPreliminaryArchitecture;
 exports.selectPreliminaryProfileForStage = selectPreliminaryProfileForStage;
 exports.estimatePreliminaryBeta1Deg = estimatePreliminaryBeta1Deg;
+exports.estimatePreliminaryAlpha1Deg = estimatePreliminaryAlpha1Deg;
+exports.selectPreliminaryStatorProfileForStage = selectPreliminaryStatorProfileForStage;
 exports.generatePreliminaryDesign = generatePreliminaryDesign;
 const cycleBalance_1 = require("./cycleBalance");
 const materials_1 = require("./materials");
 const mechanics_1 = require("./mechanics");
 const steamProps_1 = require("./steamProps");
 const valveSizing_1 = require("./valveSizing");
+const REACTION_THRESHOLD = 0.35;
+function inferPreliminaryArchitecture(sections) {
+    const values = sections.flatMap(section => section.reaction).filter(Number.isFinite);
+    const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+    return mean >= REACTION_THRESHOLD ? "reaction" : "action";
+}
 const PRELIMINARY_PROFILE_CANDIDATES = [
     {
         ref: { type: "20A115", size: 20, fixationHG: 20 },
@@ -145,6 +154,39 @@ function estimatePreliminaryBeta1Deg(params) {
     const clamped = Math.min(135.0, Math.max(15.0, Number.isFinite(beta1Raw) ? beta1Raw : 45.0));
     return Number(clamped.toFixed(1));
 }
+function estimatePreliminaryAlpha1Deg(params) {
+    const rho = Number.isFinite(params.reaction) ? params.reaction : 0.1;
+    const ratio = Number.isFinite(params.uOverC0) ? params.uOverC0 : 0.48;
+    const curtis = params.architecture === "curtis_action";
+    const [min, max, target] = curtis || rho <= 0.05
+        ? [12, 16, curtis ? 0.25 : 0.48]
+        : rho >= 0.4 ? [18, 26, 0.7] : [14, 20, 0.48];
+    // Interpolação preliminar em torno da razão de velocidades de referência.
+    const angle = (min + max) / 2 + 10 * (ratio - target);
+    return Number(Math.min(max, Math.max(min, angle)).toFixed(1));
+}
+function selectPreliminaryStatorProfileForStage(params) {
+    const { rotorChordMm, l2StageM, alpha1Deg } = params;
+    // Altura/corda de referência 2, com maior peso para o porte do rotor.
+    const target = 0.75 * rotorChordMm + 0.25 * Math.min(2 * rotorChordMm, l2StageM * 500);
+    let best;
+    let bestScore = Infinity;
+    for (const profile of params.statorProfiles) {
+        const { chord_mm: chord, outlet_angle_deg: angle } = profile;
+        if (!profile.code?.trim())
+            continue;
+        if (chord != null && (!Number.isFinite(chord) || chord <= 0))
+            continue;
+        const sizeError = chord == null ? 0.5 : Math.abs(Math.log(chord / target));
+        const angleError = angle == null || !Number.isFinite(angle) ? 0.5 : Math.abs(angle - alpha1Deg) / 10;
+        const score = sizeError + angleError;
+        if (score < bestScore) {
+            bestScore = score;
+            best = profile;
+        }
+    }
+    return best;
+}
 function generatePreliminaryDesign(input) {
     if (input.P_in_pa <= input.P_ex_pa) {
         throw new Error("Pressão de admissão (P_in_pa) deve ser maior que exaustão (P_ex_pa).");
@@ -166,7 +208,11 @@ function generatePreliminaryDesign(input) {
     const minSafetyFactor = input.minSafetyFactor ?? 1.5;
     const taperFactorK = input.taperFactorK ?? 0.75;
     const omega = (2 * Math.PI * input.rpm) / 60;
-    const uOverC0Target = architecture === "reaction" ? 0.7 : architecture === "curtis_action" ? 0.48 : 0.48;
+    const uOverC0Target = input.uOverC0Target ?? (architecture === "reaction" ? 0.7 : 0.48);
+    const caRef = input.referenceAxialVelocityMs ?? 95;
+    if (![uOverC0Target, caRef].every(v => Number.isFinite(v) && v > 0)) {
+        throw new Error("u/c₀ e velocidade axial de referência devem ser positivos e finitos.");
+    }
     const extractions = (input.extractions ?? []).map((e) => ({
         pressure: e.pressure_pa,
         mass_flow: e.mass_flow_kg_s,
@@ -174,12 +220,17 @@ function generatePreliminaryDesign(input) {
     const cycle = cycleBalance_1.CycleBalance.solve(input.P_in_pa, input.T_in_k, input.P_ex_pa, input.m_dot_in_kg_s, extractions);
     const sections_geometry = [];
     const warnings = [];
+    let assignedStatorStages = 0;
     let globalStageIdx = 0;
     let maxEstimatedStressMPa = 0;
     let governingStressLimitMPa = input.maxCentrifugalStressMPa ?? 450;
     let criticalStageLabel = "E1";
-    // Velocidade axial de referência aproximada para estimativa de área anular (A = m_dot * v / c_a)
-    const caRef = 95; // m/s
+    const stageCountWarnings = [];
+    const fixed = input.fixedStagesPerSection;
+    if (fixed != null && (!Array.isArray(fixed) || fixed.length > cycle.sections.length ||
+        fixed.some(z => !Number.isInteger(z) || z < 1 || z > 18))) {
+        throw new Error("Informe de 1 a 18 estágios por seção existente.");
+    }
     for (let secIdx = 0; secIdx < cycle.sections.length; secIdx++) {
         const sec = cycle.sections[secIdx];
         const dhIsen = Math.max(sec.h_drop_iso, 20_000); // J/kg
@@ -195,29 +246,60 @@ function generatePreliminaryDesign(input) {
         const vDotIn = sec.mass_flow * sec.inlet.v;
         const areaIn = vDotIn / caRef;
         const dmMaxByMinH = areaIn / (Math.PI * minBladeHeightM);
-        let dmBase = Math.min(dmMaxByU * 0.85, Math.max(0.24, Math.min(dmMaxByMinH, dmMaxByU)));
-        dmBase = Math.max(0.2, Math.min(dmBase, dmMaxByU));
+        // A rampa média atinge o limite de velocidade. Cada roda é limitada individualmente.
+        let dmBase = Math.min(dmMaxByU / 1.04, Math.max(0.24, dmMaxByMinH));
+        const ref = input.sections_geometry?.[secIdx];
+        const hasReference = ref && ref.d_mean_m.length > 0 &&
+            ref.d_mean_m.every(d => Number.isFinite(d) && d > 0);
+        if (hasReference && ref.diameter_mode !== "collar" && ref.reaction.length) {
+            const meanReaction = ref.reaction.reduce((sum, r) => sum + r, 0) / ref.reaction.length;
+            if ((meanReaction >= REACTION_THRESHOLD) !== (architecture === "reaction")) {
+                stageCountWarnings.push(`Seção ${secIdx + 1}: reação média de referência ${meanReaction.toFixed(2)} incompatível com a arquitetura escolhida. Diâmetros recalculados.`);
+            }
+            else {
+                // Δh varia com u². Reproduz a média quadrática de Dm das rodas da rampa.
+                const diameters = architecture === "curtis_action" && secIdx === 0
+                    ? ref.d_mean_m.slice(1) : ref.d_mean_m;
+                if (diameters.length) {
+                    const rms = Math.sqrt(diameters.reduce((sum, d) => sum + d * d, 0) / diameters.length);
+                    dmBase = Math.min(dmBase, rms / 1.04);
+                }
+            }
+        }
+        const dmCurtis = Math.min(dmMaxByU, dmBase * 1.12);
+        const uCurtis = Math.PI * dmCurtis * input.rpm / 60;
         const uBase = (Math.PI * dmBase * input.rpm) / 60;
         // 2. Número de estágios Z
+        const uAvg = Math.min(targetTipSpeedMax, uBase * 1.04);
+        const dhTarget = Math.pow(uAvg / (uOverC0Target * Math.SQRT2), 2);
         let zSection;
         let hasRegulatingFirst = false;
         if (architecture === "curtis_action" && secIdx === 0) {
             hasRegulatingFirst = true;
-            const dhCurtis = Math.pow(uBase / (0.24 * Math.SQRT2), 2);
+            const dhCurtis = Math.pow(uCurtis / (0.24 * Math.SQRT2), 2);
             const dhRem = Math.max(0, dhIsen - dhCurtis);
-            const dhRateau = Math.max(Math.pow(uBase / (0.48 * Math.SQRT2), 2), 25_000);
+            const dhRateau = Math.max(dhTarget, 25_000);
             const zRem = dhRem > 0 ? Math.max(1, Math.round(dhRem / dhRateau)) : 0;
             zSection = Math.min(18, Math.max(1, 1 + zRem));
         }
         else {
-            const dhStageTarget = Math.max(Math.pow(uBase / (uOverC0Target * Math.SQRT2), 2), 20_000);
+            const dhStageTarget = Math.max(dhTarget, 20_000);
             zSection = Math.min(18, Math.max(1, Math.round(dhIsen / dhStageTarget)));
+        }
+        const fixedZ = fixed?.[secIdx];
+        if (fixedZ != null && fixedZ !== zSection) {
+            stageCountWarnings.push(`Seção ${secIdx + 1}: ${fixedZ} estágios fixados na carcaça, estimativa automática de ${zSection}.`);
+            zSection = fixedZ;
+        }
+        else if (hasReference && zSection !== ref.d_mean_m.length) {
+            stageCountWarnings.push(`Seção ${secIdx + 1}: ${zSection} estágios estimados para u/c₀ = ${uOverC0Target}, referência com ${ref.d_mean_m.length}.`);
         }
         const d_mean_m = [];
         const reaction = [];
         const delta_tip_m = [];
         const profile_ref = [];
         const root_axial_width_mm = [];
+        const alpha1_deg = [];
         const cascade = [];
         const dhStageEst = dhIsen / Math.max(zSection, 1);
         // 3. Progressão estágio a estágio + verificação de tensão centrífuga
@@ -229,8 +311,8 @@ function generatePreliminaryDesign(input) {
                 Math.pow(Math.max(sec.outlet.v / Math.max(sec.inlet.v, 1e-5), 1.0), frac);
             const areaStage = (sec.mass_flow * vStage) / caRef;
             let dmStage = hasRegulatingFirst && stIdx === 0
-                ? Math.min(dmMaxByU, dmBase * 1.12)
-                : dmBase * (1 + 0.08 * frac);
+                ? dmCurtis
+                : Math.min(dmMaxByU, dmBase * (1 + 0.08 * frac));
             let l2Stage = areaStage / (Math.PI * dmStage);
             // Se l2 / Dm > maxL2OverDm, tenta crescer Dm dentro de targetTipSpeedMax
             if (l2Stage / dmStage > maxL2OverDm && dmStage < dmMaxByU) {
@@ -298,7 +380,30 @@ function generatePreliminaryDesign(input) {
                 dhStageJkg: dhStageEst,
                 reaction: reactVal,
             });
+            const alpha1Deg = estimatePreliminaryAlpha1Deg({
+                architecture: hasRegulatingFirst && stIdx === 0 ? "curtis_action"
+                    : architecture === "reaction" ? "reaction" : "action",
+                reaction: reactVal,
+                uOverC0: uStage / Math.sqrt(2 * dhStageEst),
+            });
+            // O solver recebe α1 por seção, na mesma ordem das cascatas.
+            alpha1_deg.push(alpha1Deg);
+            const stator = selectPreliminaryStatorProfileForStage({
+                statorProfiles: input.statorProfiles ?? [],
+                l2StageM: l2Stage,
+                rotorChordMm: profileSel.chordMm,
+                alpha1Deg,
+            });
+            if (stator)
+                assignedStatorStages++;
             cascade.push({
+                stator_role: globalStageIdx === 1 &&
+                    (architecture === "curtis_action" || (input.e_partial_first_stage ?? 1) < 1)
+                    ? "injector_segment"
+                    : architecture === "reaction" ? "reverser_ring" : "diaphragm",
+                stator_profile_code: stator?.code,
+                stator_chord_axial_mm: stator?.chord_mm ?? undefined,
+                trailing_edge_mm: stator?.trailing_edge_mm ?? undefined,
                 chord_axial_mm: profileSel.chordMm,
                 inlet_blade_angle_deg: beta1Deg,
             });
@@ -313,8 +418,13 @@ function generatePreliminaryDesign(input) {
             diameter_mode: input.sectionDiameterModes?.[secIdx] ?? diameterMode,
             profile_ref,
             root_axial_width_mm,
+            alpha1_deg,
             cascade,
         });
+    }
+    warnings.push(...stageCountWarnings);
+    if (!assignedStatorStages) {
+        warnings.push('Nenhum perfil de estator (component_type = "stator" ou "reversor") disponível no catálogo.');
     }
     // 4. Sugestão automática de válvulas (AP e BP)
     let suggestedValves;
@@ -450,6 +560,8 @@ function generatePreliminaryDesign(input) {
             stressStatus,
             ...(hpValveCount !== undefined ? { hpValveCount, hpWeightedDpPct } : {}),
             ...(lpValveCount !== undefined ? { lpValveCount, lpWeightedDpPct } : {}),
+            stageCountWarnings,
+            assignedStatorStages,
             assignedProfileStages: sections_geometry.reduce((acc, s) => acc + (s.profile_ref?.filter(Boolean).length ?? 0), 0),
             unassignedProfileStages: sections_geometry.reduce((acc, s) => acc + (s.profile_ref?.filter((p) => !p).length ?? 0), 0),
         },

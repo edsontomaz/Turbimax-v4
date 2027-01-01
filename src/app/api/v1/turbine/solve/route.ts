@@ -120,6 +120,7 @@ export async function POST(request: Request) {
       section_diameters: req.sections_geometry.map((s) => s.d_mean_m),
       section_reactions: req.sections_geometry.map((s) => s.reaction),
       section_diameter_modes: req.sections_geometry.map((s) => s.diameter_mode ?? "mean"),
+      injector_segments: req.injector_segments,
       e_partial_first_stage: req.e_partial_first_stage,
       section_alpha1_deg: req.sections_geometry.map((s) => s.alpha1_deg),
       section_beta2_deg: req.sections_geometry.map((s) => s.beta2_deg),
@@ -336,6 +337,7 @@ export async function POST(request: Request) {
         }
 
         stages_out.push({
+          admission: st.admission,
           section: sec_idx + 1,
           stage_global,
           d_mean_m: dMeanResolved,

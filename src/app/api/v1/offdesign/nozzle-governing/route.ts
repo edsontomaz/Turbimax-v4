@@ -20,6 +20,8 @@ export async function POST(request: Request) {
       P_ex_design_pa: req.P_ex_design_pa,
       m_dot_design_kg_s: req.m_dot_design_kg_s,
       valves,
+      injector_segments: req.injector_segments,
+      e_partial_first_stage: req.e_partial_first_stage,
       d_mean_reg_m: req.d_mean_reg_m,
       rpm: req.rpm,
       valve_dp_rel_full_open: req.valve_dp_rel_full_open,

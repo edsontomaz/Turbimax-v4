@@ -19,11 +19,10 @@ import {
   PROFILE_50A127,
   PROFILES_20R60,
 } from "../lib/turbine";
-import { db } from "./index";
-import { airfoils, bladeCombos, bladeRoots, materials, projects } from "./schema";
+import { db, airfoils, bladeCombos, bladeRoots, materials, projects } from "./index";
 
 async function seed() {
-  console.log("Iniciando seed do banco SteamSizedb.db...");
+  console.log("Iniciando seed do SteamSize...");
 
   // 1. Perfis (airfoils)
   const area50 = Number(getSerieASectionProperties("50A127").areaMm2.toFixed(2));

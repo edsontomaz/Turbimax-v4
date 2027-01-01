@@ -170,6 +170,8 @@ export function NozzleGoverningChart({
 
     const payload: NozzleGoverningRequest = {
       ...baseConfig,
+      injector_segments: req.injector_segments,
+      e_partial_first_stage: req.e_partial_first_stage,
       ...(defaultValveDpRelFullOpen != null && defaultValveDpRelFullOpen > 0
         ? { valve_dp_rel_full_open: defaultValveDpRelFullOpen }
         : {}),
@@ -199,7 +201,7 @@ export function NozzleGoverningChart({
     return () => {
       cancelled = true;
     };
-  }, [baseConfig, pOpBar, tOpC, pExOpBar, defaultValveDpRelFullOpen]);
+  }, [baseConfig, pOpBar, tOpC, pExOpBar, defaultValveDpRelFullOpen, req.injector_segments, req.e_partial_first_stage]);
 
   const cumulativeBreakpoints = useMemo(() => {
     if (!baseConfig) return [];
@@ -524,6 +526,11 @@ export function NozzleGoverningChart({
                       P_câmara: <strong>{selectedPt.P_chamber_bar.toFixed(2)} bar</strong>
                     </span>
                     <span>
+                      {selectedPt.admission && (
+                        <span className="block">
+                          e efetivo {selectedPt.admission.e.toFixed(4)} · {selectedPt.admission.activeSegments} setores · {selectedPt.admission.activeEdges} bordas
+                        </span>
+                      )}
                       T_esc: <strong>{selectedPt.T_exhaust_c.toFixed(1)} °C</strong>
                     </span>
                   </div>

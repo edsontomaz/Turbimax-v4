@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
-import { db } from "@/db";
-import { airfoils, bladeCombos, bladeRoots } from "@/db/schema";
+import { db, airfoils, bladeCombos, bladeRoots } from "@/db";
 
 interface RouteContext {
   params: Promise<{ kind: string; id: string }>;

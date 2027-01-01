@@ -20,6 +20,7 @@ export async function POST(request: Request) {
       rpm: d.rpm,
       section_diameters: d.sections_geometry.map((s) => s.d_mean_m),
       section_reactions: d.sections_geometry.map((s) => s.reaction),
+      injector_segments: d.injector_segments,
       e_partial_first_stage: d.e_partial_first_stage,
     });
 

@@ -1,3 +1,4 @@
+import { injectorAdmission, evaluateInjectorRingPreliminary } from "./injector";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -47,7 +48,7 @@ import {
 } from "./mechanics";
 import { evaluateRotorDynamics, evaluateThermalClearance } from "./rotorDynamics";
 import { NozzleGoverningSolver } from "./nozzleGoverning";
-import { estimatePreliminaryAlpha1Deg, generatePreliminaryDesign } from "./preliminaryDesign";
+import { estimatePreliminaryAlpha1Deg, generatePreliminaryDesign, inferPreliminaryArchitecture } from "./preliminaryDesign";
 import { computeRadialEquilibrium } from "./radialEquilibrium";
 import { getProfile20R60, PROFILES_20R60 } from "./profiles20R60";
 import { PROFILE_25A115 } from "./profiles25A115";
@@ -143,6 +144,37 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.ok(out.energy_closure_error_pct < 0.01);
   });
 
+  it("calcula o arco do injetor e desconta divisórias uma única vez", () => {
+    const full = injectorAdmission([{ nozzle_count: 73, pitch_mm: 24.8 }], 0.671);
+    assert.ok(Math.abs(full.e - 0.859) < 0.001);
+    const parts = [{ nozzle_count: 30, pitch_mm: 24.8, divider_width_mm: 5 },
+      { nozzle_count: 43, pitch_mm: 24.8 }];
+    const split = injectorAdmission(parts, 0.671);
+    assert.equal(split.activeEdges, 4);
+    assert.ok(Math.abs(split.activeArcMm - (73 * 24.8 - 5)) < 1e-8);
+    assert.throws(() => injectorAdmission([{ nozzle_count: 1, pitch_mm: 10, divider_width_mm: 11 }], 0.671));
+    assert.throws(() => injectorAdmission(parts, 0.1));
+    const input = { inlet_state: SteamProperties.from_pt(40e5, 713.15),
+      P_out: 32e5, mass_flow: 40, rpm: 3000, d_mean: 0.671, e_partial: split.e };
+    const legacy = Stage1DSolver.solve(input);
+    assert.deepEqual(Stage1DSolver.solve({ ...input, injector_segments: [] }), legacy);
+    const segmented = Stage1DSolver.solve({ ...input, e_partial: 1, injector_segments: parts });
+    assert.equal(segmented.l1_mm, legacy.l1_mm);
+    assert.ok(segmented.eta_oi < legacy.eta_oi);
+  });
+
+  it("estima força e tensão de membrana no anel injetor", () => {
+    const check = (wall_mm: number) => evaluateInjectorRingPreliminary({
+      wall_mm, radial_height_mm: 40, material_id: "X20CrMo13",
+    }, 0.671, 4268000, 2258000, 450);
+    assert.equal(check(12).deltaPa, 2010000);
+    assert.ok(Math.abs(check(12).axialN - 2010000 * Math.PI * 0.671 * 0.04) < 1e-6);
+    assert.equal(check(12).status, "ok");
+    assert.equal(check(2).status, "warning");
+    assert.equal(check(1).status, "fail");
+    assert.throws(() => check(0));
+  });
+
   it("simula abertura sequencial V1–V4 no NozzleGoverningSolver", () => {
     const cfg = {
       P_in_design_pa: 4.268e6,
@@ -161,6 +193,16 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     };
     const low = NozzleGoverningSolver.solve_point(cfg, 15.0);
     const high = NozzleGoverningSolver.solve_point(cfg, 50.0);
+    const split = { ...cfg, injector_segments: cfg.valves.map(v => ({
+      valve_label: v.name, nozzle_count: v.n_nozzles, pitch_mm: 24.8,
+    })).reverse() };
+    const one = NozzleGoverningSolver.solve_point(split, 15);
+    const four = NozzleGoverningSolver.solve_point(split, 50);
+    assert.equal(one.admission?.activeEdges, 2);
+    assert.equal(four.admission?.activeEdges, 8);
+    assert.ok(one.admission!.e < four.admission!.e);
+    assert.ok(one.power_reg_kw < low.power_reg_kw);
+    assert.deepEqual(NozzleGoverningSolver.solve_point({ ...cfg, injector_segments: [] }, 15), low);
     assert.ok(high.P_chamber_bar > low.P_chamber_bar);
     assert.ok(high.power_internal_kw > low.power_internal_kw);
   });
@@ -474,6 +516,7 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
 
   it("aproxima os 7 estágios do Modelo 2 e respeita a carcaça fixa", () => {
     const preset = JSON.parse(readFileSync(path.join(process.cwd(), "presets", "modelo_2.tmx.json"), "utf8"));
+    assert.equal(inferPreliminaryArchitecture(preset.sections_geometry), "action");
     const realZ = preset.sections_geometry[0].d_mean_m.length;
     assert.equal(realZ, 7);
     const input = { ...preset, architecture: "action" };
@@ -486,6 +529,8 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     assert.ok(reaction.warnings.some(w => w.includes("incompatível")));
     const fixed = generatePreliminaryDesign({ ...input, fixedStagesPerSection: [realZ] });
     assert.equal(fixed.summary.totalStages, 7);
+    assert.equal(fixed.sections_geometry[0].cascade?.[0]?.stator_role, "injector_segment");
+    assert.ok(fixed.sections_geometry[0].cascade?.slice(1).every(c => c?.stator_role === "diaphragm"));
     assert.equal(fixed.sections_geometry[0].cascade?.length, 7);
     const higherRatio = generatePreliminaryDesign({ ...input, uOverC0Target: 0.55 });
     assert.ok(higherRatio.summary.totalStages > action.summary.totalStages);
@@ -499,6 +544,29 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
     P_in_pa: 65e5, T_in_k: 758.15, P_ex_pa: 2.5e5,
     m_dot_in_kg_s: 20, rpm: 6000, architecture: "action" as const,
   };
+
+  it("infere a arquitetura pela reação média de todos os estágios", () => {
+    assert.equal(inferPreliminaryArchitecture([{ reaction: [0.35] }]), "reaction");
+    assert.equal(inferPreliminaryArchitecture([{ reaction: [0.5] }, { reaction: [0.25, 0.25] }]), "action");
+    assert.equal(inferPreliminaryArchitecture([]), "action");
+  });
+
+  it("atribui o elemento fixo por arquitetura e reserva o injetor ao primeiro estágio global", () => {
+    for (const architecture of ["action", "curtis_action", "reaction"] as const) {
+      for (const e_partial_first_stage of [1, 0.8]) {
+        const result = generatePreliminaryDesign({
+          ...preliminaryInput, architecture, e_partial_first_stage,
+          extractions: [{ pressure_pa: 12e5, mass_flow_kg_s: 3 }],
+          fixedStagesPerSection: [2, 2],
+        });
+        const regular = architecture === "reaction" ? "reverser_ring" : "diaphragm";
+        const first = architecture === "curtis_action" || e_partial_first_stage < 1
+          ? "injector_segment" : regular;
+        assert.deepEqual(result.sections_geometry.flatMap(s => s.cascade!.map(c => c?.stator_role)),
+          [first, regular, regular, regular]);
+      }
+    }
+  });
 
   it("estima α1 finito e crescente de Curtis a reação", () => {
     for (const uOverC0 of [0.48, NaN, Infinity, -100, 100]) {

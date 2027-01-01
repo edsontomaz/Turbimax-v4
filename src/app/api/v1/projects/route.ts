@@ -1,8 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
-import { db } from "@/db";
-import { projects } from "@/db/schema";
+import { db, projects } from "@/db";
 
 export async function GET() {
   try {

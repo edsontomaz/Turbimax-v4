@@ -3,6 +3,16 @@
     ##
     REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+    - 2027-01-01 — Consolidação de estator, arquitetura inicial, injetores, suporte opcional a PostgreSQL com SQLite padrão e documentação — main — git diff --cached --check OK
+
+    - 2027-01-01 — Registro do adiamento da migração para PostgreSQL na seção 3 de Andamento.md — main local — revisão documental
+
+    - 2027-01-01 — Atualização da seção 2 de Andamento.md com papel do estator, arquitetura inicial e 42 testes aprovados — main local — revisão documental
+
+    - 2027-01-01 — Item 3 sem dados oficiais fornecidos para integração, mantidos PC1/PC4 em it.skip, cascatas dos presets e curvas típicas dos materiais — main local — npm test (42 aprovados, 1 ignorado, 0 falhas), npm run calibrate (14/14 LP + 3/3 presets OK) e npx tsc --noEmit (0 erros)
+
+    - 2027-01-01 — Papel do estator (stator_role) por arquitetura e admissão parcial, rótulos na cascata e arquitetura inicial pela reação média no pré-projeto (Modelo 2 em ação, 8 estágios automáticos ou 7 fixos) — main local — npm test (42 aprovados, 1 ignorado, 0 falhas), npm run calibrate (14/14 LP + 3/3 presets OK) e npx tsc --noEmit (0 erros)
+
     - 2027-01-01 — Atualização do Andamento.md e publicação do pré-projeto com estator, α₁ e revisão de estágios do Modelo 2 — 715a6e1 (origin/main) — git diff --cached --check OK e git push origin main confirmado (eae43bf..715a6e1)
 
     - 2026-12-31 — Revisão de Z com velocidades Curtis e média da rampa, Dm de referência, avisos e parâmetros opcionais no pré-projeto do Modelo 2 (reação 12 → 8 estágios, ação 5 → 8, carcaça fixa 7) — main local — npm test (40 aprovados, 1 ignorado, 0 falhas), npm run calibrate (14/14 LP + 3/3 presets OK) e npx tsc --noEmit (0 erros)
