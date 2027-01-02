@@ -1,7 +1,8 @@
+import {materialValues} from "@/db/catalog";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
-import { db, airfoils, bladeCombos, bladeRoots } from "@/db";
+import { db, airfoils, bladeCombos, bladeRoots, materials } from "@/db";
 
 interface RouteContext {
   params: Promise<{ kind: string; id: string }>;
@@ -16,8 +17,17 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     const data = (await request.json()) as Record<string, unknown>;
 
+    if (kind === "material") {
+      const [old]=await db.select().from(materials).where(eq(materials.id,id));
+      if(!old) return NextResponse.json({detail:"Material não encontrado."},{status:404});
+      const values=materialValues({densityKgM3:old.density_kg_m3,propertiesByTemp:JSON.parse(old.properties_by_temp_json),...data,code:old.code,category:old.category});
+      const [item]=await db.update(materials).set(values).where(eq(materials.id,id)).returning();
+      return NextResponse.json(item);
+    }
     if (kind === "airfoil") {
       const updates: Partial<typeof airfoils.$inferInsert> = {};
+      if (typeof data.code==="string" && data.code.trim()) updates.code=data.code.trim();
+      if (data.kind==="airfoil_coords" || data.kind==="parametric") updates.kind=data.kind;
       if (typeof data.fullDesignation === "string") updates.full_designation = data.fullDesignation;
       if (typeof data.areaMm2 === "number" || data.areaMm2 === null) {
         updates.area_mm2 = data.areaMm2 as number | null;
@@ -55,6 +65,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       if (data.flankAngleDeg !== undefined) {
         updates.flank_angle_deg = data.flankAngleDeg === null ? null : Number(data.flankAngleDeg);
       }
+      if (typeof data.grooveRoughnessRmaxUm==="number" || data.grooveRoughnessRmaxUm===null)
+        updates.groove_roughness_rmax_um=data.grooveRoughnessRmaxUm;
       if (data.dimensions !== undefined) updates.dimensions_json = JSON.stringify(data.dimensions);
 
       const [updated] = await db
@@ -68,6 +80,8 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     if (kind === "combo") {
       const updates: Partial<typeof bladeCombos.$inferInsert> = {};
+      if (typeof data.airfoilId==="number") updates.airfoil_id=data.airfoilId;
+      if (typeof data.rootId==="number") updates.root_id=data.rootId;
       if (typeof data.label === "string") updates.label = data.label;
       if (data.defaultRootAxialWidthMm !== undefined) {
         updates.default_root_axial_width_mm =
@@ -102,6 +116,10 @@ export async function DELETE(_request: Request, context: RouteContext) {
       return NextResponse.json({ detail: "ID inválido." }, { status: 400 });
     }
 
+    if (kind === "material") {
+      const [deleted]=await db.delete(materials).where(eq(materials.id,id)).returning();
+      return deleted ? NextResponse.json({deleted:true,id}) : NextResponse.json({detail:"Material não encontrado."},{status:404});
+    }
     if (kind === "airfoil") {
       const refs = await db
         .select({ id: bladeCombos.id, label: bladeCombos.label })

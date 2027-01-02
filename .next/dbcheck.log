@@ -417,3 +417,9 @@
  GET /api/v1/projects 200 in 67ms (next.js: 47ms, application-code: 20ms)
 ✓ Compiled in 605ms
 ✓ Compiled in 344ms
+ GET /api/v1/projects 200 in 12ms (next.js: 4ms, application-code: 9ms)
+ GET /api/v1/projects/2 200 in 17ms (next.js: 9ms, application-code: 8ms)
+ POST /api/v1/turbine/solve 200 in 74ms (next.js: 4ms, application-code: 70ms)
+ POST /api/v1/turbine/preliminary 200 in 32ms (next.js: 4ms, application-code: 28ms)
+ POST /api/v1/turbine/solve 200 in 94ms (next.js: 3ms, application-code: 91ms)
+ POST /api/v1/turbine/solve 200 in 159ms (next.js: 4ms, application-code: 155ms)

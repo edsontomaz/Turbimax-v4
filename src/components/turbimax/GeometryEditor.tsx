@@ -136,6 +136,7 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
   const stators = (catalog?.airfoils ?? []).filter(
     (a) => a.componentType === "stator" || a.componentType === "reversor"
   );
+  const available = (label:string) => !catalog || catalog.combos.some(c=>c.label===label);
   const customCombos = (catalog?.combos ?? []).filter(
     (c) => !BUILTIN_COMBO_LABELS.has(c.label) && c.airfoilCode && c.rootCode
   );
@@ -206,10 +207,16 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
         { length: sec.d_mean_m.length },
         (_, j) => sec.profile_ref?.[j] ?? null
       );
-      nextRefs[stIdx] = fromSelectValue(value);
+      const ref = fromSelectValue(value);
+      nextRefs[stIdx] = ref;
+      const code = ref?.type === "CUSTOM_COMBO" ? ref.airfoilCode : ref?.type;
+      const chord = catalog?.airfoils.find(a=>a.code===code)?.axialChordMm;
+      const cascade = sec.cascade?.slice() ?? [];
+      if (chord) cascade[stIdx] = {...cascade[stIdx], chord_axial_mm: chord};
       return {
         ...sec,
         profile_ref: nextRefs,
+        ...(chord && {cascade}),
       };
     });
     onChange({ ...req, sections_geometry: next });
@@ -483,17 +490,20 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                               ))}
                             </optgroup>
                             <optgroup label="Perfis Série A / HG">
-                              {SERIE_A_HG_OPTIONS.map((opt) => (
+                              {SERIE_A_HG_OPTIONS.filter(opt=>available(opt.label)||opt.value===toSelectValue(stageRef)).map((opt) => (
                                 <option key={opt.value} value={opt.value}>
-                                  {opt.label}
+                                  {opt.label}{!available(opt.label) && ' (ausente)'}
                                 </option>
                               ))}
                             </optgroup>
                             <optgroup label="Perfis Série A / TB">
-                              <option value="32A115:32:TB25">32A115 / TB-25</option>
-                              <option value="36A115:36:TB32">36A115 / TB-32</option>
-                              <option value="50A127:50:TB40">50A127 / TB-40</option>
+                              {(available("32A115 / TB-25") || toSelectValue(stageRef)==="32A115:32:TB25") && <option value="32A115:32:TB25">32A115 / TB-25{!available("32A115 / TB-25") && " (ausente)"}</option>}
+                              {(available("36A115 / TB-32") || toSelectValue(stageRef)==="36A115:36:TB32") && <option value="36A115:36:TB32">36A115 / TB-32{!available("36A115 / TB-32") && " (ausente)"}</option>}
+                              {(available("50A127 / TB-40") || toSelectValue(stageRef)==="50A127:50:TB40") && <option value="50A127:50:TB40">50A127 / TB-40{!available("50A127 / TB-40") && " (ausente)"}</option>}
                             </optgroup>
+                            {stageRef?.type==="CUSTOM_COMBO" && !customCombos.some(c=>c.label===stageRef.label) && (
+                              <option value={toSelectValue(stageRef)}>{stageRef.label} (ausente)</option>
+                            )}
                             {customCombos.length > 0 && (
                               <optgroup label="Catálogo SQLite">
                                 {customCombos.map((c) => (
@@ -608,7 +618,7 @@ export function GeometryEditor({ req, onChange, catalog }: Props) {
                                     )}
                                   {stators.map((a) => (
                                       <option key={a.id} value={a.code}>
-                                        {a.code}
+                                        {a.code} · {a.fullDesignation}
                                         {a.axialChordMm ? ` (b=${a.axialChordMm} mm)` : ""}
                                       </option>
                                     ))}

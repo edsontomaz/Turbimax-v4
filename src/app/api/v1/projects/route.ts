@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { db, projects } from "@/db";
+import { isProtectedBaseProject } from "@/lib/projectPersistence";
 
 export async function GET() {
   try {
@@ -18,7 +19,12 @@ export async function GET() {
       .from(projects)
       .orderBy(desc(projects.updated_at));
 
-    return NextResponse.json({ projects: rows });
+    return NextResponse.json({
+      projects: rows.map((r) => ({
+        ...r,
+        isProtected: isProtectedBaseProject({ code: r.code, model: r.model }),
+      })),
+    });
   } catch (err) {
     return NextResponse.json(
       { detail: err instanceof Error ? err.message : "Erro ao listar projetos." },

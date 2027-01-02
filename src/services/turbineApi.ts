@@ -29,9 +29,10 @@ export interface StodolaPoint {
 }
 
 export async function solveFullTurbine(
-  payload: FullTurbineRequest
+  payload: FullTurbineRequest, signal?: AbortSignal
 ): Promise<FullTurbineResponse> {
   const res = await fetch("/api/v1/turbine/solve", {
+    signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

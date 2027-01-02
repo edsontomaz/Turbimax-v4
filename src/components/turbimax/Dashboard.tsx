@@ -1,19 +1,23 @@
 "use client";
+import { reconcileCatalog } from "@/lib/turbine/catalogSync";
+import { buildCaeBundleZip } from "@/lib/exportCaeBundle";
 
+
+import { campbellForStage, syncOperatingPoint, valveTargetTH } from "@/lib/turbine/cycleSync";
 import { CalculationHelp } from "./CalculationHelp";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Activity, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   type CatalogSnapshot,
-  computeCampbellDiagram,
   exportAssembledCascadeToDxf,
   getAirfoilByCode,
-  getSerieASectionProperties,
   inferPreliminaryArchitecture,
   type PreliminaryArchitecture,
   type PreliminaryDesignResult,
   setCatalogSnapshot,
+  resolveStageCatalog,
+  FIXATION_ST20_2,
 } from "@/lib/turbine";
 import { buildForcedVibrationExportPackage, formatForcedVibrationCsv, formatForcedVibrationJson } from "@/lib/turbine/exportForcedVibration";
 import { buildRotordynamicsExportPackage, formatRotordynamicsCsv, formatRotordynamicsJson } from "@/lib/turbine/exportRotordynamics";
@@ -21,6 +25,12 @@ import { buildFeaExportPackage, formatFeaBoundaryCsv, formatFeaBoundaryJson } fr
 import { buildCfdExportPackage, formatCfdBoundaryCsv, formatCfdBoundaryJson } from "@/lib/turbine/exportCfd";
 import { downloadTurbineExcel } from "@/lib/exportExcel";
 import { exportTurbineToPdf } from "@/lib/exportPdf";
+import {
+  deserializeProjectPayload,
+  isProtectedBaseProject,
+  serializeProjectPayload,
+  suggestModifiedProjectName,
+} from "@/lib/projectPersistence";
 import {
   buildPreliminaryBom,
   exportBomToCsv,
@@ -42,6 +52,8 @@ import {
 import type {
   FullTurbineRequest,
   HpValveInput,
+  PersistedNozzleGoverningState,
+  PersistedValvePanelState,
   StageProfileRef,
   FullTurbineResponse,
   RevampBaseline,
@@ -80,7 +92,8 @@ import { MechanicalSummaryBar } from "./MechanicalSummaryBar";
 import { InjectorEditor } from "./InjectorEditor";
 import { NumericField } from "./NumericField";
 import { RevampComparator } from "./RevampComparator";
-import { ValveSizingPanel } from "./ValveSizingPanel";
+import { defaultHpValves, suggestedValveRows, ValveSizingPanel } from "./ValveSizingPanel";
+import type { ValveResults } from "@/lib/turbine/revampSummary";
 
 function downloadBoundaries(name: string, json: string, csv: string) {
   for (const [ext, content, type] of [
@@ -124,18 +137,23 @@ function oneDecimal(value?: number | null) {
   return value != null && Number.isFinite(value) ? value.toFixed(1) : "—";
 }
 
-function stageTableRows(request: FullTurbineRequest) {
+function stageTableRows(request: FullTurbineRequest, catalog: CatalogSnapshot | null) {
+  function describe(label: string, code?: string) {
+    const name = catalog?.airfoils.find(a=>a.code===code)?.fullDesignation;
+    return name && name !== code ? label+" · "+name : label;
+  }
   const numeric = (value?: number | null) => Number.isFinite(value) ? value : "—";
   return request.sections_geometry.flatMap((section) =>
     section.d_mean_m.map((_, i) => {
       const cascade = section.cascade?.[i];
+      const ref = section.profile_ref?.[i];
       return {
         role: statorLabels[cascade?.stator_role ?? "diaphragm"] ?? statorLabels.diaphragm,
-        stator: cascade?.stator_profile_code?.trim() || "—",
+        stator: describe(cascade?.stator_profile_code?.trim() || "—", cascade?.stator_profile_code ?? undefined),
         fixedChord: oneDecimal(cascade?.stator_chord_axial_mm),
         alpha: oneDecimal(section.alpha1_deg?.[i]),
         nozzles: numeric(cascade?.blade_count_nozzle),
-        rotor: rotorLabel(section.profile_ref?.[i]),
+        rotor: describe(rotorLabel(ref),ref?.type==="CUSTOM_COMBO"?ref.airfoilCode:ref?.type),
         rotorChord: oneDecimal(cascade?.chord_axial_mm),
         beta: oneDecimal(cascade?.inlet_blade_angle_deg),
         blades: numeric(cascade?.blade_count_rotor),
@@ -162,13 +180,13 @@ function presetDisplayName(filename: string): string {
 }
 
 export function TurbimaxDashboard() {
-  const [req, setReq] = useState<FullTurbineRequest>(EMPTY_REQ);
+  const [req, setRequest] = useState<FullTurbineRequest>(EMPTY_REQ);
   const [projectName, setProjectName] = useState("Novo Projeto");
   const [presets, setPresets] = useState<string[]>([]);
   const [selectedPreset, setSelectedPreset] = useState("");
-  const [data, setData] = useState<FullTurbineResponse | null>(null);
-  const [solvedRequest, setSolvedRequest] = useState<FullTurbineRequest | null>(null);
-  const [stageRows, setStageRows] = useState<ReturnType<typeof stageTableRows>>([]);
+  const [solution, setSolution] = useState<{ input: FullTurbineRequest; response: FullTurbineResponse } | null>(null);
+  const data = solution?.response ?? null;
+  const solvedRequest = solution?.input === req ? req : null;
   const [dome, setDome] = useState<SaturationDome | null>(null);
   const [selectedStage, setSelectedStage] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>("analysis");
@@ -176,8 +194,11 @@ export function TurbimaxDashboard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<CatalogSnapshot | null>(null);
+  const [packingCae, setPackingCae] = useState(false);
+  const [caeError, setCaeError] = useState("");
+  const stageRows = useMemo(() => solution ? stageTableRows(solution.input,catalog) : [], [solution,catalog]);
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
-  const [catalogMode, setCatalogMode] = useState<"rotor" | "reversor">("rotor");
+  const [catalogMode, setCatalogMode] = useState<"rotor" | "reversor" | "material">("rotor");
   const [openModalOpen, setOpenModalOpen] = useState(false);
   const [dbProjects, setDbProjects] = useState<
     Array<{
@@ -187,14 +208,27 @@ export function TurbimaxDashboard() {
       model: string | null;
       client: string | null;
       topology: string | null;
+      isProtected?: boolean;
       updatedAt: string;
     }>
   >([]);
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
+  const [activeProjectProtected, setActiveProjectProtected] = useState(false);
   const [projectResetCounter, setProjectResetCounter] = useState(0);
   const [hpValves, setHpValves] = useState<HpValveInput[] | null>(null);
   const [hpValveWeightedDpRel, setHpValveWeightedDpRel] = useState<number | null>(null);
-  const sessionKey = `${activeProjectId ?? "new"}-${projectResetCounter}`;
+  const [restoredValveState, setRestoredValveState] = useState<{
+    hp?: PersistedValvePanelState | null;
+    lp?: PersistedValvePanelState | null;
+  } | null>(null);
+  const [restoredNozzleGovState, setRestoredNozzleGovState] =
+    useState<PersistedNozzleGoverningState | null>(null);
+  const liveHpValveStateRef = useRef<PersistedValvePanelState | null>(null);
+  const liveLpValveStateRef = useRef<PersistedValvePanelState | null>(null);
+  const hydraulic = useRef<ValveResults>({});
+  const hydraulicInputs = useRef<Partial<Record<"hp" | "lp", FullTurbineRequest>>>({});
+  const liveNozzleGovStateRef = useRef<PersistedNozzleGoverningState | null>(null);
+  const sessionKey = projectResetCounter;
   const [selectedModalProjectId, setSelectedModalProjectId] = useState<number | null>(null);
   const [pendingDeleteProject, setPendingDeleteProject] = useState<{
     id: number;
@@ -268,27 +302,19 @@ export function TurbimaxDashboard() {
         ...req,
         sections_geometry: json.sections_geometry,
       };
+      setSolution(null);
       setReq(nextReq);
       setPrelimSummary(json.summary);
       setPrelimSuggestedValves(json.suggestedValves ?? null);
+      liveHpValveStateRef.current = null;
+      liveLpValveStateRef.current = null;
+      hydraulic.current = {};
       if (json.suggestedValves?.hp?.weightedDpRel != null) {
         setHpValveWeightedDpRel(json.suggestedValves.hp.weightedDpRel);
       }
       setPrelimModalOpen(false);
 
-      // Dispara automaticamente o solver com a geometria gerada
-      setLoading(true);
-      try {
-        const solved = await solveFullTurbine(nextReq);
-        setData(solved);
-        setSolvedRequest(nextReq);
-        setStageRows(stageTableRows(nextReq));
-        if (solved.stages.length > 0) {
-          setSelectedStage(solved.stages[0].stage_global);
-        }
-      } finally {
-        setLoading(false);
-      }
+      await handleRunSolver(nextReq);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao gerar pré-projeto.");
     } finally {
@@ -311,6 +337,22 @@ export function TurbimaxDashboard() {
     }
   }
 
+  function restorePanels(restored: ReturnType<typeof deserializeProjectPayload>) {
+    hydraulic.current = {};
+    setHpValveWeightedDpRel(null);
+    setPrelimSuggestedValves(null);
+    setRestoredValveState(restored.valveSizingState);
+    setRestoredNozzleGovState(restored.nozzleGoverningState);
+    const hp = restored.valveSizingState?.hp ?? null;
+    liveHpValveStateRef.current = hp;
+    liveLpValveStateRef.current = restored.valveSizingState?.lp ?? null;
+    liveNozzleGovStateRef.current = restored.nozzleGoverningState;
+    setHpValves(hp?.profileMode === "custom" ? hp.valves.map(v => ({
+      name: v.name, max_flow_kg_s: v.flow_t_h / 3.6, n_nozzles: v.n_nozzles ?? undefined,
+    })) : null);
+    setProjectResetCounter(c => c + 1);
+  }
+
   async function handleOpenDbProject(id: number) {
     setError(null);
     setSaveFeedback(null);
@@ -321,20 +363,25 @@ export function TurbimaxDashboard() {
         id: number;
         code: string;
         model: string | null;
+        isProtected?: boolean;
         payload: FullTurbineRequest | null;
       };
       if (!proj.payload) throw new Error("Payload do projeto está inválido.");
-      setReq(proj.payload);
+      const restored = deserializeProjectPayload(proj.payload);
+      const isProt =
+        proj.isProtected ?? isProtectedBaseProject({ code: proj.code, model: proj.model });
+
+      setReq(restored.req);
       setActiveProjectId(proj.id);
-      setHpValveWeightedDpRel(null);
-      setHpValves(null);
-      setPrelimSuggestedValves(null);
-      setProjectResetCounter((c) => c + 1);
+      setActiveProjectProtected(isProt);
+      restorePanels(restored);
       setProjectName(proj.model || proj.code);
       setSelectedPreset("");
-      setData(null);
+      setSolution(null);
       setSelectedStage(null);
       setOpenModalOpen(false);
+
+      await handleRunSolver(restored.req);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao abrir projeto.");
     }
@@ -343,9 +390,17 @@ export function TurbimaxDashboard() {
   async function handleDeleteDbProject(id: number, code: string) {
     try {
       const res = await fetch(`/api/v1/projects/${id}`, { method: "DELETE" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { detail?: string };
+        setSaveFeedback({
+          type: "err",
+          msg: json.detail ?? `Não foi possível excluir '${code}'.`,
+        });
+        return;
+      }
       if (activeProjectId === id) {
         setActiveProjectId(null);
+        setActiveProjectProtected(false);
       }
       await refreshProjects();
       setSaveFeedback({ type: "ok", msg: `Projeto '${code}' excluído.` });
@@ -354,16 +409,27 @@ export function TurbimaxDashboard() {
     }
   }
 
+  function buildFullProjectPayload(): FullTurbineRequest {
+    return serializeProjectPayload(req, {
+      valveSizingState: {
+        hp: liveHpValveStateRef.current,
+        lp: liveLpValveStateRef.current,
+      },
+      nozzleGoverningState: liveNozzleGovStateRef.current,
+    });
+  }
+
   async function handleQuickSaveProject() {
     setSaveFeedback(null);
-    if (activeProjectId !== null) {
+    const fullPayload = buildFullProjectPayload();
+    if (activeProjectId !== null && !activeProjectProtected) {
       setSavingProject(true);
       try {
         const res = await fetch(`/api/v1/projects/${activeProjectId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            payload: req,
+            payload: fullPayload,
             topology:
               req.extractions.length > 0
                 ? `Extração (${req.extractions.length})`
@@ -384,8 +450,13 @@ export function TurbimaxDashboard() {
       }
       return;
     }
-    setSaveCode(projectName === "Novo Projeto" ? "" : projectName);
-    setSaveModel(projectName === "Novo Projeto" ? "" : projectName);
+    const suggested = activeProjectProtected
+      ? suggestModifiedProjectName(projectName)
+      : projectName === "Novo Projeto"
+        ? ""
+        : projectName;
+    setSaveCode(suggested);
+    setSaveModel(suggested);
     setSaveClient("");
     setSaveModalOpen(true);
   }
@@ -393,6 +464,7 @@ export function TurbimaxDashboard() {
   async function handleCreateDbProject() {
     setSaveFeedback(null);
     setSavingProject(true);
+    const fullPayload = buildFullProjectPayload();
     try {
       const res = await fetch("/api/v1/projects", {
         method: "POST",
@@ -405,7 +477,7 @@ export function TurbimaxDashboard() {
             req.extractions.length > 0
               ? `Extração (${req.extractions.length})`
               : "Condensação / Contrapressão",
-          payload: req,
+          payload: fullPayload,
         }),
       });
       const json = (await res.json()) as {
@@ -415,7 +487,10 @@ export function TurbimaxDashboard() {
         detail?: string;
       };
       if (!res.ok) throw new Error(json.detail ?? "Falha ao salvar novo projeto.");
-      if (json.id) setActiveProjectId(json.id);
+      if (json.id) {
+        setActiveProjectId(json.id);
+        setActiveProjectProtected(false);
+      }
       setProjectName(json.model || json.code || saveCode.trim());
       setSaveModalOpen(false);
       await refreshProjects();
@@ -430,24 +505,37 @@ export function TurbimaxDashboard() {
     }
   }
 
-  async function refreshCatalog() {
+  const catalogRevision = useRef(0);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const [catalogProblem, setCatalogProblem] = useState("");
+  const refreshCatalog = useCallback(async () => {
+    const revision = ++catalogRevision.current;
     try {
-      const res = await fetch("/api/v1/catalog");
-      if (!res.ok) return;
+      const res = await fetch("/api/v1/catalog", { cache: "no-store" });
+      if (!res.ok) throw new Error("Não foi possível atualizar o catálogo.");
       const snap = (await res.json()) as CatalogSnapshot;
+      if (revision !== catalogRevision.current) return;
       setCatalogSnapshot(snap);
       setCatalog(snap);
-    } catch {
-      // mantém fallback estático
+      setCatalogProblem("");
+    } catch (err) {
+      if (revision === catalogRevision.current) setCatalogProblem("Catálogo indisponível. Verifique a conexão e tente novamente.");
+      throw err;
     }
-  }
+  }, []);
 
   useEffect(() => {
     listPresets().then(setPresets).catch(() => {});
     fetchSaturationDome().then(setDome).catch(() => {});
-    refreshCatalog();
+    const reload = () => void refreshCatalog().catch(() => {});
+    reload();
     refreshProjects();
-  }, []);
+    if (typeof BroadcastChannel !== "undefined") {
+      channel.current = new BroadcastChannel("steamsize-catalog");
+      channel.current.onmessage = reload;
+    }
+    return () => { channel.current?.close(); catalogRevision.current++; };
+  }, [refreshCatalog]);
 
   const quickSaveRef = useRef(handleQuickSaveProject);
   quickSaveRef.current = handleQuickSaveProject;
@@ -461,15 +549,13 @@ export function TurbimaxDashboard() {
         setActiveProjectId(null);
         setError(null);
         setSaveFeedback(null);
-        setData(null);
+        setSolution(null);
         setSelectedStage(null);
         setPrelimSummary(null);
-        setHpValveWeightedDpRel(null);
-        setHpValves(null);
-        setPrelimSuggestedValves(null);
         setReq(EMPTY_REQ);
+        restorePanels(deserializeProjectPayload(EMPTY_REQ));
+        setActiveProjectProtected(false);
         setProjectName("Novo Projeto");
-        setProjectResetCounter((c) => c + 1);
       } else if (action === "open") {
         refreshProjects();
         setSelectedModalProjectId(activeProjectId);
@@ -492,8 +578,8 @@ export function TurbimaxDashboard() {
           el?.scrollIntoView({ behavior: "smooth", block: "start" });
         }, 80);
       } else if (action === "materials") {
-        const el = document.getElementById("steamsize-materials-section");
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setCatalogMode("material");
+        setCatalogModalOpen(true);
       }
     };
     window.addEventListener("steamsize:menu-action", onMenuAction);
@@ -503,7 +589,7 @@ export function TurbimaxDashboard() {
   async function handleSelectPreset(filename: string) {
     setSelectedPreset(filename);
     setError(null);
-    setData(null);
+    setSolution(null);
     setSelectedStage(null);
     if (!filename) {
       setReq(EMPTY_REQ);
@@ -513,36 +599,109 @@ export function TurbimaxDashboard() {
     try {
       const loaded = await loadPreset(filename);
       setReq(loaded);
+      restorePanels(deserializeProjectPayload(loaded));
       setProjectName(presetDisplayName(filename));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao carregar preset.");
     }
   }
 
-  async function handleRunSolver() {
+  const pendingSolve = useRef<AbortController | null>(null);
+  const debounce = useRef<number | undefined>(undefined);
+  const cancelSolve = useCallback(() => {
+    window.clearTimeout(debounce.current);
+    pendingSolve.current?.abort();
+    pendingSolve.current = null;
+  }, []);
+  useEffect(() => cancelSolve, [cancelSolve]);
+
+  const solve = useCallback(async (input: FullTurbineRequest, keepSelection: boolean) => {
+    cancelSolve();
+    const controller = new AbortController();
+    pendingSolve.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const res = await solveFullTurbine(req);
-      setData(res);
-      setSolvedRequest(req);
-      setStageRows(stageTableRows(req));
-      if (res.stages.length > 0) {
-        setSelectedStage(res.stages[0].stage_global);
-      }
+      const response = await solveFullTurbine(input, controller.signal);
+      if (controller.signal.aborted) return;
+      setRequest(input);
+      setSolution({ input, response });
+      setSelectedStage(previous => keepSelection && response.stages.some(s => s.stage_global === previous)
+        ? previous : response.stages[0]?.stage_global ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro ao executar solver.");
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Erro ao executar solver.");
     } finally {
-      setLoading(false);
+      if (pendingSolve.current === controller) {
+        pendingSolve.current = null;
+        setLoading(false);
+      }
     }
+  }, [cancelSolve]);
+
+  function handleRunSolver(input = req) {
+    return solve(input, false);
+  }
+
+  function setReq(input: FullTurbineRequest) {
+    const point = liveNozzleGovStateRef.current;
+    if (point) liveNozzleGovStateRef.current = syncOperatingPoint(point, req, input);
+    cancelSolve();
+    setLoading(false);
+    setRequest(input);
+  }
+
+  useEffect(() => {
+    if (!solution || solution.input === req || pendingSolve.current) return;
+    if (![req.rpm, req.m_dot_in_kg_s, req.P_in_pa, req.P_ex_pa, req.T_in_k]
+      .every(v => Number.isFinite(v) && v > 0) || req.P_in_pa <= req.P_ex_pa) return;
+    debounce.current = window.setTimeout(() => void solve(req, true), 300);
+    return () => window.clearTimeout(debounce.current);
+  }, [req, solution, solve]);
+
+  function comparisonSnapshot() {
+    const valveResults = { ...hydraulic.current };
+    function panel(group: "hp" | "lp"): PersistedValvePanelState | null {
+      if (group === "lp" && !req.extractions.length) return null;
+      const live = group === "hp" ? liveHpValveStateRef.current : liveLpValveStateRef.current;
+      if (live) {
+        const previous = hydraulicInputs.current[group];
+        // Presets follow the Inspector only when the sizing panel is mounted.
+        if (previous && live.profileMode !== "custom" && (
+          previous.P_in_pa !== req.P_in_pa || previous.T_in_k !== req.T_in_k ||
+          previous.P_chamber_pa !== req.P_chamber_pa || previous.P_ex_pa !== req.P_ex_pa ||
+          previous.m_dot_in_kg_s !== req.m_dot_in_kg_s ||
+          (group === "lp" && previous !== req)
+        )) delete valveResults[group];
+        return live;
+      }
+      // Hidden Activity panels may not have mounted since preliminary design.
+      const suggested = prelimSuggestedValves?.[group];
+      if (!suggested?.valves.length) return null;
+      valveResults[group] = {
+        weighted_dp_rel: suggested.weightedDpRel,
+        max_velocity_m_s: Math.max(...suggested.valves.map(v => v.evaluation.velocity_m_s)),
+      };
+      const nozzle = suggested.pipeNozzle;
+      return {
+        profileMode: "custom", mode: "evaluate", valves: suggestedValveRows(suggested),
+        pInBar: suggested.P_in_pa / 1e5, tInC: suggested.T_in_k - 273.15, pDownBar: null,
+        cTarget: 55, cAlert: 70, maxDpPct: 5, nozzleEnabled: !!nozzle,
+        nozzleName: nozzle?.name ?? "", nozzleIdMm: nozzle?.inner_diameter_mm ?? 250,
+        nozzleVelLimit: nozzle?.velocity_limit_m_s ?? 55,
+      };
+    }
+    const valveSizingState = {hp: panel("hp"), lp: panel("lp")};
+    return {req: {...req, valveSizingState, nozzleGoverningState: liveNozzleGovStateRef.current}, valveResults};
   }
 
   function handleFreezeBaseline() {
-    if (!data) return;
+    if (!data || !solvedRequest) return;
+    const snapshot = comparisonSnapshot();
     setBaseline({
       label: projectName,
       capturedAt: new Date().toLocaleTimeString("pt-BR"),
-      req: JSON.parse(JSON.stringify(req)) as FullTurbineRequest,
+      req: structuredClone(snapshot.req),
+      valveResults: structuredClone(snapshot.valveResults),
       data: JSON.parse(JSON.stringify(data)) as FullTurbineResponse,
     });
   }
@@ -553,8 +712,11 @@ export function TurbimaxDashboard() {
     try {
       const parsed = await readProjectJson(file);
       setReq(parsed);
+      restorePanels(deserializeProjectPayload(parsed));
+      setActiveProjectId(null);
+      setActiveProjectProtected(false);
       setProjectName(file.name.replace(/\.json$/i, ""));
-      setData(null);
+      setSolution(null);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao abrir arquivo.");
@@ -563,40 +725,34 @@ export function TurbimaxDashboard() {
     }
   }
 
+  const previousCatalog = useRef<CatalogSnapshot | null>(null);
+  useEffect(() => {
+    if (!catalog || previousCatalog.current === catalog) return;
+    const previous = previousCatalog.current;
+    previousCatalog.current = catalog;
+    const update = reconcileCatalog(req, previous, catalog);
+    if (update.request !== req) {
+      setReq(update.request);
+      if (update.warnings.length) setSolution(null);
+      else if (!solution) void solve(update.request, true);
+    }
+  }, [catalog, req, solution, solve]);
+
+  const missingCatalog = useMemo(() => catalog ? reconcileCatalog(req, catalog, catalog).warnings : [], [catalog,req]);
   const currentStageObj =
     data?.stages.find((s) => s.stage_global === selectedStage) ?? data?.stages[0] ?? null;
 
-  const nominalRpm = solvedRequest?.rpm ?? (req.rpm > 0 ? req.rpm : 6000);
-  const tripRpm = solvedRequest?.rotor_dynamics?.tripRpm ?? nominalRpm * 1.1;
+  const selectedRef = req.sections_geometry.flatMap(sec =>
+    sec.d_mean_m.map((_, i) => sec.profile_ref?.[i])
+  )[(currentStageObj?.stage_global ?? 1)-1];
+  const selectedCatalog = resolveStageCatalog(selectedRef);
+  const nominalRpm = req.rpm;
+  const tripRpm = req.rotor_dynamics?.tripRpm ?? (nominalRpm * 11) / 10;
 
-  const campbellData = useMemo(() => {
-    if (!currentStageObj) return null;
-    const code = currentStageObj.bladeStress?.airfoilCode;
-    if (
-      code !== "20A115" &&
-      code !== "25A115" &&
-      code !== "32A115" &&
-      code !== "36A115" &&
-      code !== "50A127"
-    ) {
-      return null;
-    }
-    try {
-      const section = getSerieASectionProperties(code);
-      return computeCampbellDiagram({
-        stageName: `E${currentStageObj.stage_global}`,
-        bladeHeightM: currentStageObj.l2_mm / 1000,
-        dMeanM: currentStageObj.d_mean_m,
-        nominalRpm,
-        tripRpm,
-        materialId: req.blade_material_id ?? "X20CrMo13",
-        tempC: currentStageObj.T_out_c,
-        section,
-      });
-    } catch {
-      return null;
-    }
-  }, [currentStageObj, nominalRpm, tripRpm, req.blade_material_id]);
+  const campbellData = useMemo(
+    () => currentStageObj ? campbellForStage(req, currentStageObj) : null,
+    [currentStageObj, req, catalog]
+  );
 
   return (
     <div className="flex flex-col gap-3 p-3 text-foreground">
@@ -632,7 +788,7 @@ export function TurbimaxDashboard() {
           </button>
 
           <button
-            onClick={handleRunSolver}
+            onClick={() => void handleRunSolver()}
             disabled={loading}
             className="inline-flex items-center gap-1.5 bg-primary-solid hover:bg-primary-strong disabled:opacity-50 text-primary-on font-semibold px-3 py-1 rounded-xs text-xs cursor-pointer"
           >
@@ -642,7 +798,7 @@ export function TurbimaxDashboard() {
 
           <button
             onClick={handleFreezeBaseline}
-            disabled={!data}
+            disabled={!solvedRequest}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-border bg-surface-2 rounded-xs hover:bg-surface-3 disabled:opacity-40 cursor-pointer"
           >
             <LockIcon className="w-3 h-3" /> Congelar Base
@@ -650,7 +806,7 @@ export function TurbimaxDashboard() {
 
           <button
             onClick={() => data && exportStagesCsv(data)}
-            disabled={!data}
+            disabled={!solvedRequest}
             className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-border rounded-[3px] hover:bg-surface-3 disabled:opacity-40 cursor-pointer"
           >
             <DownloadIcon className="w-3 h-3" /> Excel (CSV)
@@ -736,9 +892,10 @@ export function TurbimaxDashboard() {
                   }
                   className="w-32 shrink-0 border border-border bg-surface-2 rounded-[3px] px-1.5 py-1 text-[11px] text-foreground outline-none"
                 >
-                  {BLADE_MATERIALS.map((mat) => (
+                  {req.blade_material_id && (!MATERIALS[req.blade_material_id] || (catalog && !catalog.materials.some(m=>m.code===req.blade_material_id))) && <option value={req.blade_material_id}>{req.blade_material_id} (ausente)</option>}
+                  {BLADE_MATERIALS.filter(m=>!catalog || catalog.materials.some(row=>row.code===m.id)).map((mat) => (
                     <option key={mat.id} value={mat.id}>
-                      {mat.id}
+                      {mat.id} · {formatMaterialDataSourceLabel(mat.dataSource)}
                     </option>
                   ))}
                 </select>
@@ -754,9 +911,10 @@ export function TurbimaxDashboard() {
                   }
                   className="w-32 shrink-0 border border-border bg-surface-2 rounded-[3px] px-1.5 py-1 text-[11px] text-foreground outline-none"
                 >
-                  {ROTOR_MATERIALS.map((mat) => (
+                  {req.shaft_material_id && (!MATERIALS[req.shaft_material_id] || (catalog && !catalog.materials.some(m=>m.code===req.shaft_material_id))) && <option value={req.shaft_material_id}>{req.shaft_material_id} (ausente)</option>}
+                  {ROTOR_MATERIALS.filter(m=>!catalog || catalog.materials.some(row=>row.code===m.id)).map((mat) => (
                     <option key={mat.id} value={mat.id}>
-                      {mat.id}
+                      {mat.id} · {formatMaterialDataSourceLabel(mat.dataSource)}
                     </option>
                   ))}
                 </select>
@@ -785,6 +943,17 @@ export function TurbimaxDashboard() {
 
         {/* Área de resultados */}
         <main className="space-y-3 min-w-0">
+          {catalogProblem && <p role="alert" className="text-xs text-amber-700">{catalogProblem}
+            <button className="ml-2 underline" onClick={() => void refreshCatalog().catch(() => {})}>Tentar novamente</button>
+          </p>}
+          {missingCatalog.length > 0 && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+            Itens ausentes no catálogo: {missingCatalog.join(", ")}. Revise as seleções antes de exportar.
+          </p>}
+          {data && !solvedRequest && (
+            <p role="status" className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+              Resultados do ciclo anterior. As exportações CAE aguardam o novo cálculo.
+            </p>
+          )}
           {/* KPI Strip */}
           {data && (
             <div className="bg-gray-200 dark:bg-[#303842] border border-border rounded-[3px] grid grid-cols-2 md:grid-cols-5 gap-px overflow-hidden">
@@ -956,7 +1125,7 @@ export function TurbimaxDashboard() {
                                     title={matSpec?.notes ?? matSpec?.standardRef ?? sourceLabel}
                                     className="inline-flex items-center rounded-full border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-neutral-muted"
                                   >
-                                    {matSpec?.id}: {sourceLabel}
+                                    {matSpec?.id ?? req.blade_material_id}: {matSpec ? sourceLabel : "ausente"}
                                   </span>
                                 );
                               })()}
@@ -1165,39 +1334,32 @@ export function TurbimaxDashboard() {
                               : ""
                           }`}
                         >
-                          {(currentStageObj.bladeStress.airfoilCode === "20A115" ||
-                            currentStageObj.bladeStress.airfoilCode === "25A115" ||
-                            currentStageObj.bladeStress.airfoilCode === "32A115" ||
-                            currentStageObj.bladeStress.airfoilCode === "36A115" ||
-                            currentStageObj.bladeStress.airfoilCode === "50A127") && (
-                            <AirfoilCrossSection
-                              code={currentStageObj.bladeStress.airfoilCode}
-                              showR16Guide={true}
-                            />
-                          )}
+                          <AirfoilCrossSection code={currentStageObj.bladeStress.airfoilCode} showR16Guide />
 
                           {currentStageObj.bladeStress.fixationCode === "TB25" && (
-                            <TB25RootSketch />
+                            <TB25RootSketch spec={selectedCatalog.fixationTB25} />
                           )}
 
                           {currentStageObj.bladeStress.fixationCode === "TB32" && (
-                            <TB32RootSketch />
+                            <TB32RootSketch spec={selectedCatalog.fixationTB32} />
                           )}
 
                           {currentStageObj.bladeStress.fixationCode === "TB40" && (
-                            <TB40RootSketch />
+                            <TB40RootSketch spec={selectedCatalog.fixationTB40} />
                           )}
 
                           {currentStageObj.bladeStress.fixationCode === "HG-16" && (
-                            <HG16RootSketch />
+                            <HG16RootSketch spec={selectedCatalog.fixationHG} />
                           )}
 
                           {currentStageObj.bladeStress.fixationCode === "HG-20" && (
-                            <HG20RootSketch />
+                            <HG20RootSketch spec={selectedCatalog.fixationHG} />
                           )}
 
                           {currentStageObj.bladeStress.fixationCode === "ST20,2" && (
-                            <ST20_2RootSketch />
+                            <ST20_2RootSketch spec={selectedCatalog.root ? {...FIXATION_ST20_2,
+                              totalHeightMm:selectedCatalog.root.totalHeightMm,topWidthMm:selectedCatalog.root.topWidthMm,
+                              neck1WidthMm:selectedCatalog.root.neck1WidthMm} : undefined} />
                           )}
                         </div>
                       )}
@@ -1334,7 +1496,7 @@ export function TurbimaxDashboard() {
                               </span>
                               <button
                                 type="button"
-                                disabled={!data}
+                                disabled={!solvedRequest}
                                 onClick={() => {
                                   void downloadTurbineExcel(req, data, projectName);
                                 }}
@@ -1345,7 +1507,7 @@ export function TurbimaxDashboard() {
                               </button>
                               <button
                                 type="button"
-                                disabled={!data}
+                                disabled={!solvedRequest}
                                 onClick={() => {
                                   void exportTurbineToPdf(req, data, projectName);
                                 }}
@@ -1451,8 +1613,38 @@ export function TurbimaxDashboard() {
               ) : (
                 <>
                   <div className="overflow-x-auto rounded-[3px] border border-border bg-surface">
-                    {solvedRequest && (
+                    {solvedRequest && !missingCatalog.length && (
                       <>
+                        <button type="button" disabled={packingCae || loading || !!catalogProblem}
+                          title={catalogProblem || "Exportar as quatro análises e as cascatas disponíveis"}
+                          className="m-2 rounded-xs bg-primary-solid px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60 print:hidden"
+                          onClick={async () => {
+                            setPackingCae(true);
+                            setCaeError("");
+                            try {
+                              const { filename, blobOrBuffer } = await buildCaeBundleZip({
+                                projectName, response: data, geometry: solvedRequest, catalogSnapshot: catalog,
+                                valvesState: {
+                                  hp: liveHpValveStateRef.current ?? prelimSuggestedValves?.hp ??
+                                    { valves: defaultHpValves(projectName, solvedRequest) },
+                                  lp: liveLpValveStateRef.current,
+                                },
+                              });
+                              const url = URL.createObjectURL(new Blob([new Uint8Array(blobOrBuffer)], {type: "application/zip"}));
+                              const link = document.createElement("a");
+                              link.href = url;
+                              link.download = filename;
+                              link.click();
+                              setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            } catch (error) {
+                              setCaeError(error instanceof Error ? error.message : "Falha na compactação.");
+                            } finally {
+                              setPackingCae(false);
+                            }
+                          }}>
+                          {packingCae ? "Compactando…" : "Exportar Pacote CAE (.zip)"}
+                        </button>
+                        {caeError && <span role="alert" className="text-xs text-red-600">Erro ao exportar CAE — {caeError}</span>}
                         <button type="button" className="m-2 rounded-xs border border-border bg-surface-2 px-2 py-1 text-[11px] hover:border-primary print:hidden"
                           onClick={() => {
                             const pkg = buildCfdExportPackage(projectName, data, solvedRequest);
@@ -1619,13 +1811,10 @@ export function TurbimaxDashboard() {
             </div>
           )}
 
-          {activeTab === "offdesign" && (() => {
+          <Activity mode={activeTab === "offdesign" ? "visible" : "hidden"}>
+          {(() => {
             const hasExtraction = req.extractions && req.extractions.length > 0;
             const firstExt = hasExtraction ? req.extractions[0] : null;
-            const totalExtFlowKgS = hasExtraction
-              ? req.extractions.reduce((acc, e) => acc + (e.mass_flow_kg_s || 0), 0)
-              : 0;
-            const bpFlowKgS = Math.max(0, (req.m_dot_in_kg_s || 0) - totalExtFlowKgS);
             const sec1Stages = data?.stages.filter((s) => s.section === 1) ?? [];
             const bpTinC =
               hasExtraction && sec1Stages.length > 0
@@ -1646,6 +1835,10 @@ export function TurbimaxDashboard() {
                   hasSolverData={Boolean(data)}
                   hpValves={hpValves}
                   defaultValveDpRelFullOpen={hpValveWeightedDpRel}
+                  initialState={restoredNozzleGovState}
+                  onStateChange={(st) => {
+                    liveNozzleGovStateRef.current = st;
+                  }}
                 />
                 <div id="steamsize-valve-hp">
                   <ValveSizingPanel
@@ -1654,10 +1847,18 @@ export function TurbimaxDashboard() {
                     projectName={projectName}
                     hasSolverData={Boolean(data)}
                     suggestedValveGroup={prelimSuggestedValves?.hp ?? null}
+                    initialState={restoredValveState?.hp ?? null}
+                    onStateChange={(st) => {
+                      liveHpValveStateRef.current = st;
+                    }}
                     onHpValvesChange={setHpValves}
-                    onSizingResultChange={(res) =>
-                      setHpValveWeightedDpRel(res?.weighted_dp_rel ?? null)
-                    }
+                    syncingAdmission={loading}
+                    onSyncAdmission={handleRunSolver}
+                    onSizingResultChange={(res) => {
+                      hydraulicInputs.current.hp = req;
+                      hydraulic.current.hp = res ? {weighted_dp_rel: res.weighted_dp_rel, max_velocity_m_s: res.max_velocity_m_s} : undefined;
+                      setHpValveWeightedDpRel(res?.weighted_dp_rel ?? null);
+                    }}
                     title="Válvulas de Alta Pressão (AP) — Admissão"
                     stageType="HP"
                     defaultPinBar={
@@ -1666,11 +1867,7 @@ export function TurbimaxDashboard() {
                     defaultTinC={
                       req.T_in_k > 273.15 ? Number((req.T_in_k - 273.15).toFixed(1)) : undefined
                     }
-                    defaultFlowTH={
-                      req.m_dot_in_kg_s > 0
-                        ? Number((req.m_dot_in_kg_s * 3.6).toFixed(2))
-                        : undefined
-                    }
+                    defaultFlowTH={valveTargetTH(req, "HP")}
                   />
                 </div>
                 {hasExtraction && firstExt && (
@@ -1681,6 +1878,14 @@ export function TurbimaxDashboard() {
                       projectName={projectName}
                       hasSolverData={Boolean(data)}
                       suggestedValveGroup={prelimSuggestedValves?.lp ?? null}
+                      initialState={restoredValveState?.lp ?? null}
+                      onStateChange={(st) => {
+                        liveLpValveStateRef.current = st;
+                      }}
+                      onSizingResultChange={res => {
+                        hydraulicInputs.current.lp = req;
+                        hydraulic.current.lp = res ? {weighted_dp_rel: res.weighted_dp_rel, max_velocity_m_s: res.max_velocity_m_s} : undefined;
+                      }}
                       title={`Válvulas de Baixa Pressão (BP) — Após Extração (${(firstExt.pressure_pa / 1e5).toFixed(2)} bar)`}
                       stageType="LP"
                       defaultPinBar={
@@ -1689,32 +1894,35 @@ export function TurbimaxDashboard() {
                           : undefined
                       }
                       defaultTinC={bpTinC}
-                      defaultFlowTH={
-                        bpFlowKgS > 0 ? Number((bpFlowKgS * 3.6).toFixed(2)) : undefined
-                      }
+                      defaultFlowTH={valveTargetTH(req, "LP")}
                     />
                   </div>
                 )}
               </div>
             );
           })()}
+          </Activity>
 
-          {activeTab === "revamp" && (
-            <RevampComparator
+          {activeTab === "revamp" && (() => {
+            const snapshot = comparisonSnapshot();
+            return <RevampComparator
               baseline={baseline}
-              currentReq={req}
-              currentData={data}
+              currentReq={snapshot.req}
+              currentValveResults={snapshot.valveResults}
+              currentData={solvedRequest ? data : null}
               onFreezeBaseline={handleFreezeBaseline}
               onClearBaseline={() => setBaseline(null)}
               onRestoreBaseline={() => {
                 if (!baseline) return;
+                restorePanels(deserializeProjectPayload(baseline.req));
+                hydraulic.current = {...baseline.valveResults};
+                hydraulicInputs.current = {hp: baseline.req, lp: baseline.req};
+                setHpValveWeightedDpRel(baseline.valveResults?.hp?.weighted_dp_rel ?? null);
                 setReq(baseline.req);
-                setData(baseline.data);
-                setSolvedRequest(baseline.req);
-                setStageRows(stageTableRows(baseline.req));
+                setSolution({ input: baseline.req, response: baseline.data });
               }}
-            />
-          )}
+            />;
+          })()}
 
           {activeTab === "curtis" && <CurtisPanel />}
         </main>
@@ -1725,7 +1933,11 @@ export function TurbimaxDashboard() {
         mode={catalogMode}
         onClose={() => setCatalogModalOpen(false)}
         catalog={catalog}
-        onSaved={refreshCatalog}
+        key={catalogMode + String(catalogModalOpen)}
+        onSaved={async () => {
+          channel.current?.postMessage("updated");
+          await refreshCatalog();
+        }}
       />
 
       {prelimSummary && (
@@ -1857,7 +2069,18 @@ export function TurbimaxDashboard() {
                           }`}
                           title="Clique para selecionar · Duplo clique para abrir"
                         >
-                          <td className="py-2 px-2.5 font-mono whitespace-nowrap">{p.code}</td>
+                          <td className="py-2 px-2.5 font-mono whitespace-nowrap">
+                            <span>{p.code}</span>
+                            {(p.isProtected ??
+                              isProtectedBaseProject({ code: p.code, model: p.model })) && (
+                              <span
+                                className="ml-1.5 inline-flex items-center rounded-full bg-surface-2 border border-border px-1.5 py-0.2 text-[9px] font-sans font-semibold text-neutral-muted"
+                                title="Modelo base protegido contra sobrescrita e exclusão"
+                              >
+                                Base
+                              </span>
+                            )}
+                          </td>
                           <td className="py-2 px-2.5">{p.model || "—"}</td>
                           <td className="py-2 px-2.5 text-neutral-muted">{p.client || "—"}</td>
                           <td className="py-2 px-2.5 text-neutral-muted">{p.topology || "—"}</td>
@@ -1878,9 +2101,18 @@ export function TurbimaxDashboard() {
                             </button>
                             <button
                               type="button"
+                              disabled={Boolean(
+                                p.isProtected ??
+                                  isProtectedBaseProject({ code: p.code, model: p.model })
+                              )}
                               onClick={() => setPendingDeleteProject({ id: p.id, code: p.code })}
-                              className="px-2 py-0.5 text-[10px] rounded-xs border border-border bg-surface-2 hover:bg-negative-soft hover:text-negative cursor-pointer"
-                              title="Excluir projeto"
+                              className="px-2 py-0.5 text-[10px] rounded-xs border border-border bg-surface-2 hover:bg-negative-soft hover:text-negative disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              title={
+                                (p.isProtected ??
+                                isProtectedBaseProject({ code: p.code, model: p.model }))
+                                  ? "Projeto base protegido contra exclusão"
+                                  : "Excluir projeto"
+                              }
                             >
                               Excluir
                             </button>

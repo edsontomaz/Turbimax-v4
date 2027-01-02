@@ -3,18 +3,20 @@
 import { useMemo } from "react";
 
 export interface HG16RootSketchProps {
+  spec?: import('@/lib/turbine/fixationsHG').FixationHGSpec;
   showDimensions?: boolean;
   rootAxialWidthMm?: number;
 }
 
 export function HG16RootSketch({
+  spec,
   showDimensions = true,
   rootAxialWidthMm,
 }: HG16RootSketchProps) {
   const geom = useMemo(() => {
-    const xBase = 8;
+    const xBase = (spec?.baseWidth ?? 16)/2;
     const xTop = 6.25;
-    const xNeck = 4.5;
+    const xNeck = (spec?.neckWidth ?? 9)/2;
     const xBotFlat = 5.5;
 
     const yHead = -2;
@@ -22,7 +24,7 @@ export function HG16RootSketch({
     const yFlankEnd = 4.5;
     const yShoulder = 9;
     const yChamfer = 16.5;
-    const yBot = 19;
+    const yBot = spec?.totalHeight ?? 19;
 
     const d = [
       `M ${-xTop} ${yHead}`,
@@ -59,7 +61,7 @@ export function HG16RootSketch({
       yChamfer,
       yBot,
     };
-  }, []);
+  }, [spec]);
 
   return (
     <div className="bg-surface border border-border rounded-[3px] overflow-hidden">
@@ -68,7 +70,7 @@ export function HG16RootSketch({
           Fixação HG-16
         </span>
         <span className="font-mono text-[10px] text-neutral-muted">
-          Base 16 · H = 19 mm
+          Base {spec?.baseWidth ?? 16} · H = {spec?.totalHeight ?? 19} mm
           {rootAxialWidthMm ? ` · L_ax = ${rootAxialWidthMm} mm` : ""}
         </span>
       </div>
@@ -125,7 +127,7 @@ export function HG16RootSketch({
 
               <line x1={-geom.xBase} y1={21.1} x2={geom.xBase} y2={21.1} stroke="#475569" strokeWidth={0.12} />
               <text x={0} y={22.4} textAnchor="middle" fontWeight="600">
-                16
+                {spec?.baseWidth ?? 16}
               </text>
 
               <line x1={12.4} y1={0} x2={12.4} y2={19} stroke="#475569" strokeWidth={0.12} />
@@ -136,7 +138,7 @@ export function HG16RootSketch({
                 transform="rotate(-90 13.2 9.5)"
                 fontWeight="600"
               >
-                (19)
+                ({spec?.totalHeight ?? 19})
               </text>
 
               <line x1={10.2} y1={0} x2={10.2} y2={9} stroke="#64748b" strokeWidth={0.1} />

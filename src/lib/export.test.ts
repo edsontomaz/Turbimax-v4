@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import JSZip from "jszip";
+import { buildCaeBundleZip } from "./exportCaeBundle";
+import { computeLifeComparison, computeValveComparison } from "./turbine/revampSummary";
+import { RevampComparator } from "../components/turbimax/RevampComparator";
+import { defaultHpValves } from "../components/turbimax/ValveSizingPanel";
 import { describe, it } from "node:test";
 
 import {
@@ -151,6 +156,18 @@ describe("Exportação Excel (.xlsx) e PDF", () => {
 import { buildCfdExportPackage, formatCfdBoundaryCsv, formatCfdBoundaryJson } from "./turbine/exportCfd";
 
 describe("CFD", () => {
+  it("preserves missing outlet values across unit conversion and serialization", () => {
+    const data = JSON.parse(JSON.stringify(SAMPLE_DATA));
+    Object.assign(data.stages[0], { P_out_bar: null, T_out_c: null });
+    const pkg = buildCfdExportPackage("Outlet", data, SAMPLE_REQ);
+    const stage = JSON.parse(formatCfdBoundaryJson(pkg)).stages[0];
+    const [header, row] = formatCfdBoundaryCsv(pkg).split("\r\n");
+    for (const field of ["p2StaticBar", "t2StaticC", "p2StaticPa", "t2StaticK"]) {
+      assert.equal(stage[field], null);
+      assert.equal(row.split(",")[header.split(",").indexOf(field)], "");
+    }
+  });
+
   it("exports periodic geometry, SI units and nullable fields", () => {
     const pkg = buildCfdExportPackage('A,"B"', SAMPLE_DATA, {
       ...SAMPLE_REQ, sections_geometry: [{
@@ -428,6 +445,66 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HpFlowNotice, hpFlowBalance, resizeHpValves } from "../components/turbimax/HpFlowNotice";
 
+describe("Revamp", () => {
+  const panel = (flow_t_h: number) => ({
+    profileMode: "custom" as const, mode: "evaluate" as const,
+    pInBar: 42, tInC: 450, pDownBar: null, cTarget: 55, cAlert: 70, maxDpPct: 5,
+    nozzleEnabled: false, nozzleName: "", nozzleIdMm: 250, nozzleVelLimit: 55,
+    valves: [{...defaultHpValves("Modelo 1", SAMPLE_REQ)[0], flow_t_h}],
+  });
+  const base = {...SAMPLE_REQ, m_dot_in_kg_s: 50,
+    extractions: [{pressure_pa: 10e5, mass_flow_kg_s: 10}],
+    valveSizingState: {hp: panel(180), lp: panel(144)}};
+  const current = {...base, m_dot_in_kg_s: 55};
+
+  it("detects AP and BP deficits and rising pressure loss", () => {
+    const [hp, lp] = computeValveComparison(base, current,
+      {hp: {weighted_dp_rel: 0.03, max_velocity_m_s: 44}},
+      {hp: {weighted_dp_rel: 0.04, max_velocity_m_s: 60}});
+    for (const row of [hp, lp]) {
+      assert.equal(row.before?.status, "OK");
+      assert.equal(row.after?.status, "Déficit");
+      assert.equal(row.after?.delta, -18);
+      assert.ok(row.deficitAlert);
+    }
+    assert.ok(hp.pressureAlert);
+    assert.equal(hp.after?.velocity, 60);
+    assert.equal(lp.after?.dpPct, null);
+    assert.equal(computeValveComparison(base, {...base, valveSizingState: {hp: panel(176.4)}})[0].deficitAlert, false);
+  });
+
+  it("matches global stages, suppresses cold creep and flags life and HCF degradation", () => {
+    const stage = (temp: number, hours: number, status: "ok" | "fail") => ({
+      ...SAMPLE_DATA.stages[0], T_out_c: temp, bladeStress: {
+        usedCatalog: true, bladeMassKg: 1, centrifugalForceN: 1, combinedStressMPa: 50,
+        creep: {ruptureHours: hours, larsonMillerP: 20000, allowableCreepMPa: 80, lifeFractionPct: 10, status},
+        fatigue: {alternatingStressMPa: 10, goodmanSafetyFactor: 2, status},
+      },
+    });
+    const [hot, cold] = computeLifeComparison([stage(350,100000,"ok")],
+      [{...stage(349,50000,"ok"), stage_global: 2}, stage(400,80000,"fail")]);
+    assert.ok(hot.lifeAlert && hot.statusAlert);
+    assert.equal(hot.before.larsonMillerP, 20000);
+    assert.equal(hot.after.goodmanRatio, 0.5);
+    assert.equal(cold.after.creepLifeHours, null);
+    assert.equal(cold.before.goodmanRatio, null);
+  });
+
+  it("renders the comparator with custom panels and legacy cases", () => {
+    for (const req of [current, SAMPLE_REQ]) {
+      const html = renderToStaticMarkup(createElement(RevampComparator, {
+        baseline: {label:"Base", capturedAt:"12:00", req: req === current ? base : SAMPLE_REQ, data:SAMPLE_DATA},
+        currentReq:req, currentData:SAMPLE_DATA,
+        onFreezeBaseline() {}, onClearBaseline() {}, onRestoreBaseline() {},
+      }));
+      assert.match(html, /Vida e integridade/);
+      assert.match(html, /N\/A/);
+      assert.equal(html.includes("OK → Déficit"), req === current);
+      assert.doesNotMatch(html, /NaN|undefined|Infinity/);
+    }
+  });
+});
+
 describe("HP valve capacity", () => {
   const pair = [{name:"V1",flow_t_h:66.01},{name:"V2",flow_t_h:66.01}];
   const render = (rows: typeof pair, targetTH: number) => renderToStaticMarkup(
@@ -459,5 +536,217 @@ describe("HP valve capacity", () => {
     assert.equal(render(pair,0), "");
     assert.equal(render([],100), "");
     assert.deepEqual(resizeHpValves([...pair,pair[0]],100).map(v=>v.flow_t_h),[33.34,33.33,33.33]);
+  });
+});
+
+import { syncHpAdmission } from "./turbine/syncHpAdmission";
+
+describe("HP valves and E1 admission", () => {
+  const pair = ["V1","V2"].map(name => ({name, max_flow_kg_s:66.01/3.6, n_nozzles:12}));
+  const previous = [12,12,6,6].map((nozzle_count,i) => ({valve_label:"V"+(i+1),nozzle_count}));
+  const request: FullTurbineRequest = {
+    ...SAMPLE_REQ, injector_segments:previous,
+    sections_geometry:[{...SAMPLE_REQ.sections_geometry[0], cascade:[
+      {blade_count_nozzle:36, blade_count_rotor:60, chord_axial_mm:32},
+      {blade_count_nozzle:42, stator_role:"diaphragm"},
+    ]}],
+  };
+
+  it("syncs 4 to 2 through solve, CFD and vibration without mutating other stages",async()=>{
+    const {request:next,changed,counts,z1}=syncHpAdmission(request,pair);
+    assert.ok(changed);
+    assert.deepEqual(counts,[12,12]);
+    assert.equal(z1,24);
+    assert.deepEqual(next.injector_segments,previous.slice(0,2));
+    assert.equal(next.e_partial_first_stage,request.e_partial_first_stage);
+    assert.deepEqual(next.sections_geometry[0].cascade?.[0],{
+      blade_count_nozzle:24,blade_count_rotor:60,chord_axial_mm:32,stator_role:"injector_segment",
+    });
+    assert.equal(next.sections_geometry[0].cascade?.[1],request.sections_geometry[0].cascade?.[1]);
+    assert.equal(request.sections_geometry[0].cascade?.[0]?.blade_count_nozzle,36);
+    assert.equal(syncHpAdmission(next,pair).changed,false);
+    const { POST }=await import("../app/api/v1/turbine/solve/route");
+    const response=await POST(new Request("http://localhost/api/v1/turbine/solve",{
+      method:"POST",body:JSON.stringify(next),
+    }));
+    const data=await response.json();
+    assert.equal(response.status,200,data.detail);
+    assert.equal(data.stages[0].admission.activeSegments,2);
+    const [first,second]=buildCfdExportPackage("AP",data,next).stages;
+    assert.equal(first.z1,24);
+    assert.equal(first.sectorAngleStatorDeg,15);
+    assert.equal(first.pitchStatorMm,Math.PI*first.dMeanMm!/24);
+    assert.ok(Math.abs(first.ePartial!-0.86)<1e-9);
+    assert.equal(second.z1,42);
+    assert.equal(second.ePartial,null);
+    const [e1,e2]=buildForcedVibrationExportPackage("AP",data,next).stages;
+    assert.equal(e1.injectorSegments,"12 / 12");
+    assert.equal(e1.harmonics.npf.nominalHz,2400);
+    assert.ok(e1.recommendedChecks.partialAdmissionExcitation);
+    assert.equal(e2.injectorSegments,null);
+  });
+
+  it("allocates the exact reference count by flow and rejects impossible counts",()=>{
+    const valves=[{name:"V1",max_flow_kg_s:3,n_nozzles:12},{name:"V2",max_flow_kg_s:1}];
+    assert.deepEqual(syncHpAdmission(request,valves).counts,[27,9]);
+    const other={...SAMPLE_REQ,injector_segments:previous,sections_geometry:[...SAMPLE_REQ.sections_geometry,...SAMPLE_REQ.sections_geometry]};
+    const result=syncHpAdmission(other,[...valves,{name:"V3",max_flow_kg_s:0.001}]);
+    assert.deepEqual(result.counts,[26,9,1]);
+    assert.equal(result.request.sections_geometry[1],other.sections_geometry[1]);
+    assert.throws(()=>syncHpAdmission(SAMPLE_REQ,valves));
+    assert.throws(()=>syncHpAdmission(request,[{...pair[0],n_nozzles:0}]));
+    assert.throws(()=>syncHpAdmission(request,[{...pair[0],max_flow_kg_s:NaN}]));
+    assert.throws(()=>syncHpAdmission(request,[pair[0],pair[0]]));
+    assert.throws(()=>syncHpAdmission({...SAMPLE_REQ,injector_segments:[{nozzle_count:1}]},valves));
+  });
+
+  it("keeps pitch and divider by valve label and excludes inactive valves",()=>{
+    const pitched={...request,injector_segments:previous.map(s=>({...s,pitch_mm:30,divider_width_mm:2}))};
+    const result=syncHpAdmission(pitched,[{...pair[0],max_flow_kg_s:0},pair[1]]);
+    assert.deepEqual(result.request.injector_segments,[pitched.injector_segments[1]]);
+    assert.ok(Math.abs(result.request.e_partial_first_stage-358/(Math.PI*672.5))<1e-10);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.request)),result.request);
+  });
+});
+
+import {
+  campbellForStage, cycleDownstreamBar, nozzleDesign, stodolaInputs, syncOperatingPoint, valveTargetTH,
+} from "./turbine/cycleSync";
+import { CampbellChart } from "../components/turbimax/charts/CampbellChart";
+
+describe("Inspector cycle synchronization", () => {
+  const initial: FullTurbineRequest = {
+    ...SAMPLE_REQ, sections_geometry: [{ ...SAMPLE_REQ.sections_geometry[0],
+      profile_ref:[{type:"32A115", size:32, fixationTB25:25},null],
+      cascade:[{blade_count_nozzle:24},null] }],
+  };
+  const changed = { ...initial, rpm: 6600, P_in_pa: 46e5, T_in_k: 753.15,
+    P_ex_pa: 3e5, m_dot_in_kg_s: 55 };
+  const post = (payload: unknown) => new Request("http://localhost/test", {
+    method:"POST",body:JSON.stringify(payload),
+  });
+
+  it("reopens a single solved CAE snapshot with and without CAD", async () => {
+    const { POST } = await import("../app/api/v1/turbine/solve/route");
+    for (const withCad of [true, false]) {
+      const geometry: FullTurbineRequest = {...changed, sections_geometry: [{
+        ...changed.sections_geometry[0],
+        cascade: [{blade_count_nozzle: 24, blade_count_rotor: 60,
+          stator_profile_code: withCad ? "25A115" : undefined}, null],
+      }]};
+      const result = await POST(post(geometry));
+      const response = await result.json();
+      assert.equal(result.status, 200, response.detail);
+      const bundle = await buildCaeBundleZip({projectName: "Teste / São", response, geometry,
+        timestampIso: "2027-01-01T12:34:00Z"});
+      assert.equal(bundle.filename, "SteamSize_CAE_Teste_Sao_20270101_1234.zip");
+      const zip = await JSZip.loadAsync(bundle.blobOrBuffer, {checkCRC32: true});
+      const read = async (path: string) => JSON.parse(await zip.file(path)!.async("string"));
+      const manifest = await read("manifest.json");
+      assert.deepEqual(manifest, bundle.manifest);
+      assert.ok(zip.file("README.txt"));
+      assert.equal(manifest.files.length, Object.keys(zip.files).length);
+      for (const {path, sizeBytes} of bundle.manifest.files) {
+        assert.equal((await zip.file(path)!.async("uint8array")).length, sizeBytes);
+      }
+      const [fluid, fea, rotor, vibration] = await Promise.all([
+        "01_cfd/cfd_boundaries", "02_fea/fea_boundaries",
+        "03_rotordynamics/rotordynamics", "04_forced_vibration/forced_vibration",
+      ].map(path => {
+        assert.ok(zip.file(path + ".csv"));
+        return read(path + ".json");
+      }));
+      assert.equal(manifest.rpm, geometry.rpm);
+      assert.equal(manifest.rpm, rotor.nominalRpm);
+      assert.equal(manifest.massFlowKgS, geometry.m_dot_in_kg_s);
+      assert.equal(manifest.massFlowKgS, fluid.stages[0].massFlowKgS);
+      assert.equal(manifest.totalStages, response.stages.length);
+      for (const rows of [fluid.stages, fea.stages, rotor.disks, vibration.stages]) {
+        assert.equal(rows.length, manifest.totalStages);
+      }
+      for (const [i, stage] of bundle.manifest.stages.entries()) {
+        for (const row of [fluid.stages[i], vibration.stages[i]]) {
+          assert.equal(row.z1, stage.z1);
+          assert.equal(row.z2, stage.z2);
+        }
+        assert.equal(fea.stages[i].rpm, manifest.rpm);
+        assert.equal(fluid.stages[i].rpm, manifest.rpm);
+        assert.equal(vibration.stages[i].nominalRpm, manifest.rpm);
+        assert.equal(rotor.disks[i].z2, stage.z2);
+        assert.equal(fea.stages[i].z2, stage.z2);
+      }
+      const cad = "05_cad/cascade_assembled.dxf";
+      assert.equal(Boolean(zip.file(cad)), withCad, JSON.stringify(manifest.skippedFiles));
+      if (withCad) assert.match(await zip.file(cad)!.async("string"), /AC1009/);
+      else assert.equal(manifest.skippedFiles[0].path, cad);
+    }
+  });
+
+  it("uses the same solved cycle for Campbell, CFD, FEA, rotordynamics and forced vibration", async () => {
+    const {POST} = await import("../app/api/v1/turbine/solve/route");
+    for (const req of [initial, changed]) {
+      const response = await POST(post(req));
+      const data = await response.json();
+      assert.equal(response.status,200,data.detail);
+      const modal = campbellForStage(req,data.stages[0]);
+      assert.ok(modal);
+      const tripRpm = req.rpm * 11 / 10;
+      const html = renderToStaticMarkup(createElement(CampbellChart, {
+        data:modal, nominalRpm:req.rpm,tripRpm,
+      }));
+      assert.ok(html.includes(String(req.rpm)) && html.includes(String(tripRpm)));
+      assert.ok(html.includes("NPF (24)"));
+      const vibration = buildForcedVibrationExportPackage("test",data,req).stages[0];
+      assert.equal(vibration.fShaftNominalHz,req.rpm/60);
+      assert.equal(vibration.f1MinHz,modal.f1MinNominalHz);
+      assert.equal(vibration.harmonics.npf.nominalHz,modal.risksAtNominal.at(-1)?.excitationHz);
+      const rotor = buildRotordynamicsExportPackage("test",data,req);
+      assert.equal(rotor.omegaNominalRadS,req.rpm*Math.PI/30);
+      assert.equal(rotor.tripRpm,tripRpm);
+      const cfd = buildCfdExportPackage("test",data,req).stages;
+      const fea = buildFeaExportPackage("test",data,req).stages;
+      assert.equal(cfd[0].rpm,req.rpm);
+      assert.equal(cfd[0].massFlowKgS,req.m_dot_in_kg_s);
+      assert.equal(cfd.at(-1)?.p2StaticPa,req.P_ex_pa);
+      assert.equal(fea[0].rpm,req.rpm);
+      assert.ok(Math.abs(fea[0].tSteamInC!-(req.T_in_k-273.15))<0.01);
+      assert.ok(Math.abs(fea[0].pSteamInBar!-req.P_in_pa/1e5)<0.01);
+    }
+  });
+
+  it("updates design and operating boundaries for all nozzle profiles and Stodola", async () => {
+    const nozzle=await import("../app/api/v1/offdesign/nozzle-governing/route");
+    const stodola=await import("../app/api/v1/offdesign/stodola/route");
+    for(const req of [initial,changed]){
+      for(const mode of ["modelo_1","modelo_2","custom"] as const){
+        const base=nozzleDesign(req,mode);
+        assert.equal(base.P_in_design_pa,req.P_in_pa);
+        assert.equal(base.P_ex_design_pa,req.P_ex_pa);
+        assert.equal(base.T_in_design_k,req.T_in_k);
+        assert.equal(base.rpm,req.rpm);
+        assert.ok(Math.abs(base.valves.reduce((a,v)=>a+v.max_flow_kg_s,0)-req.m_dot_in_kg_s)<1e-8);
+        const result=await nozzle.POST(post({...base,flow_points_kg_s:[req.m_dot_in_kg_s]}));
+        const body=await result.json();
+        assert.equal(result.status,200,body.detail);
+        assert.equal(body.points[0].flow_kg_s,req.m_dot_in_kg_s);
+      }
+      const p=stodolaInputs(req);
+      const response=await stodola.POST(post({m_dot_design_kg_s:p.m_dot_design,m_dot_new_kg_s:p.m_dot_design,
+        P_in_design_bar:p.P_in_design/1e5,P_out_design_bar:p.P_out_design/1e5,P_out_new_bar:p.P_out_new/1e5,
+        T_in_design_c:p.T_in_design-273.15,T_in_new_c:p.T_in_new-273.15}));
+      assert.ok(Math.abs((await response.json()).P_in_new_bar-req.P_in_pa/1e5)<1e-8);
+    }
+  });
+
+  it("keeps manual overrides until the corresponding boundary changes and detects capacity shortfall",()=>{
+    const saved={profileMode:"custom" as const,pInBar:40,tInC:444,pExBar:2};
+    assert.deepEqual(syncOperatingPoint(saved,initial,{...initial,rpm:7000}),saved);
+    assert.deepEqual(syncOperatingPoint(saved,initial,changed),{...saved,pInBar:46,tInC:480,pExBar:3});
+    const rows=[{flow_t_h:94.3},{flow_t_h:94.3}];
+    assert.equal(hpFlowBalance(rows,valveTargetTH(initial,"HP")),null);
+    assert.equal(hpFlowBalance(rows,valveTargetTH(changed,"HP"))?.missingFlowTH,9.4);
+    assert.equal(valveTargetTH({...changed,extractions:[{pressure_pa:10e5,mass_flow_kg_s:5}]},"LP"),180);
+    assert.equal(cycleDownstreamBar({...changed,P_chamber_pa:21e5},"HP",46,"custom"),21);
+    assert.notEqual(cycleDownstreamBar(initial,"HP",42.68,"modelo_2"),cycleDownstreamBar(changed,"HP",46,"modelo_2"));
   });
 });

@@ -1,4 +1,5 @@
-import { inArray } from "drizzle-orm";
+import { readCatalog } from "@/db/catalog";
+import { setCatalogSnapshot } from "@/lib/turbine/catalogRegistry";
 
 import { NextResponse } from "next/server";
 
@@ -24,24 +25,8 @@ export async function POST(request: Request) {
       );
     }
 
-    let statorProfiles = body.statorProfiles;
-    if (statorProfiles == null) {
-      try {
-        const { db, airfoils } = await import("@/db");
-        statorProfiles = await db.select({
-          id: airfoils.id,
-          code: airfoils.code,
-          chord_mm: airfoils.axial_chord_mm,
-          trailing_edge_mm: airfoils.trailing_edge_mm,
-          inlet_angle_deg: airfoils.inlet_angle_deg,
-          outlet_angle_deg: airfoils.outlet_angle_deg,
-        }).from(airfoils).where(inArray(airfoils.component_type, ["stator", "reversor"]));
-      } catch (error) {
-        console.warn("Catálogo de estatores indisponível", error);
-        statorProfiles = [];
-      }
-    }
-    const result = generatePreliminaryDesign({ ...body, statorProfiles });
+    setCatalogSnapshot(await readCatalog());
+    const result = generatePreliminaryDesign(body);
     return NextResponse.json(result);
   } catch (err) {
     return NextResponse.json(

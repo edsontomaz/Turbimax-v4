@@ -108,8 +108,7 @@ export function CampbellChart({
   if (!chart) return null;
 
   const criticalRisks = [...data.risksAtNominal]
-    .sort((a, b) => a.marginPct - b.marginPct)
-    .slice(0, 6);
+    .sort((a, b) => a.marginPct - b.marginPct);
 
   return (
     <div className="bg-surface border border-border rounded-[3px] overflow-hidden text-xs">

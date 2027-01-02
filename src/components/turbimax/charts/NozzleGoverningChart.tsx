@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { nozzleDesign, syncOperatingPoint, type MachineProfile } from "@/lib/turbine/cycleSync";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { solveNozzleGoverning } from "@/services/turbineApi";
 import type {
@@ -8,6 +9,7 @@ import type {
   HpValveInput,
   NozzleGoverningPoint,
   NozzleGoverningRequest,
+  PersistedNozzleGoverningState,
 } from "@/types/turbine";
 
 interface Props {
@@ -16,89 +18,8 @@ interface Props {
   hasSolverData?: boolean;
   hpValves?: HpValveInput[] | null;
   defaultValveDpRelFullOpen?: number | null;
-}
-
-type MachineProfile = "auto" | "modelo_1" | "modelo_2" | "custom";
-
-function buildModelo2Base(): Omit<NozzleGoverningRequest, "flow_points_kg_s"> {
-  return {
-    P_in_design_pa: 42.68e5,
-    T_in_design_k: 450.0 + 273.15,
-    P_chamber_design_pa: 22.58e5,
-    P_ex_design_pa: 2.5e5,
-    m_dot_design_kg_s: 188.611 / 3.6,
-    valves: [
-      { name: "V1", max_flow_kg_s: 67.0 / 3.6, n_nozzles: 26 },
-      { name: "V2", max_flow_kg_s: 65.0 / 3.6, n_nozzles: 25 },
-      { name: "V3", max_flow_kg_s: 28.0 / 3.6, n_nozzles: 10 },
-      { name: "V4", max_flow_kg_s: 28.611 / 3.6, n_nozzles: 12 },
-    ],
-    d_mean_reg_m: 0.6725,
-    rpm: 6000,
-    eta_reg_design: 0.73,
-    eta_downstream_design: 0.865,
-    power_train: {
-      bearing_loss_kw: 109.0,
-      auxiliary_loss_kw: 0.0,
-      gearbox_efficiency: 0.987511888,
-      generator_efficiency: 0.957,
-      safety_margin_pct: 2.05,
-      shaft_limit_kw: 48114.0,
-    },
-  };
-}
-
-function buildModelo1Base(): Omit<NozzleGoverningRequest, "flow_points_kg_s"> {
-  return {
-    P_in_design_pa: 69.0e5,
-    T_in_design_k: 485.0 + 273.15,
-    P_chamber_design_pa: 63.3e5,
-    P_ex_design_pa: 0.072e5,
-    m_dot_design_kg_s: 60.0 / 3.6,
-    valves: [
-      { name: "V1", max_flow_kg_s: 25.0 / 3.6, n_nozzles: 13 },
-      { name: "V2", max_flow_kg_s: 27.0 / 3.6, n_nozzles: 13 },
-      { name: "V3", max_flow_kg_s: 8.0 / 3.6, n_nozzles: 7 },
-    ],
-    d_mean_reg_m: 0.402,
-    rpm: 10880,
-    eta_reg_design: 0.7,
-    eta_downstream_design: 0.84,
-    power_train: {
-      bearing_loss_kw: 80.0,
-      auxiliary_loss_kw: 19.0,
-      gearbox_efficiency: 0.98389,
-      generator_efficiency: 0.97,
-      safety_margin_pct: 0.0,
-      shaft_limit_kw: 14516.0,
-    },
-  };
-}
-
-function buildCustomBase(req: FullTurbineRequest): Omit<NozzleGoverningRequest, "flow_points_kg_s"> {
-  const m = req.m_dot_in_kg_s > 0 ? req.m_dot_in_kg_s : 50;
-  const pIn = req.P_in_pa > 0 ? req.P_in_pa : 42.68e5;
-  const tIn = req.T_in_k > 300 ? req.T_in_k : 723.15;
-  const pEx = req.P_ex_pa > 0 ? req.P_ex_pa : 2.5e5;
-  const dReg = req.sections_geometry[0]?.d_mean_m[0] || 0.75;
-  return {
-    P_in_design_pa: pIn,
-    T_in_design_k: tIn,
-    P_chamber_design_pa: pEx + 0.65 * (pIn - pEx),
-    P_ex_design_pa: pEx,
-    m_dot_design_kg_s: m,
-    valves: [
-      { name: "V1", max_flow_kg_s: m * 0.35, n_nozzles: 12 },
-      { name: "V2", max_flow_kg_s: m * 0.35, n_nozzles: 12 },
-      { name: "V3", max_flow_kg_s: m * 0.15, n_nozzles: 6 },
-      { name: "V4", max_flow_kg_s: m * 0.15, n_nozzles: 6 },
-    ],
-    d_mean_reg_m: dReg,
-    rpm: req.rpm > 0 ? req.rpm : 6000,
-    eta_reg_design: 0.72,
-    eta_downstream_design: 0.855,
-    power_train: req.power_train ?? null,
-  };
+  initialState?: PersistedNozzleGoverningState | null;
+  onStateChange?: (state: PersistedNozzleGoverningState) => void;
 }
 
 const VALVE_COLORS = ["#0f4c81", "#047857", "#b45309", "#6d28d9", "#b91c1c"];
@@ -114,20 +35,38 @@ export function NozzleGoverningChart({
   hasSolverData = true,
   hpValves = null,
   defaultValveDpRelFullOpen = null,
+  initialState = null,
+  onStateChange,
 }: Props) {
-  const [profileMode, setProfileMode] = useState<MachineProfile>("auto");
-  const [tOpC, setTOpC] = useState<number>(0);
-  const [pOpBar, setPOpBar] = useState<number>(0);
-  const [pExOpBar, setPExOpBar] = useState<number>(0);
+  const [profileMode, setProfileMode] = useState<MachineProfile>(
+    initialState?.profileMode ?? "auto"
+  );
+  const [tOpC, setTOpC] = useState<number>(initialState?.tInC ?? 0);
+  const [pOpBar, setPOpBar] = useState<number>(initialState?.pInBar ?? 0);
+  const [pExOpBar, setPExOpBar] = useState<number>(initialState?.pExBar ?? 0);
   const [points, setPoints] = useState<NozzleGoverningPoint[]>([]);
   const [cursorIdx, setCursorIdx] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (hpValves) setProfileMode("custom");
-    else setProfileMode((mode) => mode === "custom" ? "auto" : mode);
-  }, [hpValves]);
+    onStateChange?.({
+      profileMode,
+      pInBar: pOpBar,
+      tInC: tOpC,
+      pExBar: pExOpBar,
+    });
+  }, [onStateChange, profileMode, pOpBar, tOpC, pExOpBar]);
+
+  // Recomputing dp_rel must not reset a manually selected profile.
+  const valveKey = hpValves ? JSON.stringify(hpValves.map(v => [v.name, v.max_flow_kg_s, v.n_nozzles])) : null;
+  const lastValveKey = useRef(initialState ? valveKey : null);
+  useEffect(() => {
+    if (lastValveKey.current === valveKey) return;
+    lastValveKey.current = valveKey;
+    if (valveKey) setProfileMode("custom");
+    else setProfileMode(mode => mode === "custom" ? "auto" : mode);
+  }, [valveKey]);
 
   const effectiveProfile = useMemo(() => {
     if (profileMode !== "auto") return profileMode;
@@ -140,13 +79,11 @@ export function NozzleGoverningChart({
   const isEmptyCustom = effectiveProfile === "custom" && !hasSolverData && !hpValves?.length;
 
   const design = useMemo(() => {
-    if (effectiveProfile === "modelo_1") return buildModelo1Base();
-    if (effectiveProfile === "modelo_2") return buildModelo2Base();
-    if (isEmptyCustom) return null;
-    return buildCustomBase(req);
+    return isEmptyCustom ? null : nozzleDesign(req, effectiveProfile);
   }, [effectiveProfile, req, isEmptyCustom]);
 
-  const synced = effectiveProfile === "custom" ? hpValves : null;
+  const synced = useMemo(() => effectiveProfile === "custom" && hpValves
+    ? hpValves.filter(v => v.max_flow_kg_s !== 0) : null, [effectiveProfile, hpValves]);
   const baseConfig = useMemo(() => {
     if (!design || !synced) return design;
     const valves = synced.map(({ name, max_flow_kg_s, n_nozzles }) => ({
@@ -164,24 +101,31 @@ export function NozzleGoverningChart({
   const incompatibleSegments = useMemo(() => {
     if (!synced || !segments?.length) return false;
     const names = new Set(synced.map(v => v.name));
+    if (synced.every(v => v.n_nozzles != null) && segments.some((seg, i) => {
+      const valve = seg.valve_label ? synced.find(v => v.name === seg.valve_label) : synced[i];
+      return valve?.n_nozzles !== seg.nozzle_count;
+    })) return true;
     const assigned = new Set(segments.map((seg, i) => seg.valve_label || synced[i]?.name));
-    return assigned.size !== names.size || [...assigned].some(name => !names.has(name));
+    return segments.length !== synced.length || assigned.size !== names.size || [...assigned].some(name => !names.has(name));
   }, [synced, segments]);
 
+  // Only a changed boundary replaces its local override. Activity may reconnect effects.
+  const previousCycle = useRef(initialState ? req : null);
   useEffect(() => {
-    const baseConfig = design;
-    if (!baseConfig) {
-      setTOpC(0);
-      setPOpBar(0);
-      setPExOpBar(0);
-      setPoints([]);
-      setError(null);
+    if (!design) return;
+    const before = previousCycle.current;
+    previousCycle.current = req;
+    if (!before) {
+      setTOpC(Number((design.T_in_design_k - 273.15).toFixed(8)));
+      setPOpBar(design.P_in_design_pa / 1e5);
+      setPExOpBar(design.P_ex_design_pa / 1e5);
       return;
     }
-    setTOpC(Number((baseConfig.T_in_design_k - 273.15).toFixed(1)));
-    setPOpBar(Number((baseConfig.P_in_design_pa / 1e5).toFixed(2)));
-    setPExOpBar(Number((baseConfig.P_ex_design_pa / 1e5).toFixed(3)));
-  }, [design]);
+    const next = syncOperatingPoint({profileMode,pInBar:pOpBar,tInC:tOpC,pExBar:pExOpBar},before,req);
+    if (next.pInBar !== pOpBar) setPOpBar(next.pInBar);
+    if (next.tInC !== tOpC) setTOpC(next.tInC);
+    if (next.pExBar !== pExOpBar) setPExOpBar(next.pExBar);
+  }, [design,req,profileMode,pOpBar,tOpC,pExOpBar]);
 
   useEffect(() => {
     setPoints([]);
@@ -237,7 +181,7 @@ export function NozzleGoverningChart({
         .finally(() => {
           if (!cancelled) setLoading(false);
         });
-    }, synced ? 100 : 0);
+    }, 150);
 
     return () => {
       window.clearTimeout(timer);
@@ -408,7 +352,7 @@ export function NozzleGoverningChart({
         {incompatibleSegments && (
           <div role="status" className="text-xs text-amber-700 dark:text-amber-300">
             Os segmentos do injetor não correspondem às válvulas AP. Curvas calculadas sem
-            os segmentos. Revise os vínculos no editor do injetor.
+            os segmentos. Sincronize a admissão de E1 no painel de válvulas AP.
           </div>
         )}
         {error && (

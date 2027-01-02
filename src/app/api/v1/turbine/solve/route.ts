@@ -1,3 +1,5 @@
+import { readCatalog } from "@/db/catalog";
+import { setCatalogSnapshot } from "@/lib/turbine/catalogRegistry";
 import { NextResponse } from "next/server";
 
 import {
@@ -21,10 +23,7 @@ import {
   evaluateTB40RootDetails,
   evaluateThermalClearance,
   Extraction,
-  FIXATION_TB25_32A115,
-  FIXATION_TB32_36A115,
-  FIXATION_TB40_50A127,
-  getFixationHG,
+  resolveStageCatalog,
   getSerieASectionProperties,
   PowerTrainEvaluator,
   StageMechanics,
@@ -58,6 +57,7 @@ export async function POST(request: Request) {
       exts
     );
     const sections_pre = macro_pre.sections;
+    setCatalogSnapshot(await readCatalog());
     const inlet_pre = SteamProperties.from_pt(req.P_in_pa, req.T_in_k);
     const s_in = inlet_pre.s;
 
@@ -167,8 +167,10 @@ export async function POST(request: Request) {
           combined_alerts.push(`[Seção ${sec_idx + 1} | Estágio ${st_idx + 1}] ${a}`);
         }
 
+        const ref = req.sections_geometry[sec_idx].profile_ref?.[st_idx];
+        const catalog = resolveStageCatalog(ref);
         const rootAxialWidthMm =
-          req.sections_geometry[sec_idx].root_axial_width_mm?.[st_idx] ?? undefined;
+          req.sections_geometry[sec_idx].root_axial_width_mm?.[st_idx] ?? (ref?.type === 'CUSTOM_COMBO' ? ref.defaultRootAxialWidthMm : undefined);
         const baseStress = evaluateBladeRootStressFromCatalog({
           dMeanM: dMeanResolved,
           bladeHeightM: st.l2_mm / 1000.0,
@@ -179,40 +181,39 @@ export async function POST(request: Request) {
 
         let bladeStress: StageBladeStress | undefined;
         if (baseStress?.usedCatalog && baseStress.airfoilCode) {
-          let neckStressMPa: number;
-          let bearingStressMPa: number;
-          let shearStressMPa: number;
+          let neckStressMPa = baseStress.neckStressMPa ?? 0;
+          let bearingStressMPa: number | undefined;
+          let shearStressMPa: number | undefined;
 
-          if (baseStress.fixationCode === "TB40") {
+          if (catalog.fixationTB40) {
             const tb40Details = evaluateTB40RootDetails({
               centrifugalForceN: baseStress.centrifugalForceN,
-              tb40: FIXATION_TB40_50A127,
+              tb40: catalog.fixationTB40,
               rootAxialWidthMm,
             });
             neckStressMPa = tb40Details.governingTensileStressMPa;
             bearingStressMPa = tb40Details.bearingStressMPa;
             shearStressMPa = tb40Details.shearStressMPa;
-          } else if (baseStress.fixationCode === "TB32") {
+          } else if (catalog.fixationTB32) {
             const tb32Details = evaluateTB32RootDetails({
               centrifugalForceN: baseStress.centrifugalForceN,
-              tb32: FIXATION_TB32_36A115,
+              tb32: catalog.fixationTB32,
               rootAxialWidthMm,
             });
             neckStressMPa = tb32Details.governingTensileStressMPa;
             bearingStressMPa = tb32Details.bearingStressMPa;
             shearStressMPa = tb32Details.shearStressMPa;
-          } else if (baseStress.fixationCode === "TB25") {
+          } else if (catalog.fixationTB25) {
             const tb25Details = evaluateTB25RootDetails({
               centrifugalForceN: baseStress.centrifugalForceN,
-              tb25: FIXATION_TB25_32A115,
+              tb25: catalog.fixationTB25,
               rootAxialWidthMm,
             });
             neckStressMPa = tb25Details.governingTensileStressMPa;
             bearingStressMPa = tb25Details.bearingStressMPa;
             shearStressMPa = tb25Details.shearStressMPa;
-          } else {
-            const hgSize = baseStress.fixationCode === "HG-16" ? 16 : 20;
-            const hg = getFixationHG(hgSize);
+          } else if (catalog.fixationHG) {
+            const hg = catalog.fixationHG;
             const rootDetails = evaluateHG20RootDetails({
               centrifugalForceN: baseStress.centrifugalForceN,
               hg,
@@ -304,6 +305,7 @@ export async function POST(request: Request) {
             creep: {
               allowableCreepMPa: governing.allowableCreepMPa,
               ruptureHours: governing.ruptureHours,
+              larsonMillerP: governing.larsonMillerP,
               lifeFractionPct: governing.lifeFractionPct,
               status: governing.status,
             },

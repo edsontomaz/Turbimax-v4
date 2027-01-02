@@ -1,5 +1,6 @@
 "use client";
 
+import { stodolaInputs } from "@/lib/turbine/cycleSync";
 import { useEffect, useState } from "react";
 
 import {
@@ -22,42 +23,36 @@ export function OffDesignChart({ req, hasSolverData = true }: Props) {
   const [stageOd, setStageOd] = useState<StageOffDesignResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Curva de Stodola (30%–100%) só recalcula quando o projeto muda
+  const ready = hasSolverData && req.P_in_pa > req.P_ex_pa && req.P_ex_pa > 0 &&
+    req.m_dot_in_kg_s > 0 && req.rpm > 0 && req.T_in_k > 0;
   useEffect(() => {
-    if (!hasSolverData || !req.P_in_pa || !req.m_dot_in_kg_s) {
-      setCurve([]);
-      return;
-    }
+    setCurve([]);
+    setHoveredPt(null);
+    setMousePos(null);
+    if (!ready) return;
     let active = true;
-    simulateOffDesignCurve({
-      m_dot_design: req.m_dot_in_kg_s,
-      P_in_design: req.P_in_pa,
-      P_out_design: req.P_ex_pa,
-      P_out_new: req.P_ex_pa,
-      T_in_design: req.T_in_k,
-      T_in_new: req.T_in_k,
-    })
-      .then((pts) => {
-        if (active) setCurve(pts);
-      })
-      .catch(() => {});
-
+    const timer = window.setTimeout(() => {
+      simulateOffDesignCurve(stodolaInputs(req))
+        .then(pts => { if (active) setCurve(pts); })
+        .catch(() => { if (active) setCurve([]); });
+    }, 150);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [req, hasSolverData]);
+  }, [req, ready]);
 
   // Off-design estágio a estágio com debounce de 150ms ao arrastar o slider
   useEffect(() => {
-    if (!hasSolverData || !req.P_in_pa || !req.m_dot_in_kg_s) {
-      setStageOd(null);
-      return;
-    }
+    setStageOd(null);
+    setLoading(false);
+    if (!ready) return;
     let active = true;
     const timer = setTimeout(() => {
       setLoading(true);
       solveOffDesignStages({
         design: req,
+        rpm_new: req.rpm,
         load_ratio: loadPct / 100,
         P_ex_new_pa: req.P_ex_pa,
         T_in_new_k: req.T_in_k,
@@ -77,7 +72,7 @@ export function OffDesignChart({ req, hasSolverData = true }: Props) {
       active = false;
       clearTimeout(timer);
     };
-  }, [req, loadPct, hasSolverData]);
+  }, [req, loadPct, ready]);
 
   if (!hasSolverData) {
     return (

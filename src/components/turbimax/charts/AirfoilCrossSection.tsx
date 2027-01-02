@@ -7,7 +7,6 @@ import {
   expandContourWithArcs,
   getAirfoilByCode,
   getClosingArcIdForAirfoil,
-  getSerieASectionProperties,
   PROFILE_20A115,
   PROFILE_25A115,
   PROFILE_32A115,
@@ -131,21 +130,13 @@ export function AirfoilCrossSection({
     const pad = 2.5;
     const viewBox = `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`;
 
-    const computedArea =
-      "areaMm2" in airfoil && typeof airfoil.areaMm2 === "number"
-        ? airfoil.areaMm2
-        : customAirfoil
-          ? Number(
-              computeAirfoilSectionFromCoords(
-                airfoil.points,
-                airfoil.arcs,
-                closingArcId
-              ).areaMm2.toFixed(1)
-            )
-          : code
-            ? Number(getSerieASectionProperties(code).areaMm2.toFixed(1))
-            : 0;
-    const areaMm2 = computedArea;
+    let section;
+    try {
+      section = computeAirfoilSectionFromCoords(airfoil.points, airfoil.arcs, closingArcId);
+    } catch {
+      return null;
+    }
+    const areaMm2 = Number(section.areaMm2.toFixed(2));
     const weightKgPerM =
       "weightKgPerM" in airfoil && typeof airfoil.weightKgPerM === "number"
         ? airfoil.weightKgPerM
@@ -166,7 +157,7 @@ export function AirfoilCrossSection({
       maxX,
       minY,
       maxY,
-      areaMm2,
+      areaMm2, section,
       weightKgPerM,
     };
   }, [airfoil, code]);
@@ -180,7 +171,7 @@ export function AirfoilCrossSection({
           Seção do Perfil {airfoil.code}
         </span>
         <span className="font-mono text-[10px] text-neutral-muted">
-          Área: {geom.areaMm2} mm² · Peso: {geom.weightKgPerM} kg/m
+          Área: {geom.areaMm2} mm² · Imin {geom.section.iMinMm4.toFixed(1)} mm⁴ · Wmin {geom.section.wMinMm3.toFixed(1)} mm³ · Peso: {geom.weightKgPerM} kg/m
         </span>
       </div>
 

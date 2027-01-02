@@ -3,6 +3,22 @@
     ##
     REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
 
+    - 2027-01-01 — Atualização da seção 2 de Andamento.md e checkpoint do pacote CAE, Revamp, persistência e sincronizações — main — npm test (74 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
+
+    - 2027-01-01 — Revamp com congelamento e restauração de válvulas AP/BP, alertas de vazão e perda de carga, fluência Larson–Miller e fadiga Goodman por estágio — main local — npm test (74 aprovados, 1 ignorado, 0 falhas), renderização React com e sem válvulas, npm run calibrate OK e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Pacote CAE ZIP na Planilha com quatro pares JSON/CSV do mesmo cálculo, manifesto, README e DXF por estágio disponível — main local — npm test (71 aprovados, 1 ignorado, 0 falhas), ZIP reaberto com e sem DXF, npm run calibrate OK e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Frente 1 CFD revisada com preservação de pressão e temperatura ausentes na saída do rotor em JSON e CSV — main local — npm test (70 aprovados, 1 ignorado, 0 falhas) e npx tsc --noEmit sem erros
+
+    - 2027-01-01 — Sincronização do catálogo com editor, planilha, croquis, materiais, Campbell, solver e pré-projeto, com aviso de exclusão e migração SQLite — main local — npm test (69 aprovados, 1 ignorado, 0 falhas), npm run calibrate OK, npx tsc --noEmit sem erros, CRUD de combinação em SQLite isolado e renderização React
+
+    - 2027-01-01 — Sincronização reativa do Inspector com válvulas AP/BP, regulação, Stodola, Campbell e quatro exportadores CAE, preservando ajustes personalizados — main local — npm test (68 aprovados, 1 ignorado, 0 falhas), calibração OK, npx tsc --noEmit sem erros e testes de rotas e renderização React
+
+    - 2027-01-01 — Persistência completa de projetos no SQLite (`valveSizingState`, `nozzleGoverningState`, segmentos/estator/Z₁/Z₂/altura fixa, recálculo automático ao abrir) e proteção de **Modelo 1** e **Modelo 2** contra sobrescrita/exclusão (`403` em `PATCH`/`DELETE`, badge `Base`, salvar como cópia) com `projectPersistence.ts` e `projectPersistence.test.ts` — main local — `npm test` (65 aprovados, 1 ignorado, 0 falhas), `npm run calibrate` OK e `npx tsc --noEmit` (0 erros)
+
+    - 2027-01-01 — Sincronização manual das válvulas AP com segmentos, Z₁ e parcialidade de E1, recálculo e exportações — main local — API 4 para 2 (12 / 12), CFD 15 graus, NPF 2400 Hz, npm test (62 aprovados, 1 ignorado, 0 falhas), calibração OK e npx tsc --noEmit sem erros
+
     - 2027-01-01 — Atualização da seção 2 de Andamento.md e checkpoint dos alertas de vazão AP — main — npm test (59 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
 
     - 2027-01-01 — Alertas de vazão AP com redistribuição e haste para o déficit — main local — React 132,02 / 186,30 t/h (-29,1%), npm test (59 aprovados, 1 ignorado, 0 falhas) e npx tsc --noEmit sem erros

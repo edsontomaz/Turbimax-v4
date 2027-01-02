@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { db, projects } from "@/db";
+import { isProtectedBaseProject } from "@/lib/projectPersistence";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -39,6 +40,7 @@ export async function GET(_request: Request, context: RouteContext) {
       model: row.model,
       client: row.client,
       topology: row.topology,
+      isProtected: isProtectedBaseProject({ code: row.code, model: row.model }),
       payload,
       updatedAt: row.updated_at,
     });
@@ -56,6 +58,14 @@ export async function PATCH(request: Request, context: RouteContext) {
     const existing = await findProjectByIdOrCode(idParam);
     if (!existing) {
       return NextResponse.json({ detail: "Projeto não encontrado." }, { status: 404 });
+    }
+    if (isProtectedBaseProject({ code: existing.code, model: existing.model })) {
+      return NextResponse.json(
+        {
+          detail: `O projeto base '${existing.model || existing.code}' é protegido contra sobrescrita. Salve como um novo projeto.`,
+        },
+        { status: 403 }
+      );
     }
 
     const body = (await request.json()) as {
@@ -109,6 +119,14 @@ export async function DELETE(_request: Request, context: RouteContext) {
     const existing = await findProjectByIdOrCode(idParam);
     if (!existing) {
       return NextResponse.json({ detail: "Projeto não encontrado." }, { status: 404 });
+    }
+    if (isProtectedBaseProject({ code: existing.code, model: existing.model })) {
+      return NextResponse.json(
+        {
+          detail: `O projeto base '${existing.model || existing.code}' é protegido e não pode ser excluído.`,
+        },
+        { status: 403 }
+      );
     }
 
     await db.delete(projects).where(eq(projects.id, existing.id));

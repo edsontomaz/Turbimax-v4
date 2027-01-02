@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.interpolateLmpFromStress = interpolateLmpFromStress;
 exports.estimateCreepRuptureHours = estimateCreepRuptureHours;
 exports.computeAllowableCreepStressMPa = computeAllowableCreepStressMPa;
 exports.evaluateGoverningAllowable = evaluateGoverningAllowable;
@@ -121,6 +122,7 @@ function evaluateGoverningAllowable(inp) {
         : allowableYieldMPa;
     const safeStress = Math.max(inp.stressMPa, 1e-6);
     const safetyFactor = effectiveAllowableMPa / safeStress;
+    const curve = materials_1.MATERIALS[inp.materialId]?.creep?.curve;
     const ruptureHours = estimateCreepRuptureHours({
         materialId: inp.materialId,
         tempC: inp.tempC,
@@ -153,6 +155,7 @@ function evaluateGoverningAllowable(inp) {
         governingMode,
         safetyFactor,
         ruptureHours,
+        larsonMillerP: ruptureHours != null && curve?.length ? interpolateLmpFromStress(curve, inp.stressMPa) : null,
         lifeFractionPct,
         status,
         warnings,

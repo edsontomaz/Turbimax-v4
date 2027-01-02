@@ -162955,3 +162955,12 @@ Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_m
     at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
     at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
     at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)
+Catálogo de estatores indisponível SqliteError: no such column: "axial_chord_mm" - should this be a string literal in single-quotes?
+    at ignore-listed frames {
+  code: 'SQLITE_ERROR'
+}
+[browser] Uncaught TypeError: Cannot read properties of undefined (reading 'onMessage')
+    at Object.<anonymous> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:6339)
+    at Tb (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:124)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:502)
+    at <unknown> (chrome-extension://dcmdiknbnpjcbecpfpipeadobeldbijh/js/content.js:1:514)

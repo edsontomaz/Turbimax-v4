@@ -81,7 +81,14 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Frente 4 — Vibração Forçada**: exportação JSON/CSV com Campbell, `1EO–6EO`, `NPF`, segmentos, SAFE e Goodman.
 - [x] **UI (`MollierChart` e menu inicial)**: Diagrama de Mollier responsivo com legenda fixa de quatro cores e texto inicial atualizado para **Abrir** no menu lateral.
 - [x] **Alertas de Vazão AP (`ValveSizingPanel` / `NozzleGoverningChart`)**: detecção de déficit/excesso em relação à vazão nominal (testado `132,02 / 186,30 t/h`, `-29,1%`), com botões para **Redimensionar restantes** ou **Adicionar haste**.
-- [x] Suíte de testes atualizada (`npm test` — **59 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Sincronização Válvulas AP ↔ `E1`**: atualização manual de `injector_segments`, `Z₁` e parcialidade de `E1`, propagando para solver 1D, Planilha, CFD e Vibração Forçada.
+- [x] **Persistência Completa no SQLite + Proteção de Modelos Base**: `projectPersistence.ts` salvando/restaurando `valveSizingState`, `nozzleGoverningState`, segmentos, estator, `Z₁`/`Z₂` e altura fixa; **Modelo 1** e **Modelo 2** protegidos (`403` em `PATCH`/`DELETE`, badge `Base` e salvamento como cópia).
+- [x] **Sincronização Reativa do Inspector**: propagação para válvulas AP/BP, regulação, Stodola, Campbell e os 4 exportadores CAE preservando edições personalizadas.
+- [x] **Sincronização do Catálogo em Tempo Real**: reflexo imediato de cadastros/edições em editor, planilha, croquis, materiais, Campbell, solver e pré-projeto sem recarregar a página.
+- [x] **Revisão Frente 1 CFD**: preservação de pressão e temperatura ausentes na saída do rotor em JSON e CSV.
+- [x] **Pacote CAE Completo (`.zip`)**: bundle unificado na Planilha com os 4 pares JSON/CSV do mesmo cálculo, `manifest.json`, `README.txt` e DXF por estágio disponível.
+- [x] **`RevampComparator` ↔ Válvulas e Vida**: congelamento/restauração de válvulas AP/BP, alertas de vazão e perda de carga, fluência Larson–Miller e fadiga Goodman por estágio.
+- [x] Suíte de testes atualizada (`npm test` — **74 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 

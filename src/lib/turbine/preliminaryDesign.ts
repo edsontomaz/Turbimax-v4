@@ -1,3 +1,4 @@
+import {getCatalogSnapshot} from "./catalogRegistry";
 import { injectorAdmission, type InjectorSegment } from "./injector";
 import { CycleBalance, Extraction } from "./cycleBalance";
 import {
@@ -205,6 +206,25 @@ const PRELIMINARY_PROFILE_CANDIDATES: readonly PreliminaryProfileCandidate[] = [
   },
 ];
 
+function catalogCandidates():readonly PreliminaryProfileCandidate[]{
+  const {combos,roots,airfoils}=getCatalogSnapshot();
+  if(!combos.length && !roots.length) return PRELIMINARY_PROFILE_CANDIDATES;
+  const candidates:PreliminaryProfileCandidate[]=[];
+  for(const combo of combos){
+    const af=airfoils.find(a=>a.id===combo.airfoilId);
+    const root=roots.find(r=>r.id===combo.rootId);
+    if(!af||!root||(af.componentType && af.componentType!=="rotor"))continue;
+    const builtin=PRELIMINARY_PROFILE_CANDIDATES.find(c=>c.label===combo.label);
+    const shape=builtin??PRELIMINARY_PROFILE_CANDIDATES.find(c=>c.ref.type===af.code);
+    const chordMm=af.axialChordMm??shape?.chordMm;
+    if(!chordMm||chordMm<=0)continue;
+    const width=combo.defaultRootAxialWidthMm??root.topWidthMm;
+    candidates.push({ref:builtin?.ref??{type:"CUSTOM_COMBO",label:combo.label,airfoilCode:af.code,rootCode:root.code,defaultRootAxialWidthMm:width},
+      label:combo.label,defaultRootWidthMm:width,chordMm,minHeightMm:shape?.minHeightMm??0,maxHeightMm:shape?.maxHeightMm??Infinity});
+  }
+  return candidates.sort((a,b)=>a.chordMm-b.chordMm);
+}
+
 export interface PreliminaryStageProfileSelection {
   profileRef: StageProfileRef;
   rootAxialWidthMm: number;
@@ -232,7 +252,7 @@ export function selectPreliminaryProfileForStage(params: {
   let bestOverall: { cand: PreliminaryProfileCandidate; fs: number } | null = null;
   let firstSafeAnyHeight: { cand: PreliminaryProfileCandidate; fs: number } | null = null;
 
-  for (const cand of PRELIMINARY_PROFILE_CANDIDATES) {
+  for (const cand of catalogCandidates()) {
     const stress = evaluateBladeRootStressFromCatalog({
       dMeanM: dmStageM,
       bladeHeightM: l2StageM,
@@ -240,6 +260,7 @@ export function selectPreliminaryProfileForStage(params: {
       profileRef: cand.ref,
       rootAxialWidthMm: cand.defaultRootWidthMm,
     });
+    if (!stress) continue;
     const governingMPa = Math.max(
       stress?.airfoilRootStressMPa ?? 0,
       stress?.neckStressMPa ?? 0
@@ -279,10 +300,8 @@ export function selectPreliminaryProfileForStage(params: {
     };
   }
 
-  const fallback = bestOverall ?? {
-    cand: PRELIMINARY_PROFILE_CANDIDATES[PRELIMINARY_PROFILE_CANDIDATES.length - 1],
-    fs: 0,
-  };
+  if (!bestOverall) throw new Error("Nenhuma combinação com dados de seção e corda disponíveis para o pré-projeto.");
+  const fallback = bestOverall;
   return {
     profileRef: fallback.cand.ref,
     rootAxialWidthMm: fallback.cand.defaultRootWidthMm,
@@ -605,7 +624,10 @@ export function generatePreliminaryDesign(
       // O solver recebe α1 por seção, na mesma ordem das cascatas.
       alpha1_deg.push(alpha1Deg);
       const stator = selectPreliminaryStatorProfileForStage({
-        statorProfiles: input.statorProfiles ?? [],
+        statorProfiles: input.statorProfiles ?? getCatalogSnapshot().airfoils
+          .filter(a=>a.componentType==="stator"||a.componentType==="reversor")
+          .map(a=>({id:a.id,code:a.code,chord_mm:a.axialChordMm,trailing_edge_mm:a.trailingEdgeMm,
+            inlet_angle_deg:a.inletAngleDeg,outlet_angle_deg:a.outletAngleDeg})),
         l2StageM: l2Stage,
         rotorChordMm: profileSel.chordMm,
         alpha1Deg,

@@ -7,12 +7,15 @@ import { sizeOrEvaluateValves } from "@/services/turbineApi";
 import type {
   FullTurbineRequest,
   HpValveInput,
+  PersistedValvePanelState,
   ValveSeatType,
   ValveSizingMode,
   ValveSizingRequest,
   ValveSizingResponse,
 } from "@/types/turbine";
 
+import { cycleDownstreamBar } from "@/lib/turbine/cycleSync";
+import { syncHpAdmission } from "@/lib/turbine/syncHpAdmission";
 import { HpFlowNotice, resizeHpValves } from "./HpFlowNotice";
 import { AlertIcon, CheckCircleIcon, PlayIcon, PlusIcon, TrashIcon } from "./Icons";
 
@@ -27,6 +30,11 @@ interface Props {
   hasSolverData?: boolean;
   /** Grupo de válvulas sugerido pelo Pré-Projeto Automático (sincroniza geometria e cones) */
   suggestedValveGroup?: SuggestedValveGroup | null;
+  /** Estado restaurado de um projeto salvo no SQLite */
+  initialState?: PersistedValvePanelState | null;
+  onStateChange?: (state: PersistedValvePanelState) => void;
+  syncingAdmission?: boolean;
+  onSyncAdmission?: (next: FullTurbineRequest) => Promise<void>;
   onHpValvesChange?: (valves: HpValveInput[] | null) => void;
   onSizingResultChange?: (result: ValveSizingResponse | null) => void;
 }
@@ -61,6 +69,62 @@ interface PresetBundle {
   nozzleName: string;
   nozzleIdMm: number;
   nozzleVelLimit: number;
+}
+
+function autoValveProfile(projectName: string, stageType: "HP" | "LP") {
+  const lower = projectName.toLowerCase();
+  if (lower.includes("modelo 1") || lower.includes("modelo_1")) {
+    return stageType === "LP" ? "modelo_1_bp" : "modelo_1_ap";
+  }
+  if (lower.includes("modelo 2") || lower.includes("modelo_2")) return "modelo_2";
+  return "custom";
+}
+
+export function defaultHpValves(projectName: string, req: FullTurbineRequest) {
+  return buildPreset(autoValveProfile(projectName, "HP"), req).valves;
+}
+
+export function suggestedValveRows(suggestedValveGroup: SuggestedValveGroup): ValveRowState[] {
+  return suggestedValveGroup.valves.map((v) => {
+    const g = v.recommended_geometry;
+    const d1Mm = Number((g.d1_m * 1000).toFixed(1));
+    const d2Mm = g.d2_m != null ? Number((g.d2_m * 1000).toFixed(1)) : null;
+    const strokeMm = Number(((g.stroke_m ?? 0.03) * 1000).toFixed(1));
+    const cones = g.cones ?? [];
+    // Cones sequenciais proporcionais ao curso quando não vierem explícitos na geometria
+    const lCone1 =
+      cones[0]?.l_cone_m != null
+        ? Number((cones[0].l_cone_m * 1000).toFixed(1))
+        : Number(Math.max(2.0, strokeMm * 0.15).toFixed(1));
+    const aCone1 = cones[0]?.alpha_cone_deg ?? 20.0;
+    const lCone2 =
+      cones[1]?.l_cone_m != null
+        ? Number((cones[1].l_cone_m * 1000).toFixed(1))
+        : Number(Math.max(3.0, strokeMm * 0.25).toFixed(1));
+    const aCone2 = cones[1]?.alpha_cone_deg ?? 26.0;
+    const lCone3 =
+      cones[2]?.l_cone_m != null ? Number((cones[2].l_cone_m * 1000).toFixed(1)) : null;
+    const aCone3 = cones[2]?.alpha_cone_deg ?? null;
+
+    return {
+      name: v.name,
+      seat_type: g.seat_type ?? "double",
+      flow_t_h: Number((v.target_flow_kg_s * 3.6).toFixed(2)),
+      d1_mm: d1Mm,
+      d2_mm: d2Mm,
+      d2_minus_d1_mm: d2Mm != null ? Number(Math.max(0, d2Mm - d1Mm).toFixed(1)) : 1,
+      d_stem_mm: Number(((g.d_stem_m ?? 0) * 1000).toFixed(1)),
+      l_cone1_mm: lCone1,
+      alpha_cone1_deg: aCone1,
+      l_cone2_mm: lCone2,
+      alpha_cone2_deg: aCone2,
+      l_cone3_mm: lCone3,
+      alpha_cone3_deg: aCone3,
+      stroke_mm: strokeMm,
+      zeta_open: g.zeta_open ?? 3.0,
+      n_nozzles: null,
+    };
+  });
 }
 
 function buildPreset(
@@ -152,42 +216,96 @@ export function ValveSizingPanel({
   defaultFlowTH,
   hasSolverData = true,
   suggestedValveGroup,
+  initialState = null,
+  onStateChange,
   onSizingResultChange,
   onHpValvesChange,
+  syncingAdmission,
+  onSyncAdmission,
 }: Props) {
-  const [profileMode, setProfileMode] = useState<ValveProfile>("auto");
-  const [mode, setMode] = useState<ValveSizingMode>("evaluate");
+  const [profileMode, setProfileMode] = useState<ValveProfile>(
+    initialState?.profileMode ?? "auto"
+  );
+  const [mode, setMode] = useState<ValveSizingMode>(initialState?.mode ?? "evaluate");
 
   const effectiveProfile = useMemo<Exclude<ValveProfile, "auto">>(() => {
     if (profileMode !== "auto") return profileMode;
-    const lower = projectName.toLowerCase();
-    if (lower.includes("modelo 1") || lower.includes("modelo_1")) {
-      return stageType === "LP" ? "modelo_1_bp" : "modelo_1_ap";
-    }
-    if (lower.includes("modelo 2") || lower.includes("modelo_2")) return "modelo_2";
-    return "custom";
+    return autoValveProfile(projectName, stageType);
   }, [profileMode, projectName, stageType]);
 
-  const [pInBar, setPInBar] = useState(0);
-  const [tInC, setTInC] = useState(0);
-  const [pDownBar, setPDownBar] = useState<number | null>(null);
-  const [cTarget, setCTarget] = useState(55.0);
-  const [cWarn, setCWarn] = useState(70.0);
-  const [maxDpPct, setMaxDpPct] = useState(5.0);
-  const [valves, setValves] = useState<ValveRowState[]>([]);
+  const [pInBar, setPInBar] = useState(initialState?.pInBar ?? 0);
+  const [tInC, setTInC] = useState(initialState?.tInC ?? 0);
+  const [pDownBar, setPDownBar] = useState<number | null>(initialState?.pDownBar ?? null);
+  const [cTarget, setCTarget] = useState(initialState?.cTarget ?? 55.0);
+  const [cWarn, setCWarn] = useState(initialState?.cAlert ?? 70.0);
+  const [maxDpPct, setMaxDpPct] = useState(initialState?.maxDpPct ?? 5.0);
+  const [valves, setValves] = useState<ValveRowState[]>(initialState?.valves ?? []);
 
-  const [nozzleEnabled, setNozzleEnabled] = useState(false);
-  const [nozzleName, setNozzleName] = useState("Admissão");
-  const [nozzleIdMm, setNozzleIdMm] = useState(250);
-  const [nozzleVelLimit, setNozzleVelLimit] = useState(55.0);
+  const [nozzleEnabled, setNozzleEnabled] = useState(initialState?.nozzleEnabled ?? false);
+  const [nozzleName, setNozzleName] = useState(initialState?.nozzleName ?? "Admissão");
+  const [nozzleIdMm, setNozzleIdMm] = useState(initialState?.nozzleIdMm ?? 250);
+  const [nozzleVelLimit, setNozzleVelLimit] = useState(initialState?.nozzleVelLimit ?? 55.0);
 
   const [result, setResult] = useState<ValveSizingResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const appliedGroup = useRef<SuggestedValveGroup | null>(null);
+  const cycleProfile = effectiveProfile !== "custom" ? effectiveProfile :
+    /modelo[ _]1/i.test(projectName) ? "modelo_1_ap" :
+    /modelo[ _]2/i.test(projectName) ? "modelo_2" : "custom";
+  const cycleDown = cycleDownstreamBar(req, stageType, defaultPinBar ?? 0, cycleProfile);
+  const installedTH = valves.reduce((sum, row) => sum + row.flow_t_h, 0);
+  const targetDiffers = profileMode === "custom" && defaultFlowTH != null &&
+    Math.abs(installedTH - defaultFlowTH) > defaultFlowTH * 0.01;
+  const conditionsDiffer = profileMode === "custom" && (
+    (defaultPinBar != null && Math.abs(defaultPinBar - pInBar) > 0.00001) ||
+    (defaultTinC != null && Math.abs(defaultTinC - tInC) > 0.00001) ||
+    (cycleDown != null && cycleDown !== pDownBar)
+  );
+  function applyCycle() {
+    if (defaultPinBar != null) setPInBar(defaultPinBar);
+    if (defaultTinC != null) setTInC(defaultTinC);
+    if (cycleDown != null) setPDownBar(cycleDown);
+  }
+  const [lastSync, setLastSync] = useState<FullTurbineRequest | null>(null);
   const revision = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   const [pending, setPending] = useState(false);
+
+  // Propaga alterações do painel para persistência no Dashboard
+  useEffect(() => {
+    onStateChange?.({
+      profileMode,
+      mode,
+      pInBar,
+      tInC,
+      pDownBar,
+      cTarget,
+      cAlert: cWarn,
+      maxDpPct,
+      valves,
+      nozzleEnabled,
+      nozzleName,
+      nozzleIdMm,
+      nozzleVelLimit,
+    });
+  }, [
+    onStateChange,
+    profileMode,
+    mode,
+    pInBar,
+    tInC,
+    pDownBar,
+    cTarget,
+    cWarn,
+    maxDpPct,
+    valves,
+    nozzleEnabled,
+    nozzleName,
+    nozzleIdMm,
+    nozzleVelLimit,
+  ]);
 
   useEffect(() => {
     // Ao personalizar, preserve as linhas do perfil que deu origem à edição.
@@ -213,12 +331,11 @@ export function ValveSizingPanel({
         ? defaultTinC
         : bundle.tInC
     );
-    setPDownBar(bundle.pDownBar);
+    setPDownBar(cycleDown ?? bundle.pDownBar);
     if (
       defaultFlowTH !== undefined &&
       Number.isFinite(defaultFlowTH) &&
-      defaultFlowTH > 0 &&
-      effectiveProfile === "custom"
+      defaultFlowTH > 0
     ) {
       const sumPreset = bundle.valves.reduce((acc, v) => acc + v.flow_t_h, 0);
       setValves(
@@ -248,58 +365,20 @@ export function ValveSizingPanel({
     defaultPinBar,
     defaultTinC,
     defaultFlowTH,
+    cycleDown,
   ]);
 
   // Sincroniza válvulas e cones sequenciais quando o Pré-Projeto Automático sugere um grupo AP/BP
   useEffect(() => {
-    if (!suggestedValveGroup || suggestedValveGroup.valves.length === 0) return;
+    if (!suggestedValveGroup || !suggestedValveGroup.valves.length || appliedGroup.current === suggestedValveGroup) return;
+    appliedGroup.current = suggestedValveGroup;
 
     setProfileMode("custom");
+    setPDownBar(cycleDown);
     setPInBar(Number((suggestedValveGroup.P_in_pa / 1e5).toFixed(2)));
     setTInC(Number((suggestedValveGroup.T_in_k - 273.15).toFixed(1)));
 
-    const mapped: ValveRowState[] = suggestedValveGroup.valves.map((v) => {
-      const g = v.recommended_geometry;
-      const d1Mm = Number((g.d1_m * 1000).toFixed(1));
-      const d2Mm = g.d2_m != null ? Number((g.d2_m * 1000).toFixed(1)) : null;
-      const strokeMm = Number(((g.stroke_m ?? 0.03) * 1000).toFixed(1));
-      const cones = g.cones ?? [];
-      // Cones sequenciais proporcionais ao curso quando não vierem explícitos na geometria
-      const lCone1 =
-        cones[0]?.l_cone_m != null
-          ? Number((cones[0].l_cone_m * 1000).toFixed(1))
-          : Number(Math.max(2.0, strokeMm * 0.15).toFixed(1));
-      const aCone1 = cones[0]?.alpha_cone_deg ?? 20.0;
-      const lCone2 =
-        cones[1]?.l_cone_m != null
-          ? Number((cones[1].l_cone_m * 1000).toFixed(1))
-          : Number(Math.max(3.0, strokeMm * 0.25).toFixed(1));
-      const aCone2 = cones[1]?.alpha_cone_deg ?? 26.0;
-      const lCone3 =
-        cones[2]?.l_cone_m != null ? Number((cones[2].l_cone_m * 1000).toFixed(1)) : null;
-      const aCone3 = cones[2]?.alpha_cone_deg ?? null;
-
-      return {
-        name: v.name,
-        seat_type: g.seat_type ?? "double",
-        flow_t_h: Number((v.target_flow_kg_s * 3.6).toFixed(2)),
-        d1_mm: d1Mm,
-        d2_mm: d2Mm,
-        d2_minus_d1_mm: d2Mm != null ? Number(Math.max(0, d2Mm - d1Mm).toFixed(1)) : 1,
-        d_stem_mm: Number(((g.d_stem_m ?? 0) * 1000).toFixed(1)),
-        l_cone1_mm: lCone1,
-        alpha_cone1_deg: aCone1,
-        l_cone2_mm: lCone2,
-        alpha_cone2_deg: aCone2,
-        l_cone3_mm: lCone3,
-        alpha_cone3_deg: aCone3,
-        stroke_mm: strokeMm,
-        zeta_open: g.zeta_open ?? 3.0,
-        n_nozzles: null,
-      };
-    });
-
-    setValves(mapped);
+    setValves(suggestedValveRows(suggestedValveGroup));
 
     if (suggestedValveGroup.pipeNozzle) {
       setNozzleEnabled(true);
@@ -307,7 +386,7 @@ export function ValveSizingPanel({
       setNozzleIdMm(Number(suggestedValveGroup.pipeNozzle.inner_diameter_mm.toFixed(0)));
       setNozzleVelLimit(suggestedValveGroup.pipeNozzle.velocity_limit_m_s);
     }
-  }, [suggestedValveGroup]);
+  }, [suggestedValveGroup, cycleDown]);
 
   const runCalc = useCallback(async () => {
     if (valves.length === 0) return;
@@ -398,6 +477,7 @@ export function ValveSizingPanel({
   useEffect(() => {
     setLoading(false);
     setResult(null);
+    onSizingResultChange?.(null);
     setPending(valves.length > 0);
     setError(null);
     if (!valves.length) return;
@@ -408,15 +488,25 @@ export function ValveSizingPanel({
     };
   }, [runCalc, valves.length]);
 
+  const hpRows = useMemo(() => valves.map((v, i) => ({
+    name: v.name.trim() || "V" + (i + 1),
+    max_flow_kg_s: v.flow_t_h / 3.6,
+    n_nozzles: v.n_nozzles ?? undefined,
+    dp_rel: result?.results[i]?.evaluation.dp_rel,
+  })), [valves, result]);
+
   useEffect(() => {
-    if (stageType !== "HP" || !onHpValvesChange) return;
-    onHpValvesChange(profileMode === "custom" ? valves.map((v, i) => ({
-      name: v.name.trim() || "V" + (i + 1),
-      max_flow_kg_s: v.flow_t_h / 3.6,
-      n_nozzles: v.n_nozzles ?? undefined,
-      dp_rel: result?.results[i]?.evaluation.dp_rel,
-    })) : null);
-  }, [stageType, profileMode, valves, result, onHpValvesChange]);
+    if (stageType === "HP") onHpValvesChange?.(profileMode === "custom" ? hpRows : null);
+  }, [stageType, profileMode, hpRows, onHpValvesChange]);
+
+  const preview = useMemo(() => {
+    if (stageType !== "HP" || !hpRows.length || !onSyncAdmission) return null;
+    try {
+      return syncHpAdmission(req, hpRows);
+    } catch (err) {
+      return err instanceof Error ? err.message : "Revise os dados de E1.";
+    }
+  }, [stageType, req, hpRows, onSyncAdmission]);
 
   function updateValve<K extends keyof ValveRowState>(
     idx: number,
@@ -517,6 +607,14 @@ export function ValveSizingPanel({
             <option value="evaluate">Verificar Existentes</option>
             <option value="size">Dimensionar do Zero</option>
           </select>
+          {targetDiffers && <span className="text-neutral">Meta do ciclo: {defaultFlowTH.toLocaleString("pt-BR", {minimumFractionDigits:2})} t/h</span>}
+          {conditionsDiffer && (
+            <button type="button" onClick={applyCycle}
+              title="Atualiza as pressões e a temperatura sem alterar hastes ou vazões"
+              className="cursor-pointer rounded-xs border border-border px-2 py-1 text-primary">
+              Atualizar condições do ciclo
+            </button>
+          )}
           <button
             onClick={() => void runCalc()}
             disabled={!valves.length || (loading && !pending)}
@@ -533,20 +631,20 @@ export function ValveSizingPanel({
         <div className="flex flex-wrap items-center gap-3 text-[11px] bg-surface-2 border border-border rounded-xs px-2.5 py-1.5">
           <label className="flex items-center gap-1">
             <span>P₀ (bar):</span>
-            <input type="number" step={0.5} value={pInBar} onChange={(e) => setPInBar(Number(e.target.value))} className={`w-16 ${inputCls}`} />
+            <input type="number" step={0.5} value={pInBar} onChange={(e) => { setProfileMode("custom"); setPInBar(Number(e.target.value)); }} className={`w-16 ${inputCls}`} />
           </label>
           <label className="flex items-center gap-1">
             <span>T₀ (°C):</span>
-            <input type="number" step={1} value={tInC} onChange={(e) => setTInC(Number(e.target.value))} className={`w-16 ${inputCls}`} />
+            <input type="number" step={1} value={tInC} onChange={(e) => { setProfileMode("custom"); setTInC(Number(e.target.value)); }} className={`w-16 ${inputCls}`} />
           </label>
           <label className="flex items-center gap-1">
-            <span>P_jus (bar):</span>
+            <span title="Pressão de câmara do projeto ou estimativa do ciclo">P_jus (bar):</span>
             <input
               type="number"
               step={0.5}
               value={pDownBar ?? ""}
               placeholder="—"
-              onChange={(e) => setPDownBar(parseOptNum(e.target.value))}
+              onChange={(e) => { setProfileMode("custom"); setPDownBar(parseOptNum(e.target.value)); }}
               className={`w-16 ${inputCls}`}
             />
           </label>
@@ -667,8 +765,8 @@ export function ValveSizingPanel({
               </tbody>
             </table>
           </div>
-          {stageType === "HP" && (
-            <HpFlowNotice
+          <HpFlowNotice
+              stageType={stageType}
               rows={valves}
               targetTH={defaultFlowTH}
               onAdd={addValve}
@@ -678,25 +776,46 @@ export function ValveSizingPanel({
                 setValves(prev => resizeHpValves(prev, target));
               }}
             />
+          {typeof preview === "string" ? (
+            <p role="status" className="border-t border-border p-2 text-xs text-amber-700 dark:text-amber-300">{preview}</p>
+          ) : preview && onSyncAdmission && (preview.changed || lastSync === req) && (
+            <div role="status" className="flex flex-wrap items-center gap-2 border-t border-border bg-surface-2 px-3 py-2 text-[11px]">
+              {preview.changed ? (
+                <>
+                  <span>Admissão de E1 divergente. Proposta{preview.fallback ? " proporcional" : ""}: {preview.counts.join(" / ")} bocais, Z₁ = {preview.z1}.</span>
+                  <button type="button" disabled={syncingAdmission}
+                    className="cursor-pointer rounded-xs border border-border bg-surface px-2 py-1 font-semibold text-primary disabled:opacity-50"
+                    onClick={() => {
+                      setProfileMode("custom");
+                      setLastSync(preview.request);
+                      void onSyncAdmission(preview.request);
+                    }}>
+                    Sincronizar admissão de E1
+                  </button>
+                </>
+              ) : (
+                <span>E1 atualizado: {preview.counts.length} segmentos ({preview.counts.join(" / ")}), Z₁ = {preview.z1}</span>
+              )}
+            </div>
           )}
         </div>
 
         {/* Bocal de Admissão */}
         <div className="flex flex-wrap items-center gap-3 text-[11px]">
           <label className="inline-flex items-center gap-1.5 font-medium">
-            <input type="checkbox" checked={nozzleEnabled} onChange={(e) => setNozzleEnabled(e.target.checked)} />
+            <input type="checkbox" checked={nozzleEnabled} onChange={(e) => { setProfileMode("custom"); setNozzleEnabled(e.target.checked); }} />
             Verificar Bocal de Admissão
           </label>
           {nozzleEnabled && (
             <>
-              <input value={nozzleName} onChange={(e) => setNozzleName(e.target.value)} className="w-40 bg-surface-2 border border-border rounded-xs px-1.5 py-0.5" />
+              <input value={nozzleName} onChange={(e) => { setProfileMode("custom"); setNozzleName(e.target.value); }} className="w-40 bg-surface-2 border border-border rounded-xs px-1.5 py-0.5" />
               <label className="flex items-center gap-1">
                 <span>DI (mm):</span>
-                <input type="number" value={nozzleIdMm} onChange={(e) => setNozzleIdMm(Number(e.target.value))} className={`w-16 ${inputCls}`} />
+                <input type="number" value={nozzleIdMm} onChange={(e) => { setProfileMode("custom"); setNozzleIdMm(Number(e.target.value)); }} className={`w-16 ${inputCls}`} />
               </label>
               <label className="flex items-center gap-1">
                 <span>Limite (m/s):</span>
-                <input type="number" value={nozzleVelLimit} onChange={(e) => setNozzleVelLimit(Number(e.target.value))} className={`w-14 ${inputCls}`} />
+                <input type="number" value={nozzleVelLimit} onChange={(e) => { setProfileMode("custom"); setNozzleVelLimit(Number(e.target.value)); }} className={`w-14 ${inputCls}`} />
               </label>
             </>
           )}

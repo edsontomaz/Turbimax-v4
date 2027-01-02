@@ -13,6 +13,14 @@ function openSQLite() {
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
+  // Existing local catalogs predate the optional cascade dimensions.
+  sqlite.transaction(() => {
+    const columns = sqlite.pragma("table_info(dt_airfoils)") as {name:string}[];
+    if (!columns.length) return;
+    for (const name of ["axial_chord_mm","throat_mm","trailing_edge_mm","inlet_angle_deg","outlet_angle_deg"]) {
+      if (!columns.some(c => c.name === name)) sqlite.exec("ALTER TABLE dt_airfoils ADD COLUMN " + name + " REAL");
+    }
+  }).immediate();
   return sqlite;
 }
 

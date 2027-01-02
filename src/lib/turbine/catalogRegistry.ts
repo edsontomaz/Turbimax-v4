@@ -1,3 +1,4 @@
+import { installMaterials } from "./materials";
 import { PROFILE_20A115 } from "./profiles20A115";
 import type { ProfileArc, ProfilePoint } from "./profiles25A115";
 import { PROFILE_25A115 } from "./profiles25A115";
@@ -129,6 +130,7 @@ let currentSnapshot: CatalogSnapshot = {
 };
 
 export function setCatalogSnapshot(snapshot: CatalogSnapshot): void {
+  installMaterials(snapshot.materials);
   const byCode = new Map<string, CatalogAirfoil>();
   for (const af of STATIC_AIRFOILS) {
     byCode.set(af.code, af);

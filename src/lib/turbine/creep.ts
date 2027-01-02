@@ -41,6 +41,7 @@ export interface GoverningAllowableResult {
   governingMode: GoverningStressMode;
   safetyFactor: number;
   ruptureHours: number | null;
+  larsonMillerP: number | null;
   lifeFractionPct: number | null;
   status: SafetyStatus;
   warnings: string[];
@@ -189,6 +190,7 @@ export function evaluateGoverningAllowable(
   const safeStress = Math.max(inp.stressMPa, 1e-6);
   const safetyFactor = effectiveAllowableMPa / safeStress;
 
+  const curve = MATERIALS[inp.materialId]?.creep?.curve;
   const ruptureHours = estimateCreepRuptureHours({
     materialId: inp.materialId,
     tempC: inp.tempC,
@@ -228,6 +230,7 @@ export function evaluateGoverningAllowable(
     governingMode,
     safetyFactor,
     ruptureHours,
+    larsonMillerP: ruptureHours != null && curve?.length ? interpolateLmpFromStress(curve, inp.stressMPa) : null,
     lifeFractionPct,
     status,
     warnings,

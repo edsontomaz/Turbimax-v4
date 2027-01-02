@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.evalDynamicHz = evalDynamicHz;
 exports.computeCampbellDiagram = computeCampbellDiagram;
 const materials_1 = require("./materials");
 // Coeficiente adimensional do 1º modo de viga engastada-livre: (1.8751^2) / (2 * pi)
@@ -9,7 +10,7 @@ function evalStaticMode1Hz(ePa, iM4, rhoKgM3, areaM2, lengthM) {
         Math.sqrt((ePa * iM4) / (rhoKgM3 * areaM2)));
 }
 /** Fórmula de Southwell: f_dyn^2 = f_stat^2 + B * (N/60)^2 */
-function evalDynamicHz(fStatHz, rpm, southwellB) {
+function evalDynamicHz(fStatHz, rpm, southwellB = 1.8) {
     const fRev = rpm / 60;
     return Math.sqrt(fStatHz * fStatHz + southwellB * fRev * fRev);
 }

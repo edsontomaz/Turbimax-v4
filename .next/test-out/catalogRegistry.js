@@ -6,6 +6,7 @@ exports.getAirfoilByCode = getAirfoilByCode;
 exports.getRootByCode = getRootByCode;
 exports.getComboByLabel = getComboByLabel;
 exports.getClosingArcIdForAirfoil = getClosingArcIdForAirfoil;
+const materials_1 = require("./materials");
 const profiles20A115_1 = require("./profiles20A115");
 const profiles25A115_1 = require("./profiles25A115");
 const profiles32A115_1 = require("./profiles32A115");
@@ -75,6 +76,7 @@ let currentSnapshot = {
     materials: [],
 };
 function setCatalogSnapshot(snapshot) {
+    (0, materials_1.installMaterials)(snapshot.materials);
     const byCode = new Map();
     for (const af of STATIC_AIRFOILS) {
         byCode.set(af.code, af);

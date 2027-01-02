@@ -9,7 +9,8 @@ export type MaterialId =
   | "30CrMoNiV5-11"
   | "21CrMoV5-7"
   | "26NiCrMoV14-5"
-  | "GENERIC_STEEL";
+  | "GENERIC_STEEL"
+  | (string & {});
 
 export interface MaterialTempPoint {
   tempC: number;
@@ -331,4 +332,35 @@ export function evaluateSafetyFactor(params: {
     safetyFactor,
     status,
   };
+}
+
+const builtinMaterials = {...MATERIALS};
+export function catalogMaterialSpec(row: import("./catalogRegistry").CatalogMaterial): MaterialSpec {
+  const p = row.propertiesByTemp;
+  if (!row.code?.trim() || Object.hasOwn(Object.prototype,row.code) ||
+      !["blade","rotor"].includes(row.category) || !Number.isFinite(row.densityKgM3) || row.densityKgM3<=0 ||
+      !Array.isArray(p?.curve) || !p.curve.length ||
+      !p.curve.every((pt,i,arr)=> pt && Number.isFinite(pt.tempC) && (!i || arr[i-1].tempC < pt.tempC) &&
+        [pt.yieldMPa,pt.ultimateMPa,pt.youngModulusMPa].every(v=>Number.isFinite(v)&&v>0)))
+    throw new Error("Informe código, densidade positiva e curva térmica em temperaturas crescentes.");
+  const base = builtinMaterials[row.code];
+  const source = p.dataSource === "certificate" || p.dataSource === "standard" ? p.dataSource : "typical";
+  const shear=Number(p.shearYieldFactor ?? base?.shearYieldFactor ?? 0.58);
+  if(!Number.isFinite(shear)||shear<=0) throw new Error("Fator de cisalhamento inválido.");
+  return {...base,id:row.code,category:base?.category==="general"?"general":row.category,
+    densityKgM3:row.densityKgM3,name:String(p.name || row.code),curve:p.curve,
+    shearYieldFactor:shear,dataSource:source,standardRef:String(p.standardRef ?? base?.standardRef ?? ""),
+    notes:String(p.notes ?? base?.notes ?? "")};
+}
+
+export function installMaterials(rows:import("./catalogRegistry").CatalogMaterial[]) {
+  const next = {...builtinMaterials};
+  for (const row of rows) {
+    try { next[row.code]=catalogMaterialSpec(row); }
+    catch { continue; } // Legacy records without a usable curve cannot be interpolated.
+  }
+  for (const id of Object.keys(MATERIALS)) if (!Object.hasOwn(next,id)) delete MATERIALS[id];
+  Object.assign(MATERIALS,next);
+  BLADE_MATERIALS.splice(0,BLADE_MATERIALS.length,...Object.values(next).filter(m=>m.category!=="rotor"));
+  ROTOR_MATERIALS.splice(0,ROTOR_MATERIALS.length,...Object.values(next).filter(m=>m.category!=="blade"));
 }

@@ -105,6 +105,48 @@ export interface SectionGeometryIn {
   shroud?: (ShroudSpec | null)[] | null;
 }
 
+export interface PersistedValveRow {
+  name: string;
+  seat_type: ValveSeatType;
+  flow_t_h: number;
+  d1_mm: number;
+  d2_mm: number | null;
+  d2_minus_d1_mm: number;
+  d_stem_mm: number;
+  l_cone1_mm: number | null;
+  alpha_cone1_deg: number | null;
+  l_cone2_mm: number | null;
+  alpha_cone2_deg: number | null;
+  l_cone3_mm: number | null;
+  alpha_cone3_deg: number | null;
+  stroke_mm: number | null;
+  zeta_open: number;
+  n_nozzles: number | null;
+}
+
+export interface PersistedValvePanelState {
+  profileMode: "auto" | "modelo_1_ap" | "modelo_1_bp" | "modelo_2" | "custom";
+  mode: ValveSizingMode;
+  pInBar: number;
+  tInC: number;
+  pDownBar: number | null;
+  cTarget: number;
+  cAlert: number;
+  maxDpPct: number;
+  valves: PersistedValveRow[];
+  nozzleEnabled: boolean;
+  nozzleName: string;
+  nozzleIdMm: number;
+  nozzleVelLimit: number;
+}
+
+export interface PersistedNozzleGoverningState {
+  profileMode: "auto" | "modelo_1" | "modelo_2" | "custom";
+  pInBar: number;
+  tInC: number;
+  pExBar: number;
+}
+
 export interface FullTurbineRequest {
   P_in_pa: number;
   T_in_k: number;
@@ -133,6 +175,13 @@ export interface FullTurbineRequest {
   /** Selagens de eixo / gland steam opcionais (Fase 4) */
   gland_seals?: GlandSealIn[];
   deduct_gland_leakage?: boolean;
+  /** Estado persistido dos painéis de válvulas AP/BP (opcional, retrocompatível) */
+  valveSizingState?: {
+    hp?: PersistedValvePanelState | null;
+    lp?: PersistedValvePanelState | null;
+  } | null;
+  /** Estado persistido do gráfico de regulação por bocais (opcional, retrocompatível) */
+  nozzleGoverningState?: PersistedNozzleGoverningState | null;
 }
 
 export interface StageBladeStress {
@@ -152,6 +201,7 @@ export interface StageBladeStress {
   shroudStress?: ShroudStressResult;
   governingMode?: "yield" | "creep";
   creep?: {
+    larsonMillerP?: number | null;
     allowableCreepMPa: number | null;
     ruptureHours: number | null;
     lifeFractionPct: number | null;
@@ -370,7 +420,10 @@ export interface NozzleGoverningPoint {
   valves_state: ValveStateOut[];
 }
 
+export type ValveResults = Partial<Record<"hp" | "lp", Pick<ValveSizingResponse, "weighted_dp_rel" | "max_velocity_m_s">>>;
+
 export interface RevampBaseline {
+  valveResults?: ValveResults;
   label: string;
   capturedAt: string;
   req: FullTurbineRequest;

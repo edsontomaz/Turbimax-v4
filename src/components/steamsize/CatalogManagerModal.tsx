@@ -1,5 +1,6 @@
 "use client";
 
+import { MaterialEditor } from "./MaterialEditor";
 import { useMemo, useState } from "react";
 
 import {
@@ -24,13 +25,13 @@ import {
 
 interface Props {
   open: boolean;
-  mode?: "rotor" | "reversor";
+  mode?: "rotor" | "reversor" | "material";
   onClose: () => void;
   catalog: CatalogSnapshot | null;
   onSaved: () => Promise<void>;
 }
 
-type TabKey = "airfoil" | "root" | "combo";
+type TabKey = "airfoil" | "root" | "combo" | "material";
 
 function parseDecimal(raw: string): number {
   return Number(raw.trim().replace(",", "."));
@@ -95,7 +96,7 @@ export function CatalogManagerModal({
   const [editingAirfoilId, setEditingAirfoilId] = useState<number | null>(null);
   const [previewAirfoilId, setPreviewAirfoilId] = useState<number | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
-  const activeTab: TabKey = mode === "reversor" ? "airfoil" : tab;
+  const activeTab: TabKey = mode === "material" ? "material" : mode === "reversor" ? "airfoil" : tab;
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
@@ -114,6 +115,8 @@ export function CatalogManagerModal({
   const [arcsText, setArcsText] = useState("");
 
   // Aba 2 — Pé
+  const [rootId,setRootId]=useState(0);
+  const [comboId,setComboId]=useState(0);
   const [rootCode, setRootCode] = useState("");
   const [rootFamily, setRootFamily] = useState<"HG" | "TB" | "CUSTOM">("HG");
   const [topWidthMm, setTopWidthMm] = useState("20");
@@ -146,7 +149,7 @@ export function CatalogManagerModal({
   const filteredAirfoils = useMemo(
     () =>
       (catalog?.airfoils ?? []).filter(
-        (a) => (a.componentType ?? "rotor") === mode
+        (a) => (a.componentType ?? "rotor") === mode || (mode === "reversor" && a.componentType === "stator")
       ),
     [catalog, mode]
   );
@@ -167,21 +170,26 @@ export function CatalogManagerModal({
         const n = parseDecimal(raw);
         return Number.isFinite(n) ? n : null;
       };
+      const original = filteredAirfoils.find(a=>a.id===editingAirfoilId);
+      const changed = !original || JSON.stringify(original.points ?? []) !== JSON.stringify(parsedPoints)
+        || JSON.stringify(original.arcs ?? []) !== JSON.stringify(parsedArcs)
+        || (original.extraSpecs?.closingArcId ?? "R16") !== (closingArcId.trim() || "R16");
+      if (changed && parsedPoints.length && !computedProps) throw new Error("Verifique o contorno do perfil.");
       const payloadData = {
         code: afCode.trim(),
         fullDesignation: (afDesignation || afCode).trim(),
         kind: afKind,
-        componentType: mode,
-        areaMm2: computedProps?.areaMm2 ?? null,
-        weightKgPerM: computedProps?.weightKgPerM ?? null,
-        axialChordMm: mode === "reversor" ? optNum(axialChordMm) : null,
-        throatMm: null,
-        trailingEdgeMm: mode === "reversor" ? optNum(trailingEdgeMm) : null,
-        inletAngleDeg: null,
-        outletAngleDeg: null,
+        componentType: mode === "reversor" ? "stator" : "rotor",
+        areaMm2: changed ? computedProps?.areaMm2 ?? null : original.areaMm2,
+        weightKgPerM: changed ? computedProps?.weightKgPerM ?? null : original.weightKgPerM,
+        axialChordMm: optNum(axialChordMm),
+        throatMm: original?.throatMm ?? null,
+        trailingEdgeMm: optNum(trailingEdgeMm),
+        inletAngleDeg: original?.inletAngleDeg ?? null,
+        outletAngleDeg: original?.outletAngleDeg ?? null,
         points: parsedPoints.length > 0 ? parsedPoints : null,
         arcs: parsedArcs.length > 0 ? parsedArcs : null,
-        extraSpecs: { closingArcId: closingArcId.trim() || "R16" },
+        extraSpecs: { ...filteredAirfoils.find(a=>a.id===editingAirfoilId)?.extraSpecs, closingArcId: closingArcId.trim() || "R16" },
       };
 
       const isEditing = editingAirfoilId !== null;
@@ -258,16 +266,24 @@ export function CatalogManagerModal({
     }
   }
 
+  async function deleteItem(kind:"root"|"combo",id:number) {
+    if(!window.confirm("Excluir este registro do catálogo?")) return;
+    setSaving(true);
+    try{
+      const res=await fetch("/api/v1/catalog/"+kind+"/"+id,{method:"DELETE"});
+      if(!res.ok)throw new Error((await res.json()).detail);
+      await onSaved();
+      if(kind==="root"){setRootId(0);setRootCode("");}
+      else{setComboId(0);setComboRootId("");setComboAirfoilId("");}
+      setFeedback({type:"ok",msg:"Registro excluído."});
+    } catch(err){setFeedback({type:"err",msg:String(err)});}finally{setSaving(false);}
+  }
+
   async function handleSaveRoot() {
     setFeedback(null);
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/catalog", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "root",
-          data: {
+      const data = {
             code: rootCode.trim(),
             family: rootFamily,
             topWidthMm: parseDecimal(topWidthMm),
@@ -276,14 +292,16 @@ export function CatalogManagerModal({
             totalHeightMm: parseDecimal(totalHeightMm),
             flankAngleDeg: flankAngleDeg.trim() ? parseDecimal(flankAngleDeg) : null,
             grooveRoughnessRmaxUm: grooveRoughness.trim() ? parseDecimal(grooveRoughness) : null,
-          },
-        }),
+      };
+      const res=await fetch(rootId?"/api/v1/catalog/root/"+rootId:"/api/v1/catalog",{
+        method:rootId?"PATCH":"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(rootId?data:{kind:"root",data})
       });
       const json = (await res.json()) as { detail?: string; code?: string };
       if (!res.ok) throw new Error(json.detail ?? "Falha ao salvar fixação.");
       await onSaved();
       setFeedback({ type: "ok", msg: `Fixação '${json.code}' salva no SQLite.` });
-      setRootCode("");
+      setRootId(0);setRootCode("");
     } catch (err) {
       setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Erro ao salvar." });
     } finally {
@@ -295,24 +313,21 @@ export function CatalogManagerModal({
     setFeedback(null);
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/catalog", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "combo",
-          data: {
+      const data = {
             label: autoComboLabel,
             airfoilId: Number(comboAirfoilId),
             rootId: Number(comboRootId),
             defaultRootAxialWidthMm: comboAxialMm.trim() ? parseDecimal(comboAxialMm) : null,
-          },
-        }),
+      };
+      const res=await fetch(comboId?"/api/v1/catalog/combo/"+comboId:"/api/v1/catalog",{
+        method:comboId?"PATCH":"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(comboId?data:{kind:"combo",data})
       });
       const json = (await res.json()) as { detail?: string; label?: string };
       if (!res.ok) throw new Error(json.detail ?? "Falha ao salvar combinação.");
       await onSaved();
       setFeedback({ type: "ok", msg: `Combinação '${json.label}' salva e disponível no editor.` });
-      setComboAxialMm("");
+      setComboId(0);setComboAxialMm("");setComboRootId("");setComboAirfoilId("");
     } catch (err) {
       setFeedback({ type: "err", msg: err instanceof Error ? err.message : "Erro ao salvar." });
     } finally {
@@ -325,7 +340,7 @@ export function CatalogManagerModal({
       <div className="w-full max-w-3xl max-h-[92vh] min-h-115 flex flex-col overflow-visible rounded-sm border border-border bg-surface shadow-xl text-xs text-foreground">
         <div className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
           <span className="font-bold uppercase tracking-wider text-primary">
-            {mode === "reversor" ? "Estator - Perfil (Diafragma)" : "Rotor - Perfil"}
+            {mode === "material" ? "Materiais" : mode === "reversor" ? "Estator - Perfil (Diafragma)" : "Rotor - Perfil"}
           </span>
           <button
             type="button"
@@ -343,6 +358,7 @@ export function CatalogManagerModal({
                 ["airfoil", "Perfil (Aerofólio)"],
                 ["root", "Pé (Fixação)"],
                 ["combo", "Combinações (Perfil + Pé)"],
+                ["material","Materiais"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -364,7 +380,7 @@ export function CatalogManagerModal({
           </div>
         )}
 
-        {mode === "reversor" && (
+        {activeTab === "airfoil" && (
           <div className="flex border-b border-border bg-surface px-4 pt-2 gap-1">
             {(
               [
@@ -405,13 +421,14 @@ export function CatalogManagerModal({
             </div>
           )}
 
-          {mode === "reversor" && reversorTab === "salvos" && (() => {
+          {activeTab === "material" && <MaterialEditor items={catalog?.materials??[]} onSaved={onSaved}/>}
+          {activeTab === "airfoil" && reversorTab === "salvos" && (() => {
             const previewAf = filteredAirfoils.find((a) => a.id === previewAirfoilId) ?? null;
             return (
               <div className="space-y-3">
                 {filteredAirfoils.length === 0 ? (
                   <div className="rounded-xs border border-border bg-surface-2 p-6 text-center text-xs text-neutral-muted">
-                    Nenhum perfil de estator/reversor salvo no banco.
+                    Nenhum perfil salvo no banco.
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-xs border border-border">
@@ -529,10 +546,9 @@ export function CatalogManagerModal({
             );
           })()}
 
-          {activeTab === "airfoil" && (mode !== "reversor" || reversorTab === "cadastrar") && (
+          {activeTab === "airfoil" && reversorTab === "cadastrar" && (
             <div className="space-y-3">
-              {mode === "reversor" && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xs border border-border bg-surface-2 p-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xs border border-border bg-surface-2 p-2">
                   <div className="space-y-1">
                     <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
                       <span>Corda axial b (mm)</span>
@@ -567,7 +583,6 @@ export function CatalogManagerModal({
                     />
                   </div>
                 </div>
-              )}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
@@ -579,7 +594,7 @@ export function CatalogManagerModal({
                     />
                   </div>
                   <input
-                    value={afCode}
+                    value={afCode} disabled={editingAirfoilId !== null}
                     onChange={(e) => setAfCode(e.target.value)}
                     placeholder="ex: 20A115"
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
@@ -788,6 +803,15 @@ export function CatalogManagerModal({
             </div>
           )}
 
+          {activeTab === "root" && <div className="flex gap-3">
+            <select className="bg-surface-2 border border-border p-1" value={rootId} onChange={e=>{
+              const r=catalog?.roots.find(r=>r.id===Number(e.target.value));
+              setRootId(r?.id??0);setRootCode(r?.code??"");setRootFamily(r?.family??"HG");
+              setTopWidthMm(String(r?.topWidthMm??20));setNeck1WidthMm(String(r?.neck1WidthMm??11));setNeck2WidthMm(String(r?.neck2WidthMm??""));
+              setTotalHeightMm(String(r?.totalHeightMm??24));setFlankAngleDeg(String(r?.flankAngleDeg??""));setGrooveRoughness(String(r?.grooveRoughnessRmaxUm??""));
+            }}><option value={0}>Novo pé</option>{catalog?.roots.map(r=><option key={r.id} value={r.id}>{r.code}</option>)}</select>
+            {!!rootId && <button disabled={saving} onClick={()=>void deleteItem("root",rootId)}>Excluir</button>}
+          </div>}
           {activeTab === "root" && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -801,7 +825,7 @@ export function CatalogManagerModal({
                     />
                   </div>
                   <input
-                    value={rootCode}
+                    disabled={!!rootId} value={rootCode}
                     onChange={(e) => setRootCode(e.target.value)}
                     placeholder="ex: HG-25 ou TB50"
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground placeholder:text-placeholder focus:outline-none focus:border-primary-solid"
@@ -816,7 +840,7 @@ export function CatalogManagerModal({
                     />
                   </div>
                   <select
-                    value={rootFamily}
+                    disabled={!!rootId} value={rootFamily}
                     onChange={(e) => setRootFamily(e.target.value as "HG" | "TB" | "CUSTOM")}
                     className="h-8 w-full min-w-0 rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground focus:outline-none focus:border-primary-solid"
                   >
@@ -940,6 +964,13 @@ export function CatalogManagerModal({
             </div>
           )}
 
+          {activeTab === "combo" && <div className="flex gap-3">
+            <select className="bg-surface-2 border border-border p-1" value={comboId} onChange={e=>{
+              const c=catalog?.combos.find(c=>c.id===Number(e.target.value));
+              setComboId(c?.id??0);setComboAirfoilId(String(c?.airfoilId??""));setComboRootId(String(c?.rootId??""));setComboAxialMm(String(c?.defaultRootAxialWidthMm??""));
+            }}><option value={0}>Nova combinação</option>{catalog?.combos.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select>
+            {!!comboId && <button disabled={saving} onClick={()=>void deleteItem("combo",comboId)}>Excluir</button>}
+          </div>}
           {activeTab === "combo" && (
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

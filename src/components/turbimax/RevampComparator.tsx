@@ -7,6 +7,8 @@ import type {
   StageSummaryOut,
 } from "@/types/turbine";
 import { exportRevampCsv, type RevampExportRow } from "@/utils/exportProject";
+import { computeLifeComparison, computeValveComparison, type ValveResults } from "@/lib/turbine/revampSummary";
+import { RevampIntegrity } from "./RevampIntegrity";
 
 import {
   AlertIcon,
@@ -23,6 +25,7 @@ interface Props {
   baseline: RevampBaseline | null;
   currentReq: FullTurbineRequest;
   currentData: FullTurbineResponse | null;
+  currentValveResults?: ValveResults;
   onFreezeBaseline: () => void;
   onClearBaseline: () => void;
   onRestoreBaseline: () => void;
@@ -117,6 +120,7 @@ function BladeStressComparisonTable({
 export function RevampComparator({
   baseline,
   currentReq,
+  currentValveResults,
   currentData,
   onFreezeBaseline,
   onClearBaseline,
@@ -433,6 +437,10 @@ export function RevampComparator({
         </div>
       </div>
 
+      <RevampIntegrity
+        valves={computeValveComparison(baseReq, currentReq, baseline.valveResults, currentValveResults)}
+        life={computeLifeComparison(base.stages, currentData.stages)}
+      />
       <BladeStressComparisonTable
         nominalStages={base.stages}
         revampStages={currentData.stages}

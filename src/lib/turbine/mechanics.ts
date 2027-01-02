@@ -1,4 +1,4 @@
-import { getAirfoilByCode, getRootByCode } from "./catalogRegistry";
+import { getAirfoilByCode, getRootByCode, getComboByLabel, type CatalogRoot } from "./catalogRegistry";
 import { getFixationTB, type FixationTBSpec } from "./fixations";
 import { getFixationHG, type FixationHGSpec } from "./fixationsHG";
 import { FIXATION_TB25_32A115, type FixationTB25Spec } from "./fixationsTB25";
@@ -41,6 +41,7 @@ export interface AirfoilCatalogSummary {
 
 export interface ResolvedStageCatalog {
   airfoil?: AirfoilCatalogSummary;
+  root?: CatalogRoot;
   fixationHG?: FixationHGSpec;
   fixationTB?: FixationTBSpec;
   fixationTB25?: FixationTB25Spec;
@@ -90,76 +91,39 @@ export function resolveStageCatalog(ref?: StageProfileRef | null): ResolvedStage
   if (ref.type === "20R60") {
     return { profile20R60: getProfile20R60(ref.size) };
   }
-  if (ref.type === "CUSTOM_COMBO") {
-    const af = getAirfoilByCode(ref.airfoilCode);
-    const rt = getRootByCode(ref.rootCode);
-    const areaMm2 =
-      af?.areaMm2 ??
-      (af?.points && af.points.length >= 3
-        ? getSerieASectionProperties(af.code).areaMm2
-        : undefined);
-    const weightKgPerM =
-      af?.weightKgPerM ?? (areaMm2 ? areaMm2 * 1e-6 * 7850 : undefined);
-    return {
-      ...(af && areaMm2 && weightKgPerM
-        ? { airfoil: { code: af.code, areaMm2, weightKgPerM } }
-        : {}),
-      ...(rt && rt.family === "HG"
-        ? {
-            fixationHG: {
-              size: Math.round(rt.topWidthMm),
-              baseWidth: rt.topWidthMm,
-              baseWidthTol: "",
-              bottomFlatWidth: rt.topWidthMm * 0.7,
-              sideChamferWidth: rt.topWidthMm * 0.15,
-              neckWidth: rt.neck1WidthMm,
-              neckWidthTol: "",
-              topTransitionWidth: rt.topWidthMm * 0.78,
-              totalHeight: rt.totalHeightMm,
-              lowerHeight: rt.totalHeightMm * 0.52,
-              lowerHeightTol: "",
-              upperHeight: rt.totalHeightMm * 0.48,
-              upperHeightTol: "",
-              chamferHeight: 3,
-              neckToShoulderHeight: 5,
-              flankAngleDeg: rt.flankAngleDeg ?? 21.5,
-              flankAngleLabel: `${rt.flankAngleDeg ?? 21.5}°`,
-              filletTop: 1.6,
-              filletNeck: 1.6,
-              filletShoulder: 1.6,
-              filletCorner: 0.6,
-              symmetryTol: 0.05,
-              originDrawing: "Catálogo SQLite",
-            },
-          }
-        : {}),
-    };
+  const custom = ref.type === "CUSTOM_COMBO" ? ref : null;
+  const combo = custom ? getComboByLabel(custom.label) : undefined;
+  const code = combo?.airfoilCode ?? custom?.airfoilCode ?? ref.type;
+  const af = getAirfoilByCode(code);
+  let airfoil = SERIE_A_MAP[code as keyof typeof SERIE_A_MAP];
+  if (af && af.id > 0) {
+    let areaMm2 = af.areaMm2 ?? 0;
+    if (!areaMm2 && af.points && af.points.length >= 3) {
+      try { areaMm2 = getSerieASectionProperties(code).areaMm2; }
+      catch { return {}; }
+    }
+    const weightKgPerM = af.weightKgPerM ?? areaMm2 * 0.00785;
+    if (areaMm2 > 0 && weightKgPerM > 0) airfoil = { code, areaMm2, weightKgPerM };
   }
-
-  const airfoil = SERIE_A_MAP[ref.type];
-  const fixationTB25 =
-    "fixationTB25" in ref && ref.fixationTB25 === 25
-      ? FIXATION_TB25_32A115
-      : undefined;
-  const fixationTB32 =
-    "fixationTB32" in ref && ref.fixationTB32 === 32
-      ? FIXATION_TB32_36A115
-      : undefined;
-  const fixationTB40 =
-    "fixationTB40" in ref && ref.fixationTB40 === 40
-      ? FIXATION_TB40_50A127
-      : undefined;
-  const fixationHG =
-    "fixationHG" in ref && ref.fixationHG !== undefined
-      ? getFixationHG(ref.fixationHG)
-      : undefined;
-  return {
-    airfoil,
-    ...(fixationHG ? { fixationHG } : {}),
-    ...(fixationTB25 ? { fixationTB25 } : {}),
-    ...(fixationTB32 ? { fixationTB32 } : {}),
-    ...(fixationTB40 ? { fixationTB40 } : {}),
-  };
+  const rootCode = combo?.rootCode ?? custom?.rootCode ??
+    ("fixationHG" in ref && ref.fixationHG ? "HG-" + ref.fixationHG :
+      "fixationTB25" in ref && ref.fixationTB25 ? "TB25-PINHEIRO" :
+      "fixationTB32" in ref ? "TB32-PINHEIRO" : "fixationTB40" in ref ? "TB40-PINHEIRO" : "");
+  const root = getRootByCode(rootCode);
+  const resolved: ResolvedStageCatalog = {airfoil,root};
+  const tb = <T extends FixationTB25Spec | FixationTB32Spec | FixationTB40Spec>(spec:T):T =>
+    root ? {...spec, topWidthMm:root.topWidthMm, neck1WidthMm:root.neck1WidthMm,
+      neck2WidthMm:root.neck2WidthMm ?? spec.neck2WidthMm,totalHeightMm:root.totalHeightMm,
+      flankAngleDeg:root.flankAngleDeg ?? spec.flankAngleDeg} : spec;
+  if(rootCode==="TB25-PINHEIRO") resolved.fixationTB25=tb(FIXATION_TB25_32A115);
+  else if(rootCode==="TB32-PINHEIRO") resolved.fixationTB32=tb(FIXATION_TB32_36A115);
+  else if(rootCode==="TB40-PINHEIRO") resolved.fixationTB40=tb(FIXATION_TB40_50A127);
+  else if(root?.family==="HG" || rootCode==="HG-16" || rootCode==="HG-20"){
+    const hg=getFixationHG(rootCode==="HG-16"?16:20);
+    resolved.fixationHG=root?{...hg,baseWidth:root.topWidthMm,neckWidth:root.neck1WidthMm,
+      totalHeight:root.totalHeightMm,flankAngleDeg:root.flankAngleDeg ?? hg.flankAngleDeg}:hg;
+  }
+  return resolved;
 }
 
 export interface BladeRootStressInput {
@@ -199,7 +163,7 @@ export function evaluateBladeRootStressFromCatalog(
   const resolved = resolveStageCatalog(input.profileRef);
   if (
     !resolved.airfoil ||
-    (!resolved.fixationHG && !resolved.fixationTB25 && !resolved.fixationTB32 && !resolved.fixationTB40)
+    (!resolved.root && !resolved.fixationHG && !resolved.fixationTB25 && !resolved.fixationTB32 && !resolved.fixationTB40)
   ) {
     return null;
   }
@@ -264,7 +228,15 @@ export function evaluateBladeRootStressFromCatalog(
     };
   }
 
-  const hg = resolved.fixationHG!;
+  if (!resolved.fixationHG) {
+    const root = resolved.root!;
+    const width = input.rootAxialWidthMm ?? root.topWidthMm;
+    const neck = Math.min(root.neck1WidthMm,root.neck2WidthMm ?? root.neck1WidthMm);
+    if (!(width>0 && neck>0)) return null;
+    return {usedCatalog:true,airfoilCode:resolved.airfoil.code,fixationCode:root.code,
+      bladeMassKg,centrifugalForceN,airfoilRootStressMPa,neckStressMPa:centrifugalForceN/(width*neck)};
+  }
+  const hg = resolved.fixationHG;
   const rootAxialWidthMm = input.rootAxialWidthMm ?? hg.baseWidth;
   const neckAreaMm2 = hg.neckWidth * rootAxialWidthMm;
   const neckStressMPa = centrifugalForceN / neckAreaMm2;
@@ -272,7 +244,7 @@ export function evaluateBladeRootStressFromCatalog(
   return {
     usedCatalog: true,
     airfoilCode: resolved.airfoil.code,
-    fixationCode: `HG-${hg.size}`,
+    fixationCode: resolved.root?.code ?? `HG-${hg.size}`,
     bladeMassKg,
     centrifugalForceN,
     airfoilRootStressMPa,

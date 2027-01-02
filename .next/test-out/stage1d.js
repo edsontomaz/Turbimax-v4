@@ -244,6 +244,13 @@ class Stage1DSolver {
             })
             : undefined;
         return {
+            inletStaticK: inp.inlet_state.T,
+            inletStaticPa: inp.inlet_state.P,
+            inletH0: h0_stag,
+            inletEntropy: inp.inlet_state.s,
+            massFlowKgS: inp.mass_flow,
+            t1StaticK: state_1.T,
+            inletNu: inp.inlet_state.mu * inp.inlet_state.v,
             ...(admission && { admission }),
             d_mean_m: inp.d_mean,
             d_collar_m: inp.d_mean - l2,

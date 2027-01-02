@@ -12,6 +12,7 @@ exports.evaluateTB25RootDetails = evaluateTB25RootDetails;
 exports.evaluateTB32RootDetails = evaluateTB32RootDetails;
 exports.evaluateTB40RootDetails = evaluateTB40RootDetails;
 exports.evaluateShroudStress = evaluateShroudStress;
+exports.equivalentRotorDisk = equivalentRotorDisk;
 exports.computeRotorInertia = computeRotorInertia;
 const catalogRegistry_1 = require("./catalogRegistry");
 const fixations_1 = require("./fixations");
@@ -63,69 +64,46 @@ function resolveStageCatalog(ref) {
     if (ref.type === "20R60") {
         return { profile20R60: (0, profiles20R60_1.getProfile20R60)(ref.size) };
     }
-    if (ref.type === "CUSTOM_COMBO") {
-        const af = (0, catalogRegistry_1.getAirfoilByCode)(ref.airfoilCode);
-        const rt = (0, catalogRegistry_1.getRootByCode)(ref.rootCode);
-        const areaMm2 = af?.areaMm2 ??
-            (af?.points && af.points.length >= 3
-                ? (0, sectionProperties_1.getSerieASectionProperties)(af.code).areaMm2
-                : undefined);
-        const weightKgPerM = af?.weightKgPerM ?? (areaMm2 ? areaMm2 * 1e-6 * 7850 : undefined);
-        return {
-            ...(af && areaMm2 && weightKgPerM
-                ? { airfoil: { code: af.code, areaMm2, weightKgPerM } }
-                : {}),
-            ...(rt && rt.family === "HG"
-                ? {
-                    fixationHG: {
-                        size: Math.round(rt.topWidthMm),
-                        baseWidth: rt.topWidthMm,
-                        baseWidthTol: "",
-                        bottomFlatWidth: rt.topWidthMm * 0.7,
-                        sideChamferWidth: rt.topWidthMm * 0.15,
-                        neckWidth: rt.neck1WidthMm,
-                        neckWidthTol: "",
-                        topTransitionWidth: rt.topWidthMm * 0.78,
-                        totalHeight: rt.totalHeightMm,
-                        lowerHeight: rt.totalHeightMm * 0.52,
-                        lowerHeightTol: "",
-                        upperHeight: rt.totalHeightMm * 0.48,
-                        upperHeightTol: "",
-                        chamferHeight: 3,
-                        neckToShoulderHeight: 5,
-                        flankAngleDeg: rt.flankAngleDeg ?? 21.5,
-                        flankAngleLabel: `${rt.flankAngleDeg ?? 21.5}°`,
-                        filletTop: 1.6,
-                        filletNeck: 1.6,
-                        filletShoulder: 1.6,
-                        filletCorner: 0.6,
-                        symmetryTol: 0.05,
-                        originDrawing: "Catálogo SQLite",
-                    },
-                }
-                : {}),
-        };
+    const custom = ref.type === "CUSTOM_COMBO" ? ref : null;
+    const combo = custom ? (0, catalogRegistry_1.getComboByLabel)(custom.label) : undefined;
+    const code = combo?.airfoilCode ?? custom?.airfoilCode ?? ref.type;
+    const af = (0, catalogRegistry_1.getAirfoilByCode)(code);
+    let airfoil = SERIE_A_MAP[code];
+    if (af && af.id > 0) {
+        let areaMm2 = af.areaMm2 ?? 0;
+        if (!areaMm2 && af.points && af.points.length >= 3) {
+            try {
+                areaMm2 = (0, sectionProperties_1.getSerieASectionProperties)(code).areaMm2;
+            }
+            catch {
+                return {};
+            }
+        }
+        const weightKgPerM = af.weightKgPerM ?? areaMm2 * 0.00785;
+        if (areaMm2 > 0 && weightKgPerM > 0)
+            airfoil = { code, areaMm2, weightKgPerM };
     }
-    const airfoil = SERIE_A_MAP[ref.type];
-    const fixationTB25 = "fixationTB25" in ref && ref.fixationTB25 === 25
-        ? fixationsTB25_1.FIXATION_TB25_32A115
-        : undefined;
-    const fixationTB32 = "fixationTB32" in ref && ref.fixationTB32 === 32
-        ? fixationsTB32_1.FIXATION_TB32_36A115
-        : undefined;
-    const fixationTB40 = "fixationTB40" in ref && ref.fixationTB40 === 40
-        ? fixationsTB40_1.FIXATION_TB40_50A127
-        : undefined;
-    const fixationHG = "fixationHG" in ref && ref.fixationHG !== undefined
-        ? (0, fixationsHG_1.getFixationHG)(ref.fixationHG)
-        : undefined;
-    return {
-        airfoil,
-        ...(fixationHG ? { fixationHG } : {}),
-        ...(fixationTB25 ? { fixationTB25 } : {}),
-        ...(fixationTB32 ? { fixationTB32 } : {}),
-        ...(fixationTB40 ? { fixationTB40 } : {}),
-    };
+    const rootCode = combo?.rootCode ?? custom?.rootCode ??
+        ("fixationHG" in ref && ref.fixationHG ? "HG-" + ref.fixationHG :
+            "fixationTB25" in ref && ref.fixationTB25 ? "TB25-PINHEIRO" :
+                "fixationTB32" in ref ? "TB32-PINHEIRO" : "fixationTB40" in ref ? "TB40-PINHEIRO" : "");
+    const root = (0, catalogRegistry_1.getRootByCode)(rootCode);
+    const resolved = { airfoil, root };
+    const tb = (spec) => root ? { ...spec, topWidthMm: root.topWidthMm, neck1WidthMm: root.neck1WidthMm,
+        neck2WidthMm: root.neck2WidthMm ?? spec.neck2WidthMm, totalHeightMm: root.totalHeightMm,
+        flankAngleDeg: root.flankAngleDeg ?? spec.flankAngleDeg } : spec;
+    if (rootCode === "TB25-PINHEIRO")
+        resolved.fixationTB25 = tb(fixationsTB25_1.FIXATION_TB25_32A115);
+    else if (rootCode === "TB32-PINHEIRO")
+        resolved.fixationTB32 = tb(fixationsTB32_1.FIXATION_TB32_36A115);
+    else if (rootCode === "TB40-PINHEIRO")
+        resolved.fixationTB40 = tb(fixationsTB40_1.FIXATION_TB40_50A127);
+    else if (root?.family === "HG" || rootCode === "HG-16" || rootCode === "HG-20") {
+        const hg = (0, fixationsHG_1.getFixationHG)(rootCode === "HG-16" ? 16 : 20);
+        resolved.fixationHG = root ? { ...hg, baseWidth: root.topWidthMm, neckWidth: root.neck1WidthMm,
+            totalHeight: root.totalHeightMm, flankAngleDeg: root.flankAngleDeg ?? hg.flankAngleDeg } : hg;
+    }
+    return resolved;
 }
 /**
  * Calcula força centrífuga e tensões nominais usando o catálogo real do estágio.
@@ -134,7 +112,7 @@ function resolveStageCatalog(ref) {
 function evaluateBladeRootStressFromCatalog(input) {
     const resolved = resolveStageCatalog(input.profileRef);
     if (!resolved.airfoil ||
-        (!resolved.fixationHG && !resolved.fixationTB25 && !resolved.fixationTB32 && !resolved.fixationTB40)) {
+        (!resolved.root && !resolved.fixationHG && !resolved.fixationTB25 && !resolved.fixationTB32 && !resolved.fixationTB40)) {
         return null;
     }
     const omega = (2 * Math.PI * input.rpm) / 60;
@@ -191,6 +169,15 @@ function evaluateBladeRootStressFromCatalog(input) {
             neckStressMPa: tb25Details.governingTensileStressMPa,
         };
     }
+    if (!resolved.fixationHG) {
+        const root = resolved.root;
+        const width = input.rootAxialWidthMm ?? root.topWidthMm;
+        const neck = Math.min(root.neck1WidthMm, root.neck2WidthMm ?? root.neck1WidthMm);
+        if (!(width > 0 && neck > 0))
+            return null;
+        return { usedCatalog: true, airfoilCode: resolved.airfoil.code, fixationCode: root.code,
+            bladeMassKg, centrifugalForceN, airfoilRootStressMPa, neckStressMPa: centrifugalForceN / (width * neck) };
+    }
     const hg = resolved.fixationHG;
     const rootAxialWidthMm = input.rootAxialWidthMm ?? hg.baseWidth;
     const neckAreaMm2 = hg.neckWidth * rootAxialWidthMm;
@@ -198,7 +185,7 @@ function evaluateBladeRootStressFromCatalog(input) {
     return {
         usedCatalog: true,
         airfoilCode: resolved.airfoil.code,
-        fixationCode: `HG-${hg.size}`,
+        fixationCode: resolved.root?.code ?? `HG-${hg.size}`,
         bladeMassKg,
         centrifugalForceN,
         airfoilRootStressMPa,
@@ -468,6 +455,13 @@ function evaluateShroudStress(params) {
         tenonSafety,
     };
 }
+function equivalentRotorDisk(st, dShaft, rho = 7850) {
+    const rOuter = Math.max(st.dMeanM / 2.0, dShaft / 2.0);
+    const diskMass = st.diskMassKg ??
+        rho * Math.PI * Math.max(rOuter * rOuter - Math.pow(dShaft / 2.0, 2), 0.001) * Math.max(st.bladeHeightM * 0.35, 0.025);
+    const diskJ = 0.5 * diskMass * (rOuter * rOuter + Math.pow(dShaft / 2.0, 2));
+    return { diskMass, diskJ };
+}
 /**
  * Calcula massa total estimada do rotor (eixo + discos/estágios),
  * centro de gravidade axial (mm), momento de inércia polar J (kg·m²) e GD² = 4·J.
@@ -482,10 +476,7 @@ function computeRotorInertia(inp) {
     let momentAxialKgM = shaftMassKg * (L / 2.0);
     let totalJ = shaftJ;
     for (const st of inp.stages) {
-        const rOuter = Math.max(st.dMeanM / 2.0, dShaft / 2.0);
-        const diskMass = st.diskMassKg ??
-            rho * Math.PI * Math.max(rOuter * rOuter - Math.pow(dShaft / 2.0, 2), 0.001) * Math.max(st.bladeHeightM * 0.35, 0.025);
-        const diskJ = 0.5 * diskMass * (rOuter * rOuter + Math.pow(dShaft / 2.0, 2));
+        const { diskMass, diskJ } = equivalentRotorDisk(st, dShaft, rho);
         totalMassKg += diskMass;
         momentAxialKgM += diskMass * st.axialPosM;
         totalJ += diskJ;
