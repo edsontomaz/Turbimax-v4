@@ -1414,3 +1414,43 @@ const valveSizing_1 = require("./valveSizing");
         strict_1.default.ok(dynShort.firstLateralCriticalRpm > dynLong.firstLateralCriticalRpm, `Nc1 curto (${dynShort.firstLateralCriticalRpm}) deve ser maior que longo (${dynLong.firstLateralCriticalRpm})`);
     });
 });
+(0, node_test_1.describe)("Sugestões quantitativas de Empuxo Axial e Torção do Eixo", () => {
+    (0, node_test_1.it)("empuxo axial em Atenção/Crítico (100,5 kN / 120 kN = 83,75%) calcula acréscimo de AK e capacidade sugerida", () => {
+        const netThrustKN = 211.0 - 110.5; // 100.5 kN
+        const sug = (0, mechanics_1.computeAxialThrustSuggestion)({
+            netThrustKN,
+            thrustCapacityKN: 120.0,
+        });
+        strict_1.default.ok(sug !== null);
+        strict_1.default.ok(Math.abs(sug.utilizationPct - 83.75) < 0.01);
+        strict_1.default.ok(Math.abs(sug.extraPistonKN - 22.5) < 0.1, `extraPistonKN=${sug.extraPistonKN}`);
+        strict_1.default.ok(Math.abs(sug.suggestedBearingKN - 154.615) < 0.2, `suggestedBearingKN=${sug.suggestedBearingKN}`);
+        strict_1.default.ok(sug.message.includes("22,5 kN"));
+        strict_1.default.ok(sug.message.includes("155 kN"));
+    });
+    (0, node_test_1.it)("empuxo axial em faixa segura (<= 70%) retorna null", () => {
+        const sug = (0, mechanics_1.computeAxialThrustSuggestion)({
+            netThrustKN: 72.0,
+            thrustCapacityKN: 120.0,
+        });
+        strict_1.default.equal(sug, null);
+    });
+    (0, node_test_1.it)("torção do eixo com FS < 2,0 retorna aumento percentual cúbico coerente e FS >= 2,0 retorna null", () => {
+        const sugOk = (0, mechanics_1.computeShaftTorsionSuggestion)({
+            safetyFactor: 2.1,
+            currentDiameterMm: 200,
+        });
+        strict_1.default.equal(sugOk, null);
+        const sugLow = (0, mechanics_1.computeShaftTorsionSuggestion)({
+            safetyFactor: 1.5,
+            targetSafetyFactor: 2.0,
+            currentDiameterMm: 200,
+        });
+        strict_1.default.ok(sugLow !== null);
+        const expectedPct = (Math.cbrt(2.0 / 1.5) - 1) * 100;
+        strict_1.default.ok(Math.abs(sugLow.diameterIncreasePct - expectedPct) < 1e-6);
+        strict_1.default.ok(sugLow.suggestedDiameterMm != null &&
+            Math.abs(sugLow.suggestedDiameterMm - 200 * Math.cbrt(2.0 / 1.5)) < 1e-6);
+        strict_1.default.ok(sugLow.message.includes("FS ≥ 2,0"));
+    });
+});

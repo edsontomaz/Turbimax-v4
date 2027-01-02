@@ -3,7 +3,12 @@
 import { CalculationHelp } from "./CalculationHelp";
 
 import type { SafetyEvaluation, SafetyStatus } from "@/lib/turbine/materials";
-import type { AxialThrustResult, ShaftTorsionResult } from "@/lib/turbine/mechanics";
+import {
+  computeAxialThrustSuggestion,
+  computeShaftTorsionSuggestion,
+  type AxialThrustResult,
+  type ShaftTorsionResult,
+} from "@/lib/turbine/mechanics";
 
 export interface MechanicalSummaryProps {
   axialThrust?: AxialThrustResult;
@@ -108,6 +113,23 @@ export function MechanicalSummaryBar({
                 </div>
               </div>
             )}
+
+          {thrustStatus &&
+            thrustStatus !== "ok" &&
+            bearingMaxThrustN != null &&
+            bearingMaxThrustN > 0 &&
+            (() => {
+              const sug = computeAxialThrustSuggestion({
+                netThrustKN: axialThrust.netThrustN / 1000,
+                thrustCapacityKN: bearingMaxThrustN / 1000,
+              });
+              if (!sug) return null;
+              return (
+                <div className="mt-2 rounded-xs border border-[#f59e0b]/40 bg-[#fffbeb] dark:bg-[#451a03]/30 px-2.5 py-1.5 text-[11px] text-[#92400e] dark:text-[#fcd34d]">
+                  {sug.message}
+                </div>
+              );
+            })()}
         </div>
       )}
 
@@ -158,6 +180,20 @@ export function MechanicalSummaryBar({
               ≈ {shaftSafety.yieldMPa.toFixed(0)} MPa
             </div>
           )}
+
+          {shaftSafety &&
+            shaftSafety.status !== "ok" &&
+            (() => {
+              const sug = computeShaftTorsionSuggestion({
+                safetyFactor: shaftSafety.safetyFactor,
+              });
+              if (!sug) return null;
+              return (
+                <div className="mt-2 rounded-xs border border-[#f59e0b]/40 bg-[#fffbeb] dark:bg-[#451a03]/30 px-2.5 py-1.5 text-[11px] text-[#92400e] dark:text-[#fcd34d]">
+                  {sug.message}
+                </div>
+              );
+            })()}
         </div>
       )}
     </div>

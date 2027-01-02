@@ -17,6 +17,8 @@ exports.evaluateTB40RootDetails = evaluateTB40RootDetails;
 exports.evaluateShroudStress = evaluateShroudStress;
 exports.equivalentRotorDisk = equivalentRotorDisk;
 exports.computeRotorInertia = computeRotorInertia;
+exports.computeAxialThrustSuggestion = computeAxialThrustSuggestion;
+exports.computeShaftTorsionSuggestion = computeShaftTorsionSuggestion;
 const catalogRegistry_1 = require("./catalogRegistry");
 const fixations_1 = require("./fixations");
 const fixationsHG_1 = require("./fixationsHG");
@@ -521,5 +523,57 @@ function computeRotorInertia(inp) {
         cgAxialMm,
         polarInertiaKgM2: totalJ,
         gd2KgM2,
+    };
+}
+function computeAxialThrustSuggestion(params) {
+    const { netThrustKN, thrustCapacityKN, targetUtilizationPct = 65 } = params;
+    if (!Number.isFinite(netThrustKN) ||
+        !Number.isFinite(thrustCapacityKN) ||
+        thrustCapacityKN <= 0 ||
+        !Number.isFinite(targetUtilizationPct) ||
+        targetUtilizationPct <= 0) {
+        return null;
+    }
+    const absNet = Math.abs(netThrustKN);
+    const utilizationPct = (absNet / thrustCapacityKN) * 100;
+    if (utilizationPct <= 70) {
+        return null;
+    }
+    const targetThrustKN = (targetUtilizationPct / 100) * thrustCapacityKN;
+    const extraPistonKN = Math.max(0, absNet - targetThrustKN);
+    const suggestedBearingKN = absNet / (targetUtilizationPct / 100);
+    const fmtExtra = extraPistonKN.toFixed(1).replace(".", ",");
+    const fmtBearing = Math.ceil(suggestedBearingKN).toFixed(0);
+    const message = `Sugestão: aumentar compensação do pistão (AK) em ~${fmtExtra} kN (meta ${targetUtilizationPct.toFixed(0)}%) ou elevar capacidade do mancal para ≥ ${fmtBearing} kN.`;
+    return {
+        utilizationPct,
+        targetThrustKN,
+        extraPistonKN,
+        suggestedBearingKN,
+        message,
+    };
+}
+function computeShaftTorsionSuggestion(params) {
+    const { safetyFactor, targetSafetyFactor = 2.0, currentDiameterMm } = params;
+    if (!Number.isFinite(safetyFactor) ||
+        safetyFactor <= 0 ||
+        !Number.isFinite(targetSafetyFactor) ||
+        targetSafetyFactor <= 0 ||
+        safetyFactor >= targetSafetyFactor) {
+        return null;
+    }
+    const ratio = Math.cbrt(targetSafetyFactor / safetyFactor);
+    const diameterIncreasePct = (ratio - 1) * 100;
+    const suggestedDiameterMm = currentDiameterMm != null && Number.isFinite(currentDiameterMm) && currentDiameterMm > 0
+        ? currentDiameterMm * ratio
+        : null;
+    const fmtPct = diameterIncreasePct.toFixed(1).replace(".", ",");
+    const fmtTarget = targetSafetyFactor.toFixed(1).replace(".", ",");
+    const diamHint = suggestedDiameterMm != null ? ` (para ~${Math.ceil(suggestedDiameterMm)} mm)` : "";
+    const message = `Sugestão: elevar Ø do eixo em ~${fmtPct}%${diamHint} ou revisar material/forjado para atingir FS ≥ ${fmtTarget}.`;
+    return {
+        diameterIncreasePct,
+        suggestedDiameterMm,
+        message,
     };
 }
