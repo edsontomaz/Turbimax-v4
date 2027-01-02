@@ -166,6 +166,14 @@ export interface FullTurbineRequest {
   shaft_material_id?: MaterialId;
   /** Bloco opcional de dinâmica do rotor (Fase 7.3) */
   rotor_dynamics?: Partial<RotorDynamicsInput> | null;
+  /** Vão centro a centro entre mancais [mm] (opcional; sobrescreve estimativa) */
+  bearing_span_mm?: number | null;
+  /** Diâmetro do mancal anterior / lado AP [mm] (opcional) */
+  front_journal_diameter_mm?: number | null;
+  /** Diâmetro do mancal posterior / lado BP ou acoplamento [mm] (opcional) */
+  rear_journal_diameter_mm?: number | null;
+  /** Diâmetro equivalente do eixo [mm] (opcional; sobrescreve estimativa) */
+  shaft_equivalent_diameter_mm?: number | null;
   /** Vida de projeto para fluência [h] (padrão: 100000) */
   design_life_hours?: number;
   /** Capacidade máxima do mancal axial [kN] (padrão: 120) */

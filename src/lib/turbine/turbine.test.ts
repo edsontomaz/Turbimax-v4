@@ -1639,3 +1639,24 @@ describe("Seletor de estratégia de perfil no Pré-Projeto (profileStrategy)", (
     );
   });
 });
+
+describe("Vão entre mancais e diâmetros de mancais (Nc1)", () => {
+  it("reduzir bearingSpanM eleva a 1ª velocidade crítica lateral Nc1", () => {
+    const dynLong = evaluateRotorDynamics({
+      bearingSpanM: 1.4,
+      shaftDiameterM: 0.2,
+      nominalRpm: 6000,
+      disks: [{ massKg: 120, axialPosM: 0.7 }],
+    });
+    const dynShort = evaluateRotorDynamics({
+      bearingSpanM: 1.15,
+      shaftDiameterM: 0.2,
+      nominalRpm: 6000,
+      disks: [{ massKg: 120, axialPosM: 0.575 }],
+    });
+    assert.ok(
+      dynShort.firstLateralCriticalRpm > dynLong.firstLateralCriticalRpm,
+      `Nc1 curto (${dynShort.firstLateralCriticalRpm}) deve ser maior que longo (${dynLong.firstLateralCriticalRpm})`
+    );
+  });
+});

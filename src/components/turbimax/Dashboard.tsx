@@ -1554,6 +1554,104 @@ export function TurbimaxDashboard() {
                               </button>
                             </div>
                           </div>
+                          <details className="mb-2 rounded-xs border border-border bg-surface-2 px-2.5 py-1.5 print:hidden">
+                            <summary className="cursor-pointer text-[11px] font-medium text-foreground select-none">
+                              Mancais / Vão
+                              {req.bearing_span_mm != null ||
+                              req.front_journal_diameter_mm != null ||
+                              req.rear_journal_diameter_mm != null ? (
+                                <span className="ml-1.5 text-[10px] text-primary">
+                                  (personalizado)
+                                </span>
+                              ) : (
+                                <span className="ml-1.5 text-[10px] text-neutral-muted">
+                                  (estimado)
+                                </span>
+                              )}
+                            </summary>
+                            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-4 items-end">
+                              <label className="flex flex-col text-[10px] text-neutral-muted">
+                                <span>Vão entre mancais (mm)</span>
+                                <input
+                                  type="number"
+                                  min={100}
+                                  step={10}
+                                  value={req.bearing_span_mm ?? ""}
+                                  placeholder={String(
+                                    Math.round(
+                                      Math.max(0.8, 0.35 + Math.max(data.stages.length, 1) * 0.12) *
+                                        1000
+                                    )
+                                  )}
+                                  onChange={(e) => {
+                                    const raw = e.target.value.trim();
+                                    const val = raw === "" ? null : Number(raw);
+                                    setReq({
+                                      ...req,
+                                      bearing_span_mm:
+                                        val != null && Number.isFinite(val) && val > 0 ? val : null,
+                                    });
+                                  }}
+                                  className="mt-0.5 h-7 rounded-xs border border-border bg-surface px-2 font-mono text-right text-[11px] text-foreground"
+                                />
+                              </label>
+                              <label className="flex flex-col text-[10px] text-neutral-muted">
+                                <span>Ø Mancal anterior (mm)</span>
+                                <input
+                                  type="number"
+                                  min={20}
+                                  step={5}
+                                  value={req.front_journal_diameter_mm ?? ""}
+                                  placeholder={String(
+                                    Math.round(
+                                      (req.balance_pistons?.[0]?.d_shaft_m ?? 0.2) * 1000
+                                    )
+                                  )}
+                                  onChange={(e) => {
+                                    const raw = e.target.value.trim();
+                                    const val = raw === "" ? null : Number(raw);
+                                    setReq({
+                                      ...req,
+                                      front_journal_diameter_mm:
+                                        val != null && Number.isFinite(val) && val > 0 ? val : null,
+                                    });
+                                  }}
+                                  className="mt-0.5 h-7 rounded-xs border border-border bg-surface px-2 font-mono text-right text-[11px] text-foreground"
+                                />
+                              </label>
+                              <label className="flex flex-col text-[10px] text-neutral-muted">
+                                <span>Ø Mancal posterior (mm)</span>
+                                <input
+                                  type="number"
+                                  min={20}
+                                  step={5}
+                                  value={req.rear_journal_diameter_mm ?? ""}
+                                  placeholder={String(
+                                    Math.round(
+                                      (req.balance_pistons?.[0]?.d_shaft_m ?? 0.2) * 1000
+                                    )
+                                  )}
+                                  onChange={(e) => {
+                                    const raw = e.target.value.trim();
+                                    const val = raw === "" ? null : Number(raw);
+                                    setReq({
+                                      ...req,
+                                      rear_journal_diameter_mm:
+                                        val != null && Number.isFinite(val) && val > 0 ? val : null,
+                                    });
+                                  }}
+                                  className="mt-0.5 h-7 rounded-xs border border-border bg-surface px-2 font-mono text-right text-[11px] text-foreground"
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => solve(req, true)}
+                                className="h-7 rounded-xs bg-primary-solid px-2.5 text-[11px] font-medium text-white hover:opacity-90 cursor-pointer"
+                              >
+                                Recalcular Nc1
+                              </button>
+                            </div>
+                          </details>
                           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                             <div className="rounded-xs border border-border bg-surface-2 px-2 py-1.5">
                               <div className="text-[10px] text-neutral-muted">1ª Crítica Lateral (Nc1)</div>

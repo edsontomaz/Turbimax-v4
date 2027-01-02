@@ -364,6 +364,23 @@ describe("Rotordynamics", () => {
     assert.equal(pkg.flywheelGD2_kgm2, data.rotorInertia.gd2KgM2);
     assert.deepEqual(JSON.parse(formatRotordynamicsJson(pkg)), pkg);
   });
+
+  it("exports user bearing_span_mm and front/rear journal diameters and clears them from bearingInputsNeeded", () => {
+    const reqWithBearings: FullTurbineRequest = {
+      ...SAMPLE_REQ,
+      bearing_span_mm: 1150,
+      front_journal_diameter_mm: 180,
+      rear_journal_diameter_mm: 210,
+    };
+    const pkg = buildRotordynamicsExportPackage("Mancais", SAMPLE_DATA, reqWithBearings);
+    assert.equal(pkg.bearingSpanMm, 1150);
+    assert.equal(pkg.bearingSpanEstimated, false);
+    assert.equal(pkg.frontJournalDiameterMm, 180);
+    assert.equal(pkg.rearJournalDiameterMm, 210);
+    assert.equal(pkg.shaftDiameterMm, 195);
+    assert.ok(!pkg.api612Checks.bearingInputsNeeded.includes("bearingSpanMm"));
+    assert.ok(!pkg.api612Checks.bearingInputsNeeded.includes("journalDiameterMm"));
+  });
 });
 
 import {

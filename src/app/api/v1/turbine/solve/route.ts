@@ -535,8 +535,40 @@ export async function POST(request: Request) {
     // Fase 7.3 — Dinâmica do Rotor, Inércia (GD²) e Folgas Térmicas
     const nStagesTotal = Math.max(stages_out.length, 1);
     const defaultSpanM = Math.max(0.8, 0.35 + nStagesTotal * 0.12);
-    const bearingSpanM = req.rotor_dynamics?.bearingSpanM ?? defaultSpanM;
-    const shaftDiaM = req.rotor_dynamics?.shaftDiameterM ?? shaftDiameterMm / 1000.0;
+    const userSpanM =
+      req.bearing_span_mm != null && Number.isFinite(req.bearing_span_mm) && req.bearing_span_mm > 0
+        ? req.bearing_span_mm / 1000.0
+        : undefined;
+    const bearingSpanM = userSpanM ?? req.rotor_dynamics?.bearingSpanM ?? defaultSpanM;
+
+    const frontJournalMm =
+      req.front_journal_diameter_mm != null &&
+      Number.isFinite(req.front_journal_diameter_mm) &&
+      req.front_journal_diameter_mm > 0
+        ? req.front_journal_diameter_mm
+        : undefined;
+    const rearJournalMm =
+      req.rear_journal_diameter_mm != null &&
+      Number.isFinite(req.rear_journal_diameter_mm) &&
+      req.rear_journal_diameter_mm > 0
+        ? req.rear_journal_diameter_mm
+        : undefined;
+    const journalAvgM =
+      frontJournalMm != null && rearJournalMm != null
+        ? (frontJournalMm + rearJournalMm) / 2000.0
+        : frontJournalMm != null
+          ? frontJournalMm / 1000.0
+          : rearJournalMm != null
+            ? rearJournalMm / 1000.0
+            : undefined;
+    const userShaftEqM =
+      req.shaft_equivalent_diameter_mm != null &&
+      Number.isFinite(req.shaft_equivalent_diameter_mm) &&
+      req.shaft_equivalent_diameter_mm > 0
+        ? req.shaft_equivalent_diameter_mm / 1000.0
+        : undefined;
+    const shaftDiaM =
+      userShaftEqM ?? req.rotor_dynamics?.shaftDiameterM ?? journalAvgM ?? shaftDiameterMm / 1000.0;
     const inertiaStages = stages_out.map((st, idx) => ({
       dMeanM: st.d_mean_m,
       bladeHeightM: st.l2_mm / 1000.0,

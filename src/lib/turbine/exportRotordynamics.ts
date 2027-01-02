@@ -1,4 +1,4 @@
-﻿import type { FullTurbineRequest, FullTurbineResponse, SectionGeometryIn } from "@/types/turbine";
+import type { FullTurbineRequest, FullTurbineResponse, SectionGeometryIn } from "@/types/turbine";
 import { boundaryCsv } from "./boundaryCsv";
 import { buildFeaExportPackage } from "./exportFea";
 import { equivalentRotorDisk } from "./mechanics";
@@ -30,8 +30,24 @@ export function buildRotordynamicsExportPackage(
     const mech = response.mechanicalSummary;
     const net = finite(mech?.axialThrust?.netThrustN);
     const lateral = positive(response.rotorDynamics?.firstLateralCriticalRpm);
-    const span = positive(cfg?.bearingSpanM) ?? Math.max(0.8, 0.35 + Math.max(totalStages, 1) * 0.12);
-    const shaft = positive(cfg?.shaftDiameterM ?? req?.balance_pistons?.[0]?.d_shaft_m) ?? 0.2;
+    const userSpanM = positive(req?.bearing_span_mm != null ? req.bearing_span_mm / 1000 : null) ?? positive(cfg?.bearingSpanM);
+    const span = userSpanM ?? Math.max(0.8, 0.35 + Math.max(totalStages, 1) * 0.12);
+    const frontJournalMm = positive(req?.front_journal_diameter_mm);
+    const rearJournalMm = positive(req?.rear_journal_diameter_mm);
+    const journalAvgM =
+        frontJournalMm != null && rearJournalMm != null
+            ? (frontJournalMm + rearJournalMm) / 2000
+            : frontJournalMm != null
+                ? frontJournalMm / 1000
+                : rearJournalMm != null
+                    ? rearJournalMm / 1000
+                    : null;
+    const userShaftM =
+        positive(req?.shaft_equivalent_diameter_mm != null ? req.shaft_equivalent_diameter_mm / 1000 : null) ??
+        positive(cfg?.shaftDiameterM) ??
+        journalAvgM ??
+        positive(req?.balance_pistons?.[0]?.d_shaft_m);
+    const shaft = userShaftM ?? 0.2;
     const clearances = response.thermalClearances ?? [];
     const disks = response.stages.map((s, i) => {
         const f = fea[i];
@@ -89,9 +105,11 @@ export function buildRotordynamicsExportPackage(
         omegaNominalRadS: nominalRpm == null ? null : finite((nominalRpm * Math.PI) / 30),
         pInBar,
         bearingSpanMm: finite(span * 1000),
-        bearingSpanEstimated: positive(cfg?.bearingSpanM) == null,
+        bearingSpanEstimated: userSpanM == null,
+        frontJournalDiameterMm: frontJournalMm,
+        rearJournalDiameterMm: rearJournalMm,
         shaftDiameterMm: finite(shaft * 1000),
-        shaftDiameterEstimated: positive(cfg?.shaftDiameterM ?? req?.balance_pistons?.[0]?.d_shaft_m) == null,
+        shaftDiameterEstimated: userShaftM == null,
         totalMassKg: finite(inertia?.rotorMassKg),
         polarInertiaJ_kgm2: polar,
         flywheelGD2_kgm2: polar == null ? null : finite(4 * polar),
@@ -116,8 +134,8 @@ export function buildRotordynamicsExportPackage(
                     "Screening only. Use nominal rpm for missing continuous limits, not trip. Verify separation margins against the applicable API 612 edition using actual MCS, bearing coefficients and amplification factor AF.",
             },
             bearingInputsNeeded: [
-                "bearingSpanMm",
-                "journalDiameterMm",
+                ...(userSpanM == null ? ["bearingSpanMm"] : []),
+                ...(frontJournalMm == null || rearJournalMm == null ? ["journalDiameterMm"] : []),
                 "bearingType",
                 "kxx/kyy/cxx/cyy (stiffness/damping vs rpm)",
                 "oilViscosity",
