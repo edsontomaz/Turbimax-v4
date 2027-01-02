@@ -13,6 +13,7 @@ import {
   exportAssembledCascadeToDxf,
   getAirfoilByCode,
   inferPreliminaryArchitecture,
+  computeBladeRootStressSuggestion,
   exportParametricProfileToDxf,
   type PreliminaryArchitecture,
   type PreliminaryDesignResult,
@@ -1262,6 +1263,26 @@ export function TurbimaxDashboard() {
                               </div>
                             )}
                           </div>
+                          {currentStageObj.bladeStress.safety &&
+                            currentStageObj.bladeStress.safety.status !== "ok" &&
+                            (() => {
+                              const bs = currentStageObj.bladeStress;
+                              const sug = computeBladeRootStressSuggestion({
+                                safetyFactor: bs.safety!.safetyFactor,
+                                combinedStressMPa: bs.combinedStressMPa,
+                                allowableStressMPa: bs.safety!.allowableMPa,
+                                centrifugalStressMPa: bs.airfoilRootStressMPa ?? bs.neckStressMPa,
+                                bendingStressMPa: bs.bendingStressMPa,
+                                profileLabel: [bs.airfoilCode, bs.fixationCode].filter(Boolean).join(" / "),
+                                status: bs.safety!.status,
+                              });
+                              if (!sug) return null;
+                              return (
+                                <div className="mx-3 mb-2.5 rounded-xs border border-[#f59e0b]/40 bg-[#fffbeb] dark:bg-[#451a03]/30 px-2.5 py-1.5 text-[11px] text-[#92400e] dark:text-[#fcd34d]">
+                                  {sug.message}
+                                </div>
+                              );
+                            })()}
                         </div>
                       )}
                       {currentStageObj?.bladeStress?.airfoilCode && (

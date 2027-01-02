@@ -93,7 +93,8 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Otimizador de Perfis e Gerador Paramétrico**: `profileOptimizer.ts` ($\eta_{oi}$ + melhor pé), `parametricProfile.ts` (preview SVG, DXF R12 e salvamento em `dt_airfoils`) e seletor de estratégia (`existing` | `new_parametric` | `auto`) no Pré-Projeto.
 - [x] **Mancais e Vão Editáveis**: `bearing_span_mm`, `front_journal_diameter_mm`, `rear_journal_diameter_mm` e `shaft_equivalent_diameter_mm` no `Dashboard.tsx`, `solve/route.ts`, SQLite e `exportRotordynamics.ts`.
 - [x] **Sugestões em Empuxo Axial Líquido e Torção do Eixo**: `computeAxialThrustSuggestion` e `computeShaftTorsionSuggestion` em `mechanics.ts`, com faixas discretas em `MechanicalSummaryBar.tsx` quando **Atenção**/**Crítico**.
-- [x] Suíte de testes atualizada (`npm test` — **90 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Sugestões em Tensão na Raiz e Diagrama de Campbell**: `computeBladeRootStressSuggestion` em `mechanics.ts` e `computeCampbellSuggestion` em `campbell.ts`, com faixas discretas em `Dashboard.tsx` e `CampbellChart.tsx` quando **Atenção**/**Crítico**.
+- [x] Suíte de testes atualizada (`npm test` — **92 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 

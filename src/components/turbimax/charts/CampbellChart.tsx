@@ -2,7 +2,10 @@
 
 import { useMemo } from "react";
 
-import type { CampbellResult } from "@/lib/turbine/campbell";
+import {
+  computeCampbellSuggestion,
+  type CampbellResult,
+} from "@/lib/turbine/campbell";
 
 export interface CampbellChartProps {
   data: CampbellResult;
@@ -354,6 +357,21 @@ export function CampbellChart({
                 ))}
               </tbody>
             </table>
+            {(() => {
+              const sug = computeCampbellSuggestion({
+                nominalRpm,
+                tripRpm,
+                f1MinHz: data.f1MinNominalHz,
+                f1MaxHz: data.f1MaxNominalHz,
+                risks: data.risksAtNominal,
+              });
+              if (!sug) return null;
+              return (
+                <div className="mt-2 rounded-xs border border-[#f59e0b]/40 bg-[#fffbeb] dark:bg-[#451a03]/30 px-2.5 py-1.5 text-[11px] text-[#92400e] dark:text-[#fcd34d]">
+                  {sug.message}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

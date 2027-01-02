@@ -1454,3 +1454,71 @@ const valveSizing_1 = require("./valveSizing");
         strict_1.default.ok(sugLow.message.includes("FS ≥ 2,0"));
     });
 });
+(0, node_test_1.describe)("Sugestões quantitativas de Tensão na Raiz e Campbell", () => {
+    (0, node_test_1.it)("computeBladeRootStressSuggestion retorna null em FS >= 1,5 e identifica componente dominante em FS < 1,5", () => {
+        strict_1.default.equal((0, mechanics_1.computeBladeRootStressSuggestion)({
+            safetyFactor: 1.8,
+            centrifugalStressMPa: 120,
+            bendingStressMPa: 40,
+            status: "ok",
+        }), null);
+        const sugCf = (0, mechanics_1.computeBladeRootStressSuggestion)({
+            safetyFactor: 1.2,
+            centrifugalStressMPa: 240,
+            bendingStressMPa: 40,
+            profileLabel: "25A115 / HG-20",
+            status: "warning",
+        });
+        strict_1.default.ok(sugCf !== null);
+        strict_1.default.equal(sugCf.dominantComponent, "centrifugal");
+        strict_1.default.ok(Math.abs(sugCf.requiredStrengthIncreasePct - 25.0) < 0.01);
+        strict_1.default.ok(sugCf.message.includes("HG → TB"));
+        const sugBend = (0, mechanics_1.computeBladeRootStressSuggestion)({
+            safetyFactor: 1.0,
+            centrifugalStressMPa: 50,
+            bendingStressMPa: 200,
+            rootAxialWidthMm: 25,
+            status: "fail",
+        });
+        strict_1.default.ok(sugBend !== null);
+        strict_1.default.equal(sugBend.dominantComponent, "bending");
+        strict_1.default.ok(Math.abs(sugBend.requiredStrengthIncreasePct - 50.0) < 0.01);
+        strict_1.default.ok(sugBend.estimatedRootWidthIncreasePct != null && sugBend.estimatedRootWidthIncreasePct > 20);
+    });
+    (0, node_test_1.it)("computeCampbellSuggestion retorna null quando tudo OK e identifica 6EO / NPF quando em risco", () => {
+        const sugOk = (0, campbell_1.computeCampbellSuggestion)({
+            nominalRpm: 6000,
+            tripRpm: 6600,
+            f1MinHz: 950,
+            risks: [
+                { excitationLabel: "6EO", excitationHz: 600, naturalHz: 950, marginPct: 58.3, status: "ok" },
+            ],
+        });
+        strict_1.default.equal(sugOk, null);
+        const sug6eo = (0, campbell_1.computeCampbellSuggestion)({
+            nominalRpm: 6000,
+            tripRpm: 6600,
+            f1MinHz: 615,
+            risks: [
+                { excitationLabel: "5EO", excitationHz: 500, naturalHz: 615, marginPct: 23.0, status: "ok" },
+                { excitationLabel: "6EO", excitationHz: 600, naturalHz: 615, marginPct: 2.5, status: "fail" },
+            ],
+        });
+        strict_1.default.ok(sug6eo !== null);
+        strict_1.default.equal(sug6eo.orderLabel, "6EO");
+        strict_1.default.ok(sug6eo.direction === "raise" || sug6eo.direction === "lower");
+        strict_1.default.ok(sug6eo.frequencyShiftPctNeeded > 0);
+        strict_1.default.ok(sug6eo.message.includes("6EO"));
+        const sugNpf = (0, campbell_1.computeCampbellSuggestion)({
+            nominalRpm: 6000,
+            tripRpm: 6600,
+            f1MinHz: 2410,
+            risks: [
+                { excitationLabel: "NPF (24)", excitationHz: 2400, naturalHz: 2410, marginPct: 0.4, status: "fail" },
+            ],
+        });
+        strict_1.default.ok(sugNpf !== null);
+        strict_1.default.equal(sugNpf.orderLabel, "NPF (24)");
+        strict_1.default.ok(sugNpf.message.includes("Z₁/Z₂"));
+    });
+});

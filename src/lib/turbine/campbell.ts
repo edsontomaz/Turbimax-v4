@@ -171,3 +171,80 @@ export function computeCampbellDiagram(input: CampbellInput): CampbellResult {
     risksAtNominal,
   };
 }
+
+export interface CampbellSuggestion {
+  orderLabel: string;
+  marginPct: number;
+  frequencyShiftPctNeeded: number;
+  direction: "raise" | "lower";
+  message: string;
+}
+
+export function computeCampbellSuggestion(params: {
+  nominalRpm: number;
+  tripRpm?: number;
+  f1MinHz: number;
+  f1MaxHz?: number;
+  risks: ReadonlyArray<{
+    excitationLabel: string;
+    excitationHz: number;
+    naturalHz: number;
+    marginPct: number;
+    status: "ok" | "warning" | "fail";
+  }>;
+  targetMarginPct?: number;
+}): CampbellSuggestion | null {
+  const { nominalRpm, tripRpm, f1MinHz, risks, targetMarginPct = 12 } = params;
+  if (!Number.isFinite(nominalRpm) || nominalRpm <= 0 || !Number.isFinite(f1MinHz) || f1MinHz <= 0) {
+    return null;
+  }
+
+  const criticalRisks = risks.filter((r) => r.status !== "ok");
+  if (criticalRisks.length === 0) {
+    return null;
+  }
+
+  // Selecionar o harmônico mais crítico (fail antes de warning; depois menor margem)
+  const worst = [...criticalRisks].sort((a, b) => {
+    if (a.status !== b.status) return a.status === "fail" ? -1 : 1;
+    return a.marginPct - b.marginPct;
+  })[0];
+
+  const effTripRpm = tripRpm != null && tripRpm > nominalRpm ? tripRpm : nominalRpm * 1.1;
+  const bandRatio = effTripRpm / nominalRpm;
+  const excNomHz = Math.max(1e-6, worst.excitationHz);
+  const excTripHz = excNomHz * bandRatio;
+  const natHz = Math.max(1e-6, worst.naturalHz);
+
+  // Alvos para sair da banda [excNomHz, excTripHz] com margem targetMarginPct
+  const targetRaiseHz = excTripHz * (1 + targetMarginPct / 100);
+  const targetLowerHz = excNomHz * (1 - targetMarginPct / 100);
+
+  const raisePct = Math.max(0, ((targetRaiseHz - natHz) / natHz) * 100);
+  const lowerPct = targetLowerHz > 0 ? Math.max(0, ((natHz - targetLowerHz) / natHz) * 100) : Infinity;
+
+  const direction: "raise" | "lower" = raisePct <= lowerPct ? "raise" : "lower";
+  const frequencyShiftPctNeeded = Math.max(
+    1,
+    direction === "raise" ? raisePct : lowerPct
+  );
+
+  const isNpf = worst.excitationLabel.toUpperCase().includes("NPF");
+  const dirLabel = direction === "raise" ? "elevar" : "reduzir";
+  const fmtShift = frequencyShiftPctNeeded.toFixed(1).replace(".", ",");
+  const fmtMargin = worst.marginPct.toFixed(1).replace(".", ",");
+
+  const tuningMeasures = isNpf
+    ? `ajustar o número de bocais/palhetas (Z₁/Z₂) ou ${dirLabel} 1F em ~${fmtShift}% (corda/altura/bandagem)`
+    : `${dirLabel} 1F em ~${fmtShift}% ajustando altura/corda/rigidez da palheta ou avaliando bandagem (shroud) / lacing wire`;
+
+  const message = `Sugestão (${worst.excitationLabel}, margem ${fmtMargin}%): ${tuningMeasures} para afastar a ressonância da faixa Nominal–Trip.`;
+
+  return {
+    orderLabel: worst.excitationLabel,
+    marginPct: worst.marginPct,
+    frequencyShiftPctNeeded,
+    direction,
+    message,
+  };
+}

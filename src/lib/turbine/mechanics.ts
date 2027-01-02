@@ -990,3 +990,94 @@ export function computeShaftTorsionSuggestion(params: {
     message,
   };
 }
+
+export interface BladeRootStressSuggestion {
+  requiredStrengthIncreasePct: number;
+  dominantComponent: "centrifugal" | "bending" | "mixed";
+  estimatedRootWidthIncreasePct: number | null;
+  message: string;
+}
+
+export function computeBladeRootStressSuggestion(params: {
+  safetyFactor: number;
+  targetSafetyFactor?: number;
+  combinedStressMPa?: number;
+  allowableStressMPa?: number;
+  centrifugalStressMPa?: number;
+  bendingStressMPa?: number;
+  rootAxialWidthMm?: number;
+  profileLabel?: string;
+  status?: "ok" | "warning" | "fail";
+}): BladeRootStressSuggestion | null {
+  const {
+    safetyFactor,
+    targetSafetyFactor = 1.5,
+    centrifugalStressMPa = 0,
+    bendingStressMPa = 0,
+    rootAxialWidthMm,
+    profileLabel,
+    status,
+  } = params;
+
+  if (
+    status === "ok" ||
+    !Number.isFinite(safetyFactor) ||
+    safetyFactor <= 0 ||
+    !Number.isFinite(targetSafetyFactor) ||
+    targetSafetyFactor <= 0 ||
+    safetyFactor >= targetSafetyFactor
+  ) {
+    return null;
+  }
+
+  const ratio = targetSafetyFactor / safetyFactor;
+  const requiredStrengthIncreasePct = (ratio - 1) * 100;
+  const cf = Math.max(0, Number.isFinite(centrifugalStressMPa) ? centrifugalStressMPa : 0);
+  const bend = Math.max(0, Number.isFinite(bendingStressMPa) ? bendingStressMPa : 0);
+  const total = cf + bend;
+
+  let dominantComponent: "centrifugal" | "bending" | "mixed" = "mixed";
+  if (total > 0) {
+    const cfShare = cf / total;
+    const bendShare = bend / total;
+    if (cfShare >= 0.65) dominantComponent = "centrifugal";
+    else if (bendShare >= 0.65) dominantComponent = "bending";
+  }
+
+  // Para flexão dominante W ∝ b² (ou A ∝ b para tração): estimativa preliminar de aumento de largura axial
+  const estimatedRootWidthIncreasePct =
+    bend > 0
+      ? dominantComponent === "bending"
+        ? (Math.sqrt(ratio) - 1) * 100
+        : requiredStrengthIncreasePct
+      : null;
+
+  const fmtReq = requiredStrengthIncreasePct.toFixed(1).replace(".", ",");
+  const fmtTarget = targetSafetyFactor.toFixed(1).replace(".", ",");
+  const isHG = profileLabel?.toUpperCase().includes("HG");
+  const rootHint = isHG ? " (ex.: migrar HG → TB)" : "";
+
+  let actionDetail: string;
+  if (dominantComponent === "centrifugal") {
+    actionDetail = `predomínio centrífugo — reduzir altura/massa da palheta, elevar resistência do material em ~${fmtReq}% ou adotar pé mais robusto${rootHint}`;
+  } else if (dominantComponent === "bending") {
+    const widthHint =
+      estimatedRootWidthIncreasePct != null
+        ? rootAxialWidthMm != null && rootAxialWidthMm > 0
+          ? `aumentar largura axial/corda em ~${estimatedRootWidthIncreasePct.toFixed(1).replace(".", ",")}% (para ~${Math.ceil(rootAxialWidthMm * (1 + estimatedRootWidthIncreasePct / 100))} mm)`
+          : `aumentar largura axial/corda em ~${estimatedRootWidthIncreasePct.toFixed(1).replace(".", ",")}%`
+        : `elevar seção resistente`;
+    actionDetail = `predomínio de flexão — ${widthHint} ou adotar perfil/pé de porte superior${rootHint}`;
+  } else {
+    actionDetail = `esforço combinado (centrífuga + flexão) — reduzir tensão equivalente em ~${fmtReq}% via perfil/pé maior${rootHint} ou material superior`;
+  }
+
+  const message = `Sugestão (FS ≥ ${fmtTarget}): ${actionDetail}.`;
+
+  return {
+    requiredStrengthIncreasePct,
+    dominantComponent,
+    estimatedRootWidthIncreasePct,
+    message,
+  };
+}

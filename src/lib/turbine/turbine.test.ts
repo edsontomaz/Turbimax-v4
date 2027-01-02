@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-import { computeCampbellDiagram } from "./campbell";
+import { computeCampbellDiagram, computeCampbellSuggestion } from "./campbell";
 import {
   computeAllowableCreepStressMPa,
   estimateCreepRuptureHours,
@@ -44,6 +44,7 @@ import {
 import { evaluateSafetyFactor, interpolateMaterialAtTemp } from "./materials";
 import {
   computeAxialThrustSuggestion,
+  computeBladeRootStressSuggestion,
   computeNetAxialThrust,
   computeRotorInertia,
   computeShaftTorsion,
@@ -1709,5 +1710,82 @@ describe("Sugestões quantitativas de Empuxo Axial e Torção do Eixo", () => {
         Math.abs(sugLow.suggestedDiameterMm - 200 * Math.cbrt(2.0 / 1.5)) < 1e-6
     );
     assert.ok(sugLow.message.includes("FS ≥ 2,0"));
+  });
+});
+
+describe("Sugestões quantitativas de Tensão na Raiz e Campbell", () => {
+  it("computeBladeRootStressSuggestion retorna null em FS >= 1,5 e identifica componente dominante em FS < 1,5", () => {
+    assert.equal(
+      computeBladeRootStressSuggestion({
+        safetyFactor: 1.8,
+        centrifugalStressMPa: 120,
+        bendingStressMPa: 40,
+        status: "ok",
+      }),
+      null
+    );
+
+    const sugCf = computeBladeRootStressSuggestion({
+      safetyFactor: 1.2,
+      centrifugalStressMPa: 240,
+      bendingStressMPa: 40,
+      profileLabel: "25A115 / HG-20",
+      status: "warning",
+    });
+    assert.ok(sugCf !== null);
+    assert.equal(sugCf.dominantComponent, "centrifugal");
+    assert.ok(Math.abs(sugCf.requiredStrengthIncreasePct - 25.0) < 0.01);
+    assert.ok(sugCf.message.includes("HG → TB"));
+
+    const sugBend = computeBladeRootStressSuggestion({
+      safetyFactor: 1.0,
+      centrifugalStressMPa: 50,
+      bendingStressMPa: 200,
+      rootAxialWidthMm: 25,
+      status: "fail",
+    });
+    assert.ok(sugBend !== null);
+    assert.equal(sugBend.dominantComponent, "bending");
+    assert.ok(Math.abs(sugBend.requiredStrengthIncreasePct - 50.0) < 0.01);
+    assert.ok(sugBend.estimatedRootWidthIncreasePct != null && sugBend.estimatedRootWidthIncreasePct > 20);
+  });
+
+  it("computeCampbellSuggestion retorna null quando tudo OK e identifica 6EO / NPF quando em risco", () => {
+    const sugOk = computeCampbellSuggestion({
+      nominalRpm: 6000,
+      tripRpm: 6600,
+      f1MinHz: 950,
+      risks: [
+        { excitationLabel: "6EO", excitationHz: 600, naturalHz: 950, marginPct: 58.3, status: "ok" },
+      ],
+    });
+    assert.equal(sugOk, null);
+
+    const sug6eo = computeCampbellSuggestion({
+      nominalRpm: 6000,
+      tripRpm: 6600,
+      f1MinHz: 615,
+      risks: [
+        { excitationLabel: "5EO", excitationHz: 500, naturalHz: 615, marginPct: 23.0, status: "ok" },
+        { excitationLabel: "6EO", excitationHz: 600, naturalHz: 615, marginPct: 2.5, status: "fail" },
+      ],
+    });
+    assert.ok(sug6eo !== null);
+    assert.equal(sug6eo.orderLabel, "6EO");
+    assert.ok(sug6eo.direction === "raise" || sug6eo.direction === "lower");
+    assert.ok(sug6eo.frequencyShiftPctNeeded > 0);
+    assert.ok(sug6eo.message.includes("6EO"));
+
+    const sugNpf = computeCampbellSuggestion({
+      nominalRpm: 6000,
+      tripRpm: 6600,
+      f1MinHz: 2410,
+      risks: [
+        { excitationLabel: "NPF (24)", excitationHz: 2400, naturalHz: 2410, marginPct: 0.4, status: "fail" },
+      ],
+    });
+    assert.ok(sugNpf !== null);
+    assert.equal(sugNpf.orderLabel, "NPF (24)");
+    assert.ok(sugNpf.message.includes("Z₁/Z₂"));
   });
 });
