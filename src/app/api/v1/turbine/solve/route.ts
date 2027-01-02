@@ -8,6 +8,7 @@ import {
   computeRadialEquilibrium,
   computeRotorInertia,
   computeShaftTorsion,
+  thrustStatusFor,
   computeStageAeroForces,
   CycleBalance,
   evaluateBladeRootStressFromCatalog,
@@ -514,12 +515,7 @@ export async function POST(request: Request) {
       balancePistonForceN: -piston_relief_kn * 1000,
       netThrustN,
       utilizationPct: thrustUtilPct,
-      status:
-        thrustUtilPct <= 80
-          ? ("ok" as const)
-          : thrustUtilPct <= 100
-            ? ("warning" as const)
-            : ("fail" as const),
+      status: thrustStatusFor(thrustUtilPct) as "ok" | "warning" | "fail",
     };
 
     const shaftDiameterMm = (req.balance_pistons?.[0]?.d_shaft_m ?? 0.2) * 1000;

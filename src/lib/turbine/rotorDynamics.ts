@@ -102,6 +102,55 @@ export interface RotorDynamicsInput {
   disks?: RotorDiskMass[];
 }
 
+export interface RotorDynamicsSuggestion {
+  targetRigidNc1Rpm: number;
+  targetFlexibleNc1Rpm: number;
+  stiffnessFreqRatio: number;
+  spanReductionPct: number;
+  shaftDiameterIncreasePct: number;
+  summaryText: string;
+}
+
+/**
+ * Gera sugestão quantitativa preliminar quando a margem de separação lateral
+ * em relação à rotação nominal está dentro da faixa de atenção/crítica (< 20%).
+ */
+export function computeRotorDynamicsSuggestion(params: {
+  nominalRpm: number;
+  nc1Rpm: number;
+  separationNominalPct?: number;
+}): RotorDynamicsSuggestion | null {
+  const { nominalRpm, nc1Rpm } = params;
+  if (!Number.isFinite(nominalRpm) || !Number.isFinite(nc1Rpm) || nominalRpm <= 0 || nc1Rpm <= 0) {
+    return null;
+  }
+  const sepPct =
+    params.separationNominalPct ?? ((nc1Rpm - nominalRpm) / nominalRpm) * 100.0;
+  if (Math.abs(sepPct) >= 20.0) {
+    return null;
+  }
+
+  const targetRigidNc1Rpm = nominalRpm * 1.25;
+  const targetFlexibleNc1Rpm = nominalRpm * 0.7;
+  const ratio = targetRigidNc1Rpm / nc1Rpm;
+  const spanReductionPct = ratio > 1 ? (1 - 1 / Math.sqrt(ratio)) * 100 : 0;
+  const shaftDiameterIncreasePct = ratio > 1 ? (Math.sqrt(ratio) - 1) * 100 : 0;
+
+  const summaryText =
+    `Sugestão: para operar rígido (+25%, ~${Math.round(targetRigidNc1Rpm)} rpm), ` +
+    `reduzir vão entre mancais em ~${spanReductionPct.toFixed(1)}% ou elevar Ø do eixo em ~${shaftDiameterIncreasePct.toFixed(1)}% ` +
+    `(alternativa flexível: ~${Math.round(targetFlexibleNc1Rpm)} rpm). Validar com mancais reais via Exportar Rotordinâmica.`;
+
+  return {
+    targetRigidNc1Rpm,
+    targetFlexibleNc1Rpm,
+    stiffnessFreqRatio: ratio,
+    spanReductionPct,
+    shaftDiameterIncreasePct,
+    summaryText,
+  };
+}
+
 export interface RotorDynamicsResult {
   firstLateralCriticalRpm: number;
   firstTorsionalFreqHz: number;
@@ -111,6 +160,7 @@ export interface RotorDynamicsResult {
   status: DynamicsStatus;
   regime: "subcritical" | "supercritical";
   alerts: string[];
+  suggestion?: RotorDynamicsSuggestion | null;
 }
 
 /**
@@ -184,6 +234,15 @@ export function evaluateRotorDynamics(inp: RotorDynamicsInput): RotorDynamicsRes
     );
   }
 
+  const suggestion =
+    status !== "ok"
+      ? computeRotorDynamicsSuggestion({
+          nominalRpm: inp.nominalRpm,
+          nc1Rpm: firstLateralCriticalRpm,
+          separationNominalPct,
+        })
+      : null;
+
   return {
     firstLateralCriticalRpm,
     firstTorsionalFreqHz,
@@ -193,5 +252,6 @@ export function evaluateRotorDynamics(inp: RotorDynamicsInput): RotorDynamicsRes
     status,
     regime,
     alerts,
+    ...(suggestion ? { suggestion } : {}),
   };
 }

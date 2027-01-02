@@ -122,7 +122,7 @@ export function suggestedValveRows(suggestedValveGroup: SuggestedValveGroup): Va
       alpha_cone3_deg: aCone3,
       stroke_mm: strokeMm,
       zeta_open: g.zeta_open ?? 3.0,
-      n_nozzles: null,
+      n_nozzles: g.n_nozzles ?? null,
     };
   });
 }

@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.evaluateThermalClearance = evaluateThermalClearance;
+exports.computeRotorDynamicsSuggestion = computeRotorDynamicsSuggestion;
 exports.evaluateRotorDynamics = evaluateRotorDynamics;
 /**
  * Estima a folga a quente (1D) via expansão térmica diferencial:
@@ -38,6 +39,36 @@ function evaluateThermalClearance(inp) {
         hotClearanceMm,
         status,
         alert,
+    };
+}
+/**
+ * Gera sugestão quantitativa preliminar quando a margem de separação lateral
+ * em relação à rotação nominal está dentro da faixa de atenção/crítica (< 20%).
+ */
+function computeRotorDynamicsSuggestion(params) {
+    const { nominalRpm, nc1Rpm } = params;
+    if (!Number.isFinite(nominalRpm) || !Number.isFinite(nc1Rpm) || nominalRpm <= 0 || nc1Rpm <= 0) {
+        return null;
+    }
+    const sepPct = params.separationNominalPct ?? ((nc1Rpm - nominalRpm) / nominalRpm) * 100.0;
+    if (Math.abs(sepPct) >= 20.0) {
+        return null;
+    }
+    const targetRigidNc1Rpm = nominalRpm * 1.25;
+    const targetFlexibleNc1Rpm = nominalRpm * 0.7;
+    const ratio = targetRigidNc1Rpm / nc1Rpm;
+    const spanReductionPct = ratio > 1 ? (1 - 1 / Math.sqrt(ratio)) * 100 : 0;
+    const shaftDiameterIncreasePct = ratio > 1 ? (Math.sqrt(ratio) - 1) * 100 : 0;
+    const summaryText = `Sugestão: para operar rígido (+25%, ~${Math.round(targetRigidNc1Rpm)} rpm), ` +
+        `reduzir vão entre mancais em ~${spanReductionPct.toFixed(1)}% ou elevar Ø do eixo em ~${shaftDiameterIncreasePct.toFixed(1)}% ` +
+        `(alternativa flexível: ~${Math.round(targetFlexibleNc1Rpm)} rpm). Validar com mancais reais via Exportar Rotordinâmica.`;
+    return {
+        targetRigidNc1Rpm,
+        targetFlexibleNc1Rpm,
+        stiffnessFreqRatio: ratio,
+        spanReductionPct,
+        shaftDiameterIncreasePct,
+        summaryText,
     };
 }
 /**
@@ -95,6 +126,13 @@ function evaluateRotorDynamics(inp) {
         status = "warning";
         alerts.push(`ATENÇÃO: margem de separação lateral (${minAbsSep.toFixed(1)}%) abaixo de 20% recomendado (API 612).`);
     }
+    const suggestion = status !== "ok"
+        ? computeRotorDynamicsSuggestion({
+            nominalRpm: inp.nominalRpm,
+            nc1Rpm: firstLateralCriticalRpm,
+            separationNominalPct,
+        })
+        : null;
     return {
         firstLateralCriticalRpm,
         firstTorsionalFreqHz,
@@ -104,5 +142,6 @@ function evaluateRotorDynamics(inp) {
         status,
         regime,
         alerts,
+        ...(suggestion ? { suggestion } : {}),
     };
 }

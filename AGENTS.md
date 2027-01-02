@@ -1,7 +1,17 @@
-    # AGENTS.md — Turbimax-v4
-    ## Registro de modificações
-    ##
-    REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
+# AGENTS.md — Turbimax-v4
+## Registro de modificações
+##
+REGRA PERMANENTE: toda modificação concluída no projeto deve ganhar aqui uma linha — `- AAAA-MM-DD — o quê — commit/branch — validação`, com uma linha em branco entre registros. Entradas mais novas no topo. Manter cada entrada em uma linha; a seção "Estado em" abaixo pode ser removida quando ficar redundante ao registro.
+
+    - 2027-01-01 — Seletor de estratégia de perfil (`ProfileStrategy = "existing" | "new_parametric" | "auto"`) no Pré-Projeto (`preliminaryDesign.ts` com `profile_sources`/`generated_profiles`/`stageProfileMeta`, rota `POST /api/v1/turbine/preliminary`, seletor **Origem dos Perfis**, badges `Catálogo`/`Novo` e atalhos **Baixar DXF R12** / **Salvar no Catálogo** no `Dashboard.tsx`, e testes em `turbine.test.ts`) — main local — `npm test` (85 aprovados, 1 ignorado, 0 falhas), `npm run calibrate` OK e `npx tsc --noEmit` (0 erros)
+
+- 2027-01-01 — Gerador paramétrico de perfis novos (`src/lib/turbine/parametricProfile.ts` com `optimizeCascadeParameters`, `generateParametricAirfoilPoints`, `generateParametricProfile` e `exportParametricProfileToDxf` em DXF R12 com layers `PROFILE`/`CAMBER`/`REF`, rota `POST /api/v1/turbine/parametric-profile`, modal `ParametricProfilePanel.tsx` integrado ao `Dashboard.tsx` com preview SVG, download DXF e salvamento em `dt_airfoils`, e testes em `turbine.test.ts`) — main local — `npm test` (82 aprovados, 1 ignorado, 0 falhas), `npm run calibrate` OK e `npx tsc --noEmit` (0 erros)
+
+    - 2027-01-01 — Ranqueamento automático de perfis por rendimento ($\eta_{oi}$) e seleção do melhor pé no Pré-Projeto (`src/lib/turbine/profileOptimizer.ts` com `rankRotorProfileAndRootForStage` e `rankStatorProfileForStage`, integração em `preliminaryDesign.ts` e `/api/v1/turbine/preliminary/route.ts`, nota discreta `selectionReasons` no `Dashboard.tsx` e testes em `turbine.test.ts`) — main local — `npm test` (79 aprovados, 1 ignorado, 0 falhas), `npm run calibrate` OK e `npx tsc --noEmit` (0 erros)
+
+    - 2027-01-01 — Distribuição automática de bocais por válvula AP (`distributeNozzlesByFractions` pelo método de maior resto, `n_nozzles` em `suggestedValves.hp` e `injector_segments` sincronizados em `preliminaryDesign.ts`, propagação para coluna **Boc.** no `ValveSizingPanel.tsx` e `Dashboard.tsx`, teste para 1–4 válvulas em `turbine.test.ts`) — main local — `npm test` (76 aprovados, 1 ignorado, 0 falhas), `npm run calibrate` OK e `npx tsc --noEmit` (0 erros)
+
+    - 2027-01-01 — Sugestões quantitativas automáticas no cartão **Dinâmica do Rotor & Inércia** (`computeRotorDynamicsSuggestion` em `src/lib/turbine/rotorDynamics.ts`, faixa discreta em `Dashboard.tsx` quando **Atenção**/**Crítico** e teste unitário em `turbine.test.ts` com 6000 rpm / 6722 rpm) — main local — `npm test` (75 aprovados, 1 ignorado, 0 falhas) e `npx tsc --noEmit` (0 erros)
 
     - 2027-01-01 — Atualização da seção 2 de Andamento.md e checkpoint do pacote CAE, Revamp, persistência e sincronizações — main — npm test (74 aprovados, 1 ignorado, 0 falhas), calibração OK e TypeScript sem erros
 

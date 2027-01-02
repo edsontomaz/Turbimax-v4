@@ -25,8 +25,26 @@ export async function POST(request: Request) {
       );
     }
 
-    setCatalogSnapshot(await readCatalog());
-    const result = generatePreliminaryDesign(body);
+    const catalog = await readCatalog().catch(() => ({
+      airfoils: [],
+      roots: [],
+      combos: [],
+      materials: [],
+    }));
+    setCatalogSnapshot(catalog);
+    const profileStrategy =
+      body.profileStrategy === "new_parametric" || body.profileStrategy === "auto"
+        ? body.profileStrategy
+        : "existing";
+
+    const result = generatePreliminaryDesign({
+      ...body,
+      profileStrategy,
+      optimizeForEfficiency: body.optimizeForEfficiency ?? true,
+      catalogAirfoils: body.catalogAirfoils ?? catalog.airfoils,
+      bladeRoots: body.bladeRoots ?? catalog.roots,
+      bladeCombos: body.bladeCombos ?? catalog.combos,
+    });
     return NextResponse.json(result);
   } catch (err) {
     return NextResponse.json(

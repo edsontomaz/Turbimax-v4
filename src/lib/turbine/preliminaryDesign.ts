@@ -1,6 +1,16 @@
 import {getCatalogSnapshot} from "./catalogRegistry";
 import { injectorAdmission, type InjectorSegment } from "./injector";
 import { CycleBalance, Extraction } from "./cycleBalance";
+import type { CatalogAirfoil, CatalogCombo, CatalogRoot } from "./catalogRegistry";
+import {
+  generateParametricProfile,
+  type ParametricProfileResult,
+} from "./parametricProfile";
+import {
+  type RankedProfileCandidate,
+  rankRotorProfileAndRootForStage,
+  rankStatorProfileForStage,
+} from "./profileOptimizer";
 import {
   evaluateSafetyFactor,
   interpolateMaterialAtTemp,
@@ -22,6 +32,7 @@ import {
 } from "./valveSizing";
 
 export type PreliminaryArchitecture = "action" | "reaction" | "curtis_action";
+export type ProfileStrategy = "existing" | "new_parametric" | "auto";
 
 export type { StatorRole } from "./stage1d";
 
@@ -86,6 +97,13 @@ export interface PreliminaryDesignInput {
   valveTargetVelocityMs?: number;
   valveMaxDpRel?: number;
   valveZetaOpen?: number;
+  /** Otimização automática de perfil/pé por menor perda (maior η_oi) */
+  optimizeForEfficiency?: boolean;
+  /** Estratégia de origem dos perfis: catálogo existente, novo paramétrico ou automático */
+  profileStrategy?: ProfileStrategy;
+  catalogAirfoils?: CatalogAirfoil[];
+  bladeRoots?: CatalogRoot[];
+  bladeCombos?: CatalogCombo[];
 }
 
 export interface PreliminarySectionGeometry {
@@ -97,6 +115,8 @@ export interface PreliminarySectionGeometry {
   root_axial_width_mm?: (number | null)[];
   alpha1_deg?: number[];
   cascade?: (StageCascadeIn | null)[];
+  profile_sources?: Array<"catalog" | "parametric">;
+  generated_profiles?: Array<ParametricProfileResult | null>;
 }
 
 export interface SuggestedValveGroup {
@@ -126,16 +146,67 @@ export interface PreliminaryDesignSummary {
   assignedStatorStages?: number;
   assignedProfileStages?: number;
   unassignedProfileStages?: number;
+  selectionReasons?: string[];
+  topProfileCandidates?: Array<{ stage: string; candidates: RankedProfileCandidate[] }>;
+  profileStrategy?: ProfileStrategy;
+  stageProfileMeta?: Array<{
+    stage: string;
+    profileSource: "catalog" | "parametric";
+    reason: string;
+    generatedProfile?: ParametricProfileResult;
+  }>;
 }
 
 export interface PreliminaryDesignResult {
   sections_geometry: PreliminarySectionGeometry[];
+  injector_segments?: InjectorSegment[];
   suggestedValves?: {
     hp: SuggestedValveGroup;
     lp?: SuggestedValveGroup;
   };
   summary: PreliminaryDesignSummary;
   warnings: string[];
+}
+
+/**
+ * Distribui `totalNozzles` inteiros positivos (>= 1) proporcionalmente a `fractions`
+ * pelo método de maior resto (largest remainder / Hamilton), garantindo soma exata.
+ */
+export function distributeNozzlesByFractions(
+  totalNozzles: number,
+  fractions: readonly number[]
+): number[] {
+  const n = fractions.length;
+  if (n === 0) return [];
+  const safeTotal = Math.max(n, Math.round(totalNozzles));
+  const sumFrac = fractions.reduce((acc, f) => acc + Math.max(f, 0), 0);
+  const norm = sumFrac > 0 ? fractions.map((f) => Math.max(f, 0) / sumFrac) : fractions.map(() => 1 / n);
+
+  const exact = norm.map((f) => f * safeTotal);
+  const base = exact.map((e) => Math.max(1, Math.floor(e)));
+  let diff = safeTotal - base.reduce((acc, v) => acc + v, 0);
+
+  if (diff > 0) {
+    const order = exact
+      .map((e, idx) => ({ idx, rem: e - Math.floor(e) }))
+      .sort((a, b) => b.rem - a.rem || a.idx - b.idx);
+    for (let k = 0; k < diff; k++) {
+      base[order[k % n].idx] += 1;
+    }
+  } else if (diff < 0) {
+    const order = base
+      .map((v, idx) => ({ idx, v, rem: exact[idx] - Math.floor(exact[idx]) }))
+      .sort((a, b) => a.rem - b.rem || b.v - a.v);
+    for (const item of order) {
+      while (diff < 0 && base[item.idx] > 1) {
+        base[item.idx] -= 1;
+        diff += 1;
+      }
+      if (diff === 0) break;
+    }
+  }
+
+  return base;
 }
 
 interface PreliminaryProfileCandidate {
@@ -421,6 +492,15 @@ export function generatePreliminaryDesign(
 
   const sections_geometry: PreliminarySectionGeometry[] = [];
   const warnings: string[] = [];
+  const selectionReasons: string[] = [];
+  const topProfileCandidates: Array<{ stage: string; candidates: RankedProfileCandidate[] }> = [];
+  const stageProfileMeta: Array<{
+    stage: string;
+    profileSource: "catalog" | "parametric";
+    reason: string;
+    generatedProfile?: ParametricProfileResult;
+  }> = [];
+  const profileStrategy: ProfileStrategy = input.profileStrategy ?? "existing";
   let assignedStatorStages = 0;
 
   let globalStageIdx = 0;
@@ -510,6 +590,8 @@ export function generatePreliminaryDesign(
     const root_axial_width_mm: (number | null)[] = [];
     const alpha1_deg: number[] = [];
     const cascade: (StageCascadeIn | null)[] = [];
+    const profile_sources: Array<"catalog" | "parametric"> = [];
+    const generated_profiles: Array<ParametricProfileResult | null> = [];
     const dhStageEst = dhIsen / Math.max(zSection, 1);
 
     // 3. Progressão estágio a estágio + verificação de tensão centrífuga
@@ -594,27 +676,160 @@ export function generatePreliminaryDesign(
       delta_tip_m.push(architecture === "reaction" ? 0.0003 : 0.0004);
 
       // Seleção automática de perfil + pé (fixação) e ângulo construtivo β1sk
-      const profileSel = selectPreliminaryProfileForStage({
-        stageGlobal: globalStageIdx,
-        dmStageM: dmStage,
-        l2StageM: l2Stage,
-        rpm: input.rpm,
-        tempSecC,
-        materialId,
-        minSafetyFactor,
-      });
-      if (profileSel.warning) {
-        warnings.push(profileSel.warning);
-      }
-      profile_ref.push(profileSel.profileRef);
-      root_axial_width_mm.push(profileSel.rootAxialWidthMm);
-
       const uStage = omega * (dmStage / 2);
       const beta1Deg = estimatePreliminaryBeta1Deg({
         uStageMs: uStage,
         dhStageJkg: dhStageEst,
         reaction: reactVal,
       });
+
+      const useOptimizer =
+        input.optimizeForEfficiency !== false &&
+        (input.catalogAirfoils?.length ?? 0) > 0 &&
+        (input.bladeRoots?.length ?? 0) > 0;
+
+      let chosenProfileRef: StageProfileRef | null = null;
+      let chosenRootWidthMm: number | null = null;
+      let chosenChordMm: number = 25;
+      let stageProfileSource: "catalog" | "parametric" = "catalog";
+      let stageGeneratedProfile: ParametricProfileResult | null = null;
+      let stageGeneratedStatorProfile: ParametricProfileResult | null = null;
+      let stageReason = "";
+
+      const flowVelEst = Math.max(caRef / Math.sin((16 * Math.PI) / 180), 80);
+      const kinViscEst = Math.max(sec.inlet.mu * sec.inlet.v, 1e-7);
+      const alpha1Est = reactVal >= 0.45 ? 18 : 14;
+      const beta2Est = reactVal >= 0.45 ? 24 : 20;
+
+      if (profileStrategy === "new_parametric") {
+        stageGeneratedProfile = generateParametricProfile({
+          componentType: "rotor",
+          dMeanM: dmStage,
+          bladeHeightM: l2Stage,
+          inletAngleDeg: beta1Deg,
+          outletAngleDeg: beta2Est,
+          flowVelocityMs: flowVelEst,
+          kinematicViscosity: kinViscEst,
+        });
+        stageGeneratedStatorProfile = generateParametricProfile({
+          componentType: "stator",
+          dMeanM: dmStage,
+          bladeHeightM: l2Stage,
+          inletAngleDeg: 90,
+          outletAngleDeg: alpha1Est,
+          flowVelocityMs: flowVelEst,
+          kinematicViscosity: kinViscEst,
+        });
+        stageProfileSource = "parametric";
+        chosenChordMm = stageGeneratedProfile.chordAxialMm;
+        stageReason = `E${globalStageIdx}: Novo perfil paramétrico | b=${stageGeneratedProfile.chordAxialMm.toFixed(1)} mm, Z=${stageGeneratedProfile.bladeCountZ}, O=${stageGeneratedProfile.throatMm.toFixed(1)} mm, ζ=${stageGeneratedProfile.estimatedLossZeta.toFixed(3)}`;
+        selectionReasons.push(stageReason);
+      } else if (useOptimizer && input.catalogAirfoils && input.bladeRoots) {
+        const optCtx = {
+          dMeanM: dmStage,
+          bladeHeightM: l2Stage,
+          rpm: input.rpm,
+          tempC: tempSecC,
+          bladeMaterialId: materialId,
+          flowVelocityMs: flowVelEst,
+          kinematicViscosity: kinViscEst,
+          alpha1Deg: alpha1Est,
+          beta1Deg,
+          beta2Deg: beta2Est,
+          reaction: reactVal,
+          minSafetyFactor,
+        };
+        const rotorRank = rankRotorProfileAndRootForStage(
+          optCtx,
+          input.catalogAirfoils,
+          input.bladeRoots,
+          input.bladeCombos ?? []
+        );
+        const catalogViable =
+          rotorRank.winner != null &&
+          rotorRank.winner.rootCode != null &&
+          rotorRank.winner.status !== "fallback";
+
+        if (profileStrategy === "auto" && !catalogViable) {
+          stageGeneratedProfile = generateParametricProfile({
+            componentType: "rotor",
+            dMeanM: dmStage,
+            bladeHeightM: l2Stage,
+            inletAngleDeg: beta1Deg,
+            outletAngleDeg: beta2Est,
+            flowVelocityMs: flowVelEst,
+            kinematicViscosity: kinViscEst,
+          });
+          stageProfileSource = "parametric";
+          chosenChordMm = stageGeneratedProfile.chordAxialMm;
+          stageReason = `E${globalStageIdx}: Fallback paramétrico (catálogo inviável) | b=${stageGeneratedProfile.chordAxialMm.toFixed(1)} mm, Z=${stageGeneratedProfile.bladeCountZ}, ζ=${stageGeneratedProfile.estimatedLossZeta.toFixed(3)}`;
+          selectionReasons.push(stageReason);
+        } else if (rotorRank.winner && rotorRank.winner.rootCode) {
+          chosenProfileRef = {
+            type: "CUSTOM_COMBO",
+            label: `${rotorRank.winner.airfoilCode} / ${rotorRank.winner.rootCode}`,
+            airfoilCode: rotorRank.winner.airfoilCode,
+            rootCode: rotorRank.winner.rootCode,
+            defaultRootAxialWidthMm: rotorRank.winner.rootAxialWidthMm ?? undefined,
+          };
+          chosenRootWidthMm = rotorRank.winner.rootAxialWidthMm;
+          chosenChordMm = rotorRank.winner.chordMm;
+          stageReason = `E${globalStageIdx}: ${rotorRank.winner.reason}`;
+          selectionReasons.push(stageReason);
+          topProfileCandidates.push({
+            stage: `E${globalStageIdx}`,
+            candidates: rotorRank.topCandidates,
+          });
+        }
+        const statorRank = rankStatorProfileForStage(optCtx, input.catalogAirfoils);
+        if (statorRank.winner) {
+          selectionReasons.push(`E${globalStageIdx} (est.): ${statorRank.winner.reason}`);
+        }
+      } else if (profileStrategy === "auto") {
+        stageGeneratedProfile = generateParametricProfile({
+          componentType: "rotor",
+          dMeanM: dmStage,
+          bladeHeightM: l2Stage,
+          inletAngleDeg: beta1Deg,
+          outletAngleDeg: beta2Est,
+          flowVelocityMs: flowVelEst,
+          kinematicViscosity: kinViscEst,
+        });
+        stageProfileSource = "parametric";
+        chosenChordMm = stageGeneratedProfile.chordAxialMm;
+        stageReason = `E${globalStageIdx}: Fallback paramétrico (sem catálogo) | b=${stageGeneratedProfile.chordAxialMm.toFixed(1)} mm, Z=${stageGeneratedProfile.bladeCountZ}, ζ=${stageGeneratedProfile.estimatedLossZeta.toFixed(3)}`;
+        selectionReasons.push(stageReason);
+      }
+
+      profile_sources.push(stageProfileSource);
+      generated_profiles.push(stageGeneratedProfile);
+      stageProfileMeta.push({
+        stage: `E${globalStageIdx}`,
+        profileSource: stageProfileSource,
+        reason: stageReason || `E${globalStageIdx}: Catálogo padrão`,
+        ...(stageGeneratedProfile ? { generatedProfile: stageGeneratedProfile } : {}),
+      });
+
+      const profileSel = chosenProfileRef
+        ? {
+            profileRef: chosenProfileRef,
+            rootAxialWidthMm: chosenRootWidthMm ?? 20,
+            chordMm: chosenChordMm,
+          }
+        : selectPreliminaryProfileForStage({
+            stageGlobal: globalStageIdx,
+            dmStageM: dmStage,
+            l2StageM: l2Stage,
+            rpm: input.rpm,
+            tempSecC,
+            materialId,
+            minSafetyFactor,
+          });
+      if ("warning" in profileSel && profileSel.warning) {
+        warnings.push(profileSel.warning);
+      }
+      profile_ref.push(profileSel.profileRef);
+      root_axial_width_mm.push(profileSel.rootAxialWidthMm);
       const alpha1Deg = estimatePreliminaryAlpha1Deg({
         architecture: hasRegulatingFirst && stIdx === 0 ? "curtis_action"
           : architecture === "reaction" ? "reaction" : "action",
@@ -654,13 +869,15 @@ export function generatePreliminaryDesign(
           (architecture === "curtis_action" || partial < 1)
           ? "injector_segment"
           : architecture === "reaction" ? "reverser_ring" : "diaphragm",
-        stator_profile_code: stator?.code,
-        stator_chord_axial_mm: stator?.chord_mm ?? undefined,
-        trailing_edge_mm: stator?.trailing_edge_mm ?? undefined,
-        blade_count_nozzle: nozzleCount,
-        blade_count_rotor: estimateRotorBladeCount(dMeanMm, profileSel.chordMm, pitchToChord),
-        chord_axial_mm: profileSel.chordMm,
-        inlet_blade_angle_deg: beta1Deg,
+        stator_profile_code: stageGeneratedStatorProfile ? undefined : stator?.code,
+        stator_chord_axial_mm: stageGeneratedStatorProfile?.chordAxialMm ?? stator?.chord_mm ?? undefined,
+        trailing_edge_mm: stageGeneratedProfile?.trailingEdgeMm ?? stator?.trailing_edge_mm ?? undefined,
+        blade_count_nozzle: stageGeneratedStatorProfile?.bladeCountZ ?? nozzleCount,
+        blade_count_rotor:
+          stageGeneratedProfile?.bladeCountZ ??
+          estimateRotorBladeCount(dMeanMm, profileSel.chordMm, pitchToChord),
+        chord_axial_mm: stageGeneratedProfile?.chordAxialMm ?? profileSel.chordMm,
+        inlet_blade_angle_deg: stageGeneratedProfile?.inletMetalAngleDeg ?? beta1Deg,
       });
     }
 
@@ -679,6 +896,8 @@ export function generatePreliminaryDesign(
       root_axial_width_mm,
       alpha1_deg,
       cascade,
+      profile_sources,
+      generated_profiles,
     });
   }
 
@@ -689,6 +908,7 @@ export function generatePreliminaryDesign(
 
   // 4. Sugestão automática de válvulas (AP e BP)
   let suggestedValves: PreliminaryDesignResult["suggestedValves"];
+  let generatedInjectorSegments: InjectorSegment[] | undefined;
   let hpValveCount: number | undefined;
   let hpWeightedDpPct: number | undefined;
   let lpValveCount: number | undefined;
@@ -711,8 +931,18 @@ export function generatePreliminaryDesign(
     const countHP = Math.min(4, Math.max(1, Math.round(rawCountHP))) as 1 | 2 | 3 | 4;
     const fracsHP = HP_VALVE_FRACTIONS[countHP];
 
-    const hpValves: ValveSizingResult[] = fracsHP.map((f, idx) =>
-      ValveSizing.size_valve({
+    const e1Cascade = sections_geometry[0]?.cascade?.[0] ?? null;
+    const knownNozzlesE1 =
+      e1Cascade?.blade_count_nozzle ??
+      (input.injector_segments?.reduce((acc, s) => acc + (s.nozzle_count ?? 0), 0) || null);
+    const totalNozzlesE1 = Math.max(countHP, Math.round(knownNozzlesE1 ?? countHP * 12));
+    const hpNozzleCounts = distributeNozzlesByFractions(totalNozzlesE1, fracsHP);
+    if (e1Cascade && knownNozzlesE1 != null) {
+      e1Cascade.blade_count_nozzle = totalNozzlesE1;
+    }
+
+    const hpValves: ValveSizingResult[] = fracsHP.map((f, idx) => {
+      const sized = ValveSizing.size_valve({
         name: `V${idx + 1}`,
         flow_kg_s: input.m_dot_in_kg_s * f,
         P_in_pa: input.P_in_pa,
@@ -723,8 +953,21 @@ export function generatePreliminaryDesign(
         zeta_open: zetaOpen,
         round_to_mm: 5,
         stroke_margin_factor: 1.15,
-      })
-    );
+      });
+      return {
+        ...sized,
+        recommended_geometry: {
+          ...sized.recommended_geometry,
+          n_nozzles: hpNozzleCounts[idx],
+        },
+      };
+    });
+
+    generatedInjectorSegments = hpValves.map((v, idx) => ({
+      name: v.name,
+      nozzle_count: hpNozzleCounts[idx],
+      active: true,
+    }));
 
     const hpWeightedDpRel = ValveSizing.weighted_full_open_dp_rel({
       valves: hpValves.map((v) => v.recommended_geometry),
@@ -828,6 +1071,7 @@ export function generatePreliminaryDesign(
 
   return {
     sections_geometry,
+    ...(generatedInjectorSegments ? { injector_segments: generatedInjectorSegments } : {}),
     ...(suggestedValves ? { suggestedValves } : {}),
     summary: {
       totalStages: globalStageIdx,
@@ -850,6 +1094,10 @@ export function generatePreliminaryDesign(
         (acc, s) => acc + (s.profile_ref?.filter((p) => !p).length ?? 0),
         0
       ),
+      ...(selectionReasons.length > 0 ? { selectionReasons } : {}),
+      ...(topProfileCandidates.length > 0 ? { topProfileCandidates } : {}),
+      profileStrategy,
+      ...(stageProfileMeta.length > 0 ? { stageProfileMeta } : {}),
     },
     warnings,
   };

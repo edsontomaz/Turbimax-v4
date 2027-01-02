@@ -1,5 +1,15 @@
 import { injectorAdmission, evaluateInjectorRingPreliminary } from "./injector";
 import assert from "node:assert/strict";
+import {
+  exportParametricProfileToDxf,
+  generateParametricAirfoilPoints,
+  generateParametricProfile,
+  optimizeCascadeParameters,
+} from "./parametricProfile";
+import {
+  rankRotorProfileAndRootForStage,
+  rankStatorProfileForStage,
+} from "./profileOptimizer";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -46,7 +56,11 @@ import {
   evaluateTBRootDetails,
   resolveStageCatalog,
 } from "./mechanics";
-import { evaluateRotorDynamics, evaluateThermalClearance } from "./rotorDynamics";
+import {
+  computeRotorDynamicsSuggestion,
+  evaluateRotorDynamics,
+  evaluateThermalClearance,
+} from "./rotorDynamics";
 import { NozzleGoverningSolver } from "./nozzleGoverning";
 import { estimatePreliminaryAlpha1Deg, generatePreliminaryDesign, inferPreliminaryArchitecture } from "./preliminaryDesign";
 import { computeRadialEquilibrium } from "./radialEquilibrium";
@@ -1253,5 +1267,375 @@ describe("Roda Curtis, Regulação por Bocais e Válvulas", () => {
 
     assert.equal(countLayerEntities(dxf3, "STATOR"), 3 * countLayerEntities(dxf1, "STATOR"));
     assert.equal(countLayerEntities(dxf3, "ROTOR"), 3 * countLayerEntities(dxf1, "ROTOR"));
+  });
+});
+
+
+describe("Sugestões quantitativas de dinâmica do rotor", () => {
+  it("gera sugestão quantitativa coerente quando Nc1 está em faixa de atenção/crítica (6000 rpm vs 6722 rpm)", () => {
+    const sug = computeRotorDynamicsSuggestion({
+      nominalRpm: 6000,
+      nc1Rpm: 6722,
+    });
+    assert.ok(sug !== null);
+    assert.equal(sug!.targetRigidNc1Rpm, 7500);
+    assert.equal(sug!.targetFlexibleNc1Rpm, 4200);
+    assert.ok(
+      Number.isFinite(sug!.spanReductionPct) &&
+        sug!.spanReductionPct > 4 &&
+        sug!.spanReductionPct < 7
+    );
+    assert.ok(
+      Number.isFinite(sug!.shaftDiameterIncreasePct) &&
+        sug!.shaftDiameterIncreasePct > 4 &&
+        sug!.shaftDiameterIncreasePct < 7
+    );
+    assert.ok(sug!.summaryText.includes("7500 rpm"));
+    assert.equal(
+      computeRotorDynamicsSuggestion({ nominalRpm: 6000, nc1Rpm: 7600 }),
+      null
+    );
+  });
+});
+
+
+describe("Distribuição de bocais (Boc. / n_nozzles) no Pré-Projeto Automático", () => {
+  it("distribui Z1 de E1 entre 1, 2, 3 e 4 válvulas AP com soma exata e igual a injector_segments", () => {
+    for (const valveCountHP of [1, 2, 3, 4] as const) {
+      const prelim = generatePreliminaryDesign({
+        P_in_pa: 42.68e5,
+        T_in_k: 450 + 273.15,
+        P_ex_pa: 2.5e5,
+        m_dot_in_kg_s: 52.39,
+        rpm: 6000,
+        architecture: "action",
+        valveCountHP,
+      });
+
+      const hpValves = prelim.suggestedValves?.hp.valves ?? [];
+      assert.equal(hpValves.length, valveCountHP);
+
+      const counts = hpValves.map((v) => v.recommended_geometry.n_nozzles ?? 0);
+      for (const c of counts) {
+        assert.ok(Number.isInteger(c) && c >= 1, `Esperado inteiro >= 1, obtido ${c}`);
+      }
+
+      const z1E1 = prelim.sections_geometry[0].cascade?.[0]?.blade_count_nozzle ?? null;
+      const sumCounts = counts.reduce((acc, c) => acc + c, 0);
+      if (z1E1 != null) {
+        assert.equal(sumCounts, z1E1);
+      }
+
+      const segCounts = (prelim.injector_segments ?? []).map((s) => s.nozzle_count);
+      assert.deepEqual(segCounts, counts);
+    }
+  });
+});
+
+
+describe("Ranqueamento automático de perfis por rendimento (profileOptimizer)", () => {
+  const mkAirfoil = (
+    id: number,
+    code: string,
+    componentType: "rotor" | "stator",
+    chordMm: number,
+    teMm: number,
+    areaMm2: number,
+    weightKgPerM: number
+  ) => ({
+    id,
+    code,
+    fullDesignation: code,
+    kind: "parametric" as const,
+    componentType,
+    areaMm2,
+    weightKgPerM,
+    points: null,
+    arcs: null,
+    extraSpecs: { componentType, axialChordMm: chordMm, trailingEdgeMm: teMm },
+  });
+
+  const hg20 = {
+    id: 1,
+    code: "HG-20",
+    family: "HG" as const,
+    topWidthMm: 20,
+    neck1WidthMm: 8,
+    neck2WidthMm: null,
+    totalHeightMm: 16,
+    flankAngleDeg: null,
+    grooveRoughnessRmaxUm: null,
+    dimensions: null,
+  };
+
+  const tb32 = {
+    id: 2,
+    code: "TB32",
+    family: "TB" as const,
+    topWidthMm: 32,
+    neck1WidthMm: 18,
+    neck2WidthMm: 16,
+    totalHeightMm: 28,
+    flankAngleDeg: null,
+    grooveRoughnessRmaxUm: null,
+    dimensions: null,
+  };
+
+  it("escolhe o perfil de menor perda total (ζ) quando dois perfis passam mecanicamente", () => {
+    const afThin = mkAirfoil(1, "25A-THIN", "rotor", 25, 0.4, 180, 1.4);
+    const afThick = mkAirfoil(2, "25A-THICK", "rotor", 25, 2.2, 180, 1.4);
+
+    const res = rankRotorProfileAndRootForStage(
+      {
+        dMeanM: 0.6,
+        bladeHeightM: 0.05,
+        rpm: 6000,
+        tempC: 350,
+        bladeMaterialId: "X20CrMo13",
+        flowVelocityMs: 250,
+        kinematicViscosity: 1.5e-6,
+        alpha1Deg: 14,
+        beta1Deg: 30,
+        beta2Deg: 20,
+        reaction: 0.1,
+        minSafetyFactor: 1.5,
+      },
+      [afThick, afThin],
+      [hg20, tb32]
+    );
+
+    assert.equal(res.winner?.airfoilCode, "25A-THIN");
+    assert.equal(res.winner?.rootCode, "HG-20"); // mais compacto quando carga permite
+    assert.equal(res.winner?.status, "ok");
+  });
+
+  it("seleciona próximo perfil viável se o mais eficiente falhar em FS_min, e migra de HG-20 para TB32 sob alta carga", () => {
+    const afLightFail = mkAirfoil(1, "20A-FRAGILE", "rotor", 20, 0.3, 40, 2.8);
+    const afStrong = mkAirfoil(2, "36A-STRONG", "rotor", 36, 1.2, 600, 1.8);
+
+    const res = rankRotorProfileAndRootForStage(
+      {
+        dMeanM: 0.85,
+        bladeHeightM: 0.16,
+        rpm: 8000,
+        tempC: 450,
+        bladeMaterialId: "X20CrMo13",
+        flowVelocityMs: 260,
+        kinematicViscosity: 1.5e-6,
+        alpha1Deg: 16,
+        beta1Deg: 35,
+        beta2Deg: 22,
+        reaction: 0.15,
+        minSafetyFactor: 1.5,
+      },
+      [afLightFail, afStrong],
+      [hg20, tb32]
+    );
+
+    assert.equal(res.winner?.airfoilCode, "36A-STRONG");
+    assert.equal(res.winner?.rootCode, "TB32");
+  });
+
+  it("ranqueia perfis de estator pela menor perda total (ζ)", () => {
+    const st1 = mkAirfoil(10, "17UE40", "stator", 40, 0.5, 220, 1.7);
+    const st2 = mkAirfoil(11, "17UE50-THICK", "stator", 50, 3.0, 260, 2.0);
+
+    const res = rankStatorProfileForStage(
+      {
+        dMeanM: 0.65,
+        bladeHeightM: 0.06,
+        rpm: 6000,
+        tempC: 380,
+        bladeMaterialId: "X20CrMo13",
+        flowVelocityMs: 320,
+        kinematicViscosity: 1.5e-6,
+        alpha1Deg: 15,
+        beta1Deg: 30,
+        beta2Deg: 20,
+        reaction: 0.1,
+      },
+      [st2, st1]
+    );
+
+    assert.equal(res.winner?.airfoilCode, "17UE40");
+    assert.equal(res.topCandidates.length, 2);
+  });
+});
+
+describe("Gerador Paramétrico de Perfis (parametricProfile)", () => {
+  const sampleInput = {
+    componentType: "rotor" as const,
+    dMeanM: 0.6725,
+    bladeHeightM: 0.045,
+    inletAngleDeg: 38,
+    outletAngleDeg: 24,
+    flowVelocityMs: 240,
+    kinematicViscosity: 2.2e-6,
+    mach: 0.55,
+    trailingEdgeMm: 0.6,
+    leadingEdgeRadiusMm: 1.4,
+    chordRangeMm: [20, 50] as [number, number],
+    pitchToChordRange: [0.62, 0.82] as [number, number],
+  };
+
+  it("optimizeCascadeParameters retorna Z >= 20, corda no intervalo e garganta O coerente", () => {
+    const opt = optimizeCascadeParameters(sampleInput);
+    assert.ok(opt.bladeCountZ >= 20, `Z esperado >= 20, obtido ${opt.bladeCountZ}`);
+    assert.ok(
+      opt.chordAxialMm >= 20 && opt.chordAxialMm <= 50,
+      `chordAxialMm fora de [20, 50]: ${opt.chordAxialMm}`
+    );
+    const expectedPitchMm = (Math.PI * sampleInput.dMeanM * 1000) / opt.bladeCountZ;
+    const expectedThroatMm =
+      expectedPitchMm * Math.sin((sampleInput.outletAngleDeg * Math.PI) / 180);
+    assert.ok(opt.throatMm > 0);
+    assert.ok(
+      Math.abs(opt.throatMm - expectedThroatMm) < 0.05,
+      `throatMm=${opt.throatMm} vs esperado=${expectedThroatMm}`
+    );
+    assert.ok(Number.isFinite(opt.estimatedLossZeta) && opt.estimatedLossZeta > 0);
+  });
+
+  it("generateParametricAirfoilPoints gera contorno fechado com pontos finitos e espessura positiva", () => {
+    const opt = optimizeCascadeParameters(sampleInput);
+    const { points, camberPoints } = generateParametricAirfoilPoints({
+      chordAxialMm: opt.chordAxialMm,
+      inletMetalAngleDeg: opt.inletMetalAngleDeg,
+      outletAngleDeg: opt.outletAngleDeg,
+      trailingEdgeMm: opt.trailingEdgeMm,
+      leadingEdgeRadiusMm: opt.leadingEdgeRadiusMm,
+      nPointsPerSide: 20,
+    });
+    assert.ok(points.length >= 40);
+    assert.equal(camberPoints.length, 21);
+    for (const p of points) {
+      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
+    }
+    const ys = points.map((p) => p.y);
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 1.0, "Espessura do perfil deve ser positiva");
+  });
+
+  it("generateParametricProfile calcula sectionProps com área positiva e exporta DXF R12 válido", () => {
+    const profile = generateParametricProfile(sampleInput);
+    assert.ok(profile.sectionProps.areaMm2 > 0, "Área da seção deve ser > 0");
+    assert.ok(profile.sectionProps.iMinMm4 > 0);
+    assert.ok(profile.sectionProps.wMinMm3 > 0);
+
+    const dxf = exportParametricProfileToDxf(profile);
+    assert.ok(dxf.includes("SECTION"));
+    assert.ok(dxf.includes("TABLES"));
+    assert.ok(dxf.includes("PROFILE"));
+    assert.ok(dxf.includes("CAMBER"));
+    assert.ok(dxf.includes("REF"));
+    assert.ok(dxf.includes("ENTITIES"));
+    assert.ok(dxf.includes("ENDSEC"));
+    assert.ok(dxf.includes("EOF"));
+    assert.ok(!dxf.includes("NaN") && !dxf.includes("Infinity"));
+  });
+});
+
+describe("Seletor de estratégia de perfil no Pré-Projeto (profileStrategy)", () => {
+  const baseInput = {
+    P_in_pa: 42e5,
+    T_in_k: 450 + 273.15,
+    P_ex_pa: 2.5e5,
+    m_dot_in_kg_s: 35,
+    rpm: 6000,
+    architecture: "action" as const,
+    includeValves: false,
+  };
+
+  it("profileStrategy: 'existing' seleciona apenas perfis do catálogo", () => {
+    const res = generatePreliminaryDesign({
+      ...baseInput,
+      profileStrategy: "existing",
+    });
+    assert.equal(res.summary.profileStrategy, "existing");
+    assert.ok((res.summary.stageProfileMeta?.length ?? 0) > 0);
+    for (const meta of res.summary.stageProfileMeta ?? []) {
+      assert.equal(meta.profileSource, "catalog");
+      assert.equal(meta.generatedProfile, undefined);
+    }
+  });
+
+  it("profileStrategy: 'new_parametric' gera perfis paramétricos com b, Z e O válidos", () => {
+    const res = generatePreliminaryDesign({
+      ...baseInput,
+      profileStrategy: "new_parametric",
+    });
+    assert.equal(res.summary.profileStrategy, "new_parametric");
+    const firstSec = res.sections_geometry[0];
+    assert.ok(firstSec.profile_sources?.every((s) => s === "parametric"));
+    assert.ok(firstSec.generated_profiles && firstSec.generated_profiles.length > 0);
+    const gp = firstSec.generated_profiles[0];
+    assert.ok(gp && gp.chordAxialMm > 0 && gp.bladeCountZ >= 20 && gp.throatMm > 0);
+    const c0 = firstSec.cascade?.[0];
+    assert.ok(c0 && (c0.chord_axial_mm ?? 0) > 0 && (c0.blade_count_rotor ?? 0) >= 20);
+  });
+
+  it("profileStrategy: 'auto' usa catálogo quando viável e cai para paramétrico quando inviável", () => {
+    // Sem catálogo -> cai para paramétrico
+    const resFallback = generatePreliminaryDesign({
+      ...baseInput,
+      profileStrategy: "auto",
+      catalogAirfoils: [],
+      bladeRoots: [],
+    });
+    assert.ok(
+      resFallback.summary.stageProfileMeta?.every((m) => m.profileSource === "parametric")
+    );
+
+    // Com catálogo viável -> usa catálogo
+    const resCatalog = generatePreliminaryDesign({
+      ...baseInput,
+      profileStrategy: "auto",
+      catalogAirfoils: [
+        {
+          id: 1,
+          code: "25A115",
+          fullDesignation: "25A115",
+          kind: "airfoil_coords",
+          componentType: "rotor",
+          areaMm2: 185,
+          weightKgPerM: 1.43,
+          axialChordMm: 25,
+          throatMm: 12,
+          trailingEdgeMm: 0.6,
+          inletAngleDeg: 35,
+          outletAngleDeg: 22,
+          points: [],
+          arcs: [],
+          extraSpecs: {},
+        },
+      ],
+      bladeRoots: [
+        {
+          id: 1,
+          code: "TB-40",
+          family: "TB",
+          topWidthMm: 40,
+          neck1WidthMm: 22,
+          neck2WidthMm: 18,
+          totalHeightMm: 35,
+          flankAngleDeg: 30,
+          grooveRoughnessRmaxUm: 6.3,
+          dimensions: {},
+        },
+      ],
+      bladeCombos: [
+        {
+          id: 1,
+          label: "25A115 / TB-40",
+          airfoilId: 1,
+          rootId: 1,
+          airfoilCode: "25A115",
+          rootCode: "TB-40",
+          defaultRootAxialWidthMm: 40,
+        },
+      ],
+    });
+    assert.ok(
+      resCatalog.summary.stageProfileMeta?.every((m) => m.profileSource === "catalog")
+    );
   });
 });

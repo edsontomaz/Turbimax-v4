@@ -36,3 +36,7 @@ export * from "./rotorDynamics";
 export * from "./exportCad";
 
 export * from "./injector";
+
+export * from "./profileOptimizer";
+
+export * from "./parametricProfile";

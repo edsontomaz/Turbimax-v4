@@ -13,8 +13,10 @@ import {
   exportAssembledCascadeToDxf,
   getAirfoilByCode,
   inferPreliminaryArchitecture,
+  exportParametricProfileToDxf,
   type PreliminaryArchitecture,
   type PreliminaryDesignResult,
+  type ProfileStrategy,
   setCatalogSnapshot,
   resolveStageCatalog,
   FIXATION_ST20_2,
@@ -31,6 +33,7 @@ import {
   serializeProjectPayload,
   suggestModifiedProjectName,
 } from "@/lib/projectPersistence";
+import { computeRotorDynamicsSuggestion } from "@/lib/turbine/rotorDynamics";
 import {
   buildPreliminaryBom,
   exportBomToCsv,
@@ -91,6 +94,7 @@ import {
 import { MechanicalSummaryBar } from "./MechanicalSummaryBar";
 import { InjectorEditor } from "./InjectorEditor";
 import { NumericField } from "./NumericField";
+import { ParametricProfilePanel } from "./ParametricProfilePanel";
 import { RevampComparator } from "./RevampComparator";
 import { defaultHpValves, suggestedValveRows, ValveSizingPanel } from "./ValveSizingPanel";
 import type { ValveResults } from "@/lib/turbine/revampSummary";
@@ -252,6 +256,7 @@ export function TurbimaxDashboard() {
   >("auto");
   const [prelimValveVel, setPrelimValveVel] = useState("55");
   const [prelimValveMaxDpPct, setPrelimValveMaxDpPct] = useState("4");
+  const [prelimProfileStrategy, setPrelimProfileStrategy] = useState<ProfileStrategy>("existing");
   const [prelimRunning, setPrelimRunning] = useState(false);
   const [prelimSummary, setPrelimSummary] = useState<PreliminaryDesignResult["summary"] | null>(null);
   const [prelimSuggestedValves, setPrelimSuggestedValves] = useState<
@@ -274,6 +279,7 @@ export function TurbimaxDashboard() {
           rpm: req.rpm,
           extractions: req.extractions,
           architecture: prelimArch,
+          profileStrategy: prelimProfileStrategy,
           injector_segments: req.injector_segments,
           e_partial_first_stage: req.e_partial_first_stage,
           sections_geometry: req.sections_geometry.map(({ d_mean_m, reaction, diameter_mode }) => ({
@@ -301,6 +307,7 @@ export function TurbimaxDashboard() {
       const nextReq: FullTurbineRequest = {
         ...req,
         sections_geometry: json.sections_geometry,
+        ...(json.injector_segments ? { injector_segments: json.injector_segments } : {}),
       };
       setSolution(null);
       setReq(nextReq);
@@ -1319,6 +1326,11 @@ export function TurbimaxDashboard() {
                           >
                             Exportar Cascata DXF
                           </button>
+                          <ParametricProfilePanel
+                            stages={data.stages}
+                            defaultStageGlobal={currentStageObj.stage_global}
+                            onCatalogSaved={refreshCatalog}
+                          />
                         </div>
                       )}
                       {currentStageObj?.bladeStress?.airfoilCode && (
@@ -1570,6 +1582,21 @@ export function TurbimaxDashboard() {
                               </div>
                             </div>
                           </div>
+                          {data.rotorDynamics.status !== "ok" && (() => {
+                            const sug =
+                              data.rotorDynamics.suggestion ??
+                              computeRotorDynamicsSuggestion({
+                                nominalRpm: req.rpm,
+                                nc1Rpm: data.rotorDynamics.firstLateralCriticalRpm,
+                                separationNominalPct: data.rotorDynamics.separationNominalPct,
+                              });
+                            if (!sug) return null;
+                            return (
+                              <div className="mt-2 rounded-xs border border-[#f59e0b]/40 bg-[#fffbeb] dark:bg-[#451a03]/30 px-2.5 py-1.5 text-[11px] text-[#92400e] dark:text-[#fcd34d]">
+                                {sug.summaryText}
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                     </div>
@@ -1989,6 +2016,100 @@ export function TurbimaxDashboard() {
                 {prelimSummary.lpWeightedDpPct}%)
               </span>
             )}
+            {prelimSummary.selectionReasons && prelimSummary.selectionReasons.length > 0 && (
+              <span
+                className="text-neutral-muted underline decoration-dotted cursor-help inline-flex items-center gap-1"
+                title={prelimSummary.selectionReasons.join("\n")}
+              >
+                {prelimSummary.stageProfileMeta?.[0] && (
+                  <span
+                    className={`rounded-xs px-1 py-0.5 text-[10px] font-semibold ${
+                      prelimSummary.stageProfileMeta[0].profileSource === "parametric"
+                        ? "bg-primary/15 text-primary"
+                        : "bg-surface-3 text-neutral"
+                    }`}
+                  >
+                    {prelimSummary.stageProfileMeta[0].profileSource === "parametric"
+                      ? "Novo"
+                      : "Catálogo"}
+                  </span>
+                )}
+                Otimização η_oi: {prelimSummary.selectionReasons[0]}
+                {prelimSummary.selectionReasons.length > 1
+                  ? ` (+${prelimSummary.selectionReasons.length - 1})`
+                  : ""}
+              </span>
+            )}
+            {prelimSummary.stageProfileMeta?.some(
+              (m) => m.profileSource === "parametric" && m.generatedProfile
+            ) && (
+              <span className="inline-flex items-center gap-1.5">
+                {(() => {
+                  const firstParam = prelimSummary.stageProfileMeta?.find(
+                    (m) => m.profileSource === "parametric" && m.generatedProfile
+                  );
+                  if (!firstParam?.generatedProfile) return null;
+                  const gp = firstParam.generatedProfile;
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const dxf = exportParametricProfileToDxf(gp);
+                          const blob = new Blob([dxf], { type: "application/dxf;charset=utf-8;" });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `${firstParam.stage}_rotor_parametrico.dxf`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="rounded-xs border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:border-primary cursor-pointer"
+                      >
+                        Baixar DXF R12 ({firstParam.stage})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const code = `PAR-${firstParam.stage}-R${Math.round(gp.chordAxialMm)}`;
+                          const res = await fetch("/api/v1/catalog", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              kind: "airfoil",
+                              data: {
+                                code,
+                                fullDesignation: `${code} (Paramétrico Pré-Projeto)`,
+                                kind: "airfoil_coords",
+                                componentType: gp.componentType,
+                                areaMm2: gp.sectionProps.areaMm2,
+                                weightKgPerM: Number(((gp.sectionProps.areaMm2 * 1e-6) * 7750).toFixed(4)),
+                                axialChordMm: gp.chordAxialMm,
+                                throatMm: gp.throatMm,
+                                trailingEdgeMm: gp.trailingEdgeMm,
+                                inletAngleDeg: gp.inletMetalAngleDeg,
+                                outletAngleDeg: gp.outletAngleDeg,
+                                points: gp.points,
+                              },
+                            }),
+                          });
+                          if (res.ok) {
+                            setSaveFeedback({ type: "ok", msg: `Perfil '${code}' salvo no catálogo.` });
+                            refreshCatalog();
+                          } else {
+                            const j = await res.json().catch(() => ({}));
+                            setSaveFeedback({ type: "err", msg: j.detail || "Falha ao salvar perfil." });
+                          }
+                        }}
+                        className="rounded-xs bg-primary-solid px-1.5 py-0.5 text-[10px] font-medium text-white hover:opacity-90 cursor-pointer"
+                      >
+                        Salvar no Catálogo
+                      </button>
+                    </>
+                  );
+                })()}
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -2211,6 +2332,24 @@ export function TurbimaxDashboard() {
                     <option value="action">Ação / Rateau (u/C₀ ≈ 0,48)</option>
                     <option value="reaction">Reação 50% (u/C₀ ≈ 0,70)</option>
                     <option value="curtis_action">Curtis + Ação (1º est. regulador)</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center text-[10px] font-semibold uppercase text-neutral-muted">
+                    <span>Origem dos Perfis</span>
+                    <FieldHelp
+                      title="Origem dos Perfis"
+                      description="Define se o pré-projeto usa apenas perfis já cadastrados no catálogo, cria novos perfis paramétricos otimizados por estágio ou usa o catálogo com fallback automático para perfil paramétrico."
+                    />
+                  </div>
+                  <select
+                    value={prelimProfileStrategy}
+                    onChange={(e) => setPrelimProfileStrategy(e.target.value as ProfileStrategy)}
+                    className="h-8 w-full rounded-xs border border-border bg-surface-2 px-2 text-xs text-foreground"
+                  >
+                    <option value="existing">Perfil existente (Catálogo)</option>
+                    <option value="new_parametric">Criar novo perfil (Paramétrico)</option>
+                    <option value="auto">Automático (Catálogo → Novo)</option>
                   </select>
                 </div>
               </div>

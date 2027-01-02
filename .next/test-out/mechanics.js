@@ -4,8 +4,11 @@ exports.StageMechanics = void 0;
 exports.resolveStageCatalog = resolveStageCatalog;
 exports.evaluateBladeRootStressFromCatalog = evaluateBladeRootStressFromCatalog;
 exports.computeStageAeroForces = computeStageAeroForces;
+exports.thrustStatusFor = thrustStatusFor;
+exports.thrustAdjustment = thrustAdjustment;
 exports.computeNetAxialThrust = computeNetAxialThrust;
 exports.computeShaftTorsion = computeShaftTorsion;
+exports.torsionAdjustment = torsionAdjustment;
 exports.evaluateHG20RootDetails = evaluateHG20RootDetails;
 exports.evaluateTBRootDetails = evaluateTBRootDetails;
 exports.evaluateTB25RootDetails = evaluateTB25RootDetails;
@@ -278,6 +281,22 @@ function computeStageAeroForces(input) {
             : {}),
     };
 }
+function thrustStatusFor(utilizationPct) {
+    return utilizationPct <= 70 ? "ok" : utilizationPct <= 100 ? "warning" : "fail";
+}
+function thrustAdjustment(netThrustN, capacityN) {
+    if (!capacityN || capacityN <= 0 || !Number.isFinite(capacityN) || !Number.isFinite(netThrustN))
+        return null;
+    if (thrustStatusFor(Math.abs(netThrustN) / capacityN * 100) === "ok")
+        return null;
+    const loadKN = Math.abs(netThrustN) / 1000;
+    const targetThrustKN = 0.65 * capacityN / 1000;
+    const extraPistonKN = loadKN - targetThrustKN;
+    return {
+        targetThrustKN, extraPistonKN, suggestedBearingKN: loadKN / 0.65,
+        pistonDeltaKN: -Math.sign(netThrustN) * extraPistonKN,
+    };
+}
 function computeNetAxialThrust(params) {
     const stagesAxialThrustN = params.stageAxialForcesN.reduce((a, b) => a + b, 0);
     let drumStepsThrustN = 0;
@@ -305,7 +324,7 @@ function computeNetAxialThrust(params) {
         };
     }
     const utilizationPct = (Math.abs(netThrustN) / params.bearingMaxThrustN) * 100;
-    const status = utilizationPct <= 80 ? "ok" : utilizationPct <= 100 ? "warning" : "fail";
+    const status = thrustStatusFor(utilizationPct);
     return {
         stagesAxialThrustN,
         ...(hasDrumSteps ? { drumStepsThrustN } : {}),
@@ -322,7 +341,21 @@ function computeShaftTorsion(params) {
     const wpMm3 = (Math.PI * params.shaftDiameterMm ** 3) / 16;
     const nominalShearMPa = torqueNmm / wpMm3;
     const peakShearMPa = nominalShearMPa * (params.kt ?? 1.0);
-    return { torqueNm, nominalShearMPa, peakShearMPa };
+    return { torqueNm, nominalShearMPa, peakShearMPa, shaftDiameterMm: params.shaftDiameterMm };
+}
+// Solid shaft, unchanged torque, material, temperature and stress concentration.
+function torsionAdjustment(factor, diameterMm, target = 1.5) {
+    if (!(factor > 0 && factor < target && Number.isFinite(target)))
+        return null;
+    const ratio = target / factor;
+    if (!Number.isFinite(ratio * 100))
+        return null;
+    const scale = Math.cbrt(ratio);
+    return {
+        target, excessPct: (ratio - 1) * 100, increasePct: (scale - 1) * 100,
+        minimumDiameterMm: diameterMm && diameterMm > 0 && Number.isFinite(diameterMm * scale)
+            ? diameterMm * scale : null,
+    };
 }
 function evaluateHG20RootDetails(params) {
     const axialMm = params.rootAxialWidthMm ?? params.hg.baseWidth;
