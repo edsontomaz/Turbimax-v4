@@ -88,7 +88,11 @@ Toda a aplicação foi unificada em um único projeto Next.js (sem separação e
 - [x] **Revisão Frente 1 CFD**: preservação de pressão e temperatura ausentes na saída do rotor em JSON e CSV.
 - [x] **Pacote CAE Completo (`.zip`)**: bundle unificado na Planilha com os 4 pares JSON/CSV do mesmo cálculo, `manifest.json`, `README.txt` e DXF por estágio disponível.
 - [x] **`RevampComparator` ↔ Válvulas e Vida**: congelamento/restauração de válvulas AP/BP, alertas de vazão e perda de carga, fluência Larson–Miller e fadiga Goodman por estágio.
-- [x] Suíte de testes atualizada (`npm test` — **74 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
+- [x] **Sugestões em Dinâmica do Rotor**: `computeRotorDynamicsSuggestion` em `rotorDynamics.ts` com faixa discreta no `Dashboard.tsx` quando **Atenção**/**Crítico**.
+- [x] **Bocais por Válvula AP no Pré-Projeto**: `distributeNozzlesByFractions` (maior resto) preenchendo `n_nozzles` (**Boc.**) e `injector_segments` de `E1`.
+- [x] **Otimizador de Perfis e Gerador Paramétrico**: `profileOptimizer.ts` ($\eta_{oi}$ + melhor pé), `parametricProfile.ts` (preview SVG, DXF R12 e salvamento em `dt_airfoils`) e seletor de estratégia (`existing` | `new_parametric` | `auto`) no Pré-Projeto.
+- [x] **Mancais e Vão Editáveis**: `bearing_span_mm`, `front_journal_diameter_mm`, `rear_journal_diameter_mm` e `shaft_equivalent_diameter_mm` no `Dashboard.tsx`, `solve/route.ts`, SQLite e `exportRotordynamics.ts`.
+- [x] Suíte de testes atualizada (`npm test` — **87 passed, 1 skipped, 0 failed**), `npm run calibrate` (**OK**) e `npx tsc --noEmit` (**0 erros**).
 
 ---
 
